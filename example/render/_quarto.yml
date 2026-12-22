@@ -1,0 +1,51 @@
+# Static part of the Quarto project. The list of pages, the sidebar and the
+# path of the assembly come from _quarto-generated.yml (tools/assembler).
+profile:
+  default: generated
+
+lang: fr
+
+project:
+  type: website
+  resources:
+    - /generated/
+    - /assets/langs/
+    - /ocots-style/assets/*.js
+
+website:
+  title: "Cours d'essai"
+  page-navigation: true
+  # the bar at the top, as on control-toolbox.org: the title, the search, then the versions,
+  # the settings of the page (ocots-style/assets/chrome.html), GitHub and light/dark
+  navbar:
+    # se retire quand on descend pour lire, revient dès qu'on remonte (Headroom.js de Quarto) :
+    # de la place pour le texte, surtout sur téléphone, et la recherche et les réglages restent
+    # à un geste (#59, révise le défaut 8 de la revue de style, qui l'épinglait)
+    pinned: false
+    search: true
+    tools:
+      - icon: github
+        href: https://github.com/ocots/doc-engine
+        aria-label: GitHub
+  # un champ dans la barre, résultats pendant la frappe (en surimpression sous 992 px)
+  search:
+    type: textbox
+
+bibliography: ../content/references.bib
+ocots-macros: ../content/macros.tex
+filters:
+  - path: filters/ocots.lua
+    at: pre-ast
+
+format:
+  html:
+    # The style is the submodule ocots-style (docs/style.md): design tokens, then the
+    # components (ocots.scss) and the pages (ocots-site.scss). Light and dark, as in
+    # VitePress: a switch in the bar at the top; without a choice of the reader, the system setting.
+    theme:
+      light: [cosmo, ocots-style/quarto/ocots-light.scss, ocots-style/quarto/ocots.scss, ocots-style/quarto/ocots-site.scss, site-elements.scss, proof-elements.scss]
+      dark: [cosmo, ocots-style/quarto/ocots-dark.scss, ocots-style/quarto/ocots.scss, ocots-style/quarto/ocots-site.scss, site-elements.scss, proof-elements.scss]
+    include-in-header: ocots-style/assets/color-scheme.html
+    toc: true
+    html-math-method: mathjax
+    include-after-body: [ocots-style/assets/fold.html, ocots-style/assets/color-switch.html, ocots-style/assets/ref-preview.html, ocots-style/assets/chrome.html, ocots-style/assets/toc-spy.html, assets/search-elements.html, assets/search-groups.html, assets/tp-language.html]

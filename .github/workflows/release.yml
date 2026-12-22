@@ -1,0 +1,30 @@
+name: Release
+
+# Merging the pull request that turns "## Unreleased" of the CHANGELOG into
+# "## vX.Y.Z — YYYY-MM-DD" releases the version: the shared action
+# ocots/agent-rules/actions/release tags the commit of main that added that section
+# (the merge commit of the release pull request) and creates the GitHub release, with
+# that section as notes. Nothing to do otherwise; a rerun after a failure does what
+# is left, never twice. Nobody tags by hand.
+
+on:
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ocots/agent-rules/actions/release@v0.4.0

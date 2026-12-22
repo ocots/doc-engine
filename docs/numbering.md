@@ -1,0 +1,129 @@
+# Le format de `numbering.json`
+
+`numbering.json` est ce que l'assembleur transmet au reste du moteur : les numéros, les blocs et
+les fichiers du cours, calculés une fois. Il est écrit dans
+`out/internal/assembly/<édition>/<langue>/` par `tools/assembler/assembler/outputs.py`
+(`write_assembly`), et lu par :
+
+| Lecteur | Ce qu'il en fait |
+|---|---|
+| `render/filters/ocots.lua` | le rendu de chaque page et de chaque document |
+| `tools/check_numbering.py` | compare les numéros imprimés dans le PDF à `entries` |
+| `tools/search_index.py` | ajoute les énoncés et l'index à la recherche du site |
+| `tools/build.py` | sait quelle page refaire quand une figure change |
+| `tools/publish.py` | vérifie qu'un corrigé non publié ne sort pas |
+
+Un exemple complet est dans
+[`tools/tests/contract/numbering.json`](../tools/tests/contract/numbering.json). Le test
+`tools/tests/test_contrat.py` vérifie que l'assembleur le produit, que chaque lecteur le lit, sauf
+`publish.py` qui a ses propres tests, et que les tableaux ci-dessous donnent exactement ses champs.
+
+Notation : `*` remplace une clé qui est une donnée (un label), `[]` un élément de liste. Un champ
+« facultatif » est absent quand il ne s'applique pas ; il n'est jamais `null`, qui serait vrai en
+Lua.
+
+## `entries` : ce qui a un label
+
+La clé est le label. C'est ce qu'un renvoi `@thm:principal` trouve.
+
+| Champ | Type | Sens |
+|---|---|---|
+| `entries` | objet | un élément par titre, énoncé, figure, équation étiquetée ou bloc de prose |
+| `entries.*.label` | texte | le label, répété |
+| `entries.*.kind` | texte | `part`, `section` (un chapitre aussi), `td`, `tp`, `equation`, `prose`, ou le genre du bloc |
+| `entries.*.name` | texte | le nom dans la langue du cours (« Théorème ») ; vide pour une équation ou de la prose |
+| `entries.*.number` | texte | le numéro imprimé (« 1.1.2 », « I ») ; vide pour de la prose |
+| `entries.*.counter` | texte, facultatif | le compteur LaTeX que le filtre impose ; absent d'un TD, d'un TP et de la prose |
+| `entries.*.value` | entier, facultatif | la valeur de ce compteur |
+| `entries.*.page` | texte | la page du site (`chap-un.html`) |
+| `entries.*.file` | texte | le fichier source, relatif à `content/` |
+
+## `bricks` : les blocs
+
+La clé est le label ; `proof:<label>` pour une preuve, `solution:<label>` pour un corrigé.
+
+| Champ | Type | Sens |
+|---|---|---|
+| `bricks` | objet | un élément par bloc de l'édition ; un corrigé non publié en est absent |
+| `bricks.*.kind` | texte | `definition`, `theorem`, `proposition`, `corollary`, `lemma`, `remark`, `example`, `figure`, `exercise`, `proof`, `solution`, `prose` |
+| `bricks.*.variants` | liste | ses variantes, dans l'ordre (`short`, `full`) ; pour une figure, `static` et `interactive` |
+| `bricks.*.page` | texte | sa page du site |
+| `bricks.*.title` | texte | son titre, en texte ; vide sans titre |
+| `bricks.*.target` | texte, facultatif | pour une preuve ou un corrigé, le label de ce à quoi il répond |
+| `bricks.*.figure` | objet, facultatif | les fichiers d'une figure, relatifs à la racine du dépôt |
+| `bricks.*.figure.tex` | texte | son tracé imprimé |
+| `bricks.*.figure.ojs` | texte, facultatif | son tracé interactif |
+| `bricks.*.figure.data` | liste | les données qu'elle lit ; vide si elle trace des formules |
+| `bricks.*.figure.scripts` | liste | les scripts qui les ont produites |
+| `bricks.*.lean` | objet, facultatif | les déclarations Lean d'un énoncé (`assembler/lean.py`) |
+| `bricks.*.lean.note` | booléen | l'énoncé a une `lean-note` |
+| `bricks.*.lean.declarations` | liste | une déclaration par nom donné dans `lean="..."` |
+| `bricks.*.lean.declarations[].name` | texte | son nom complet |
+| `bricks.*.lean.declarations[].kind` | texte | `theorem`, `def`… |
+| `bricks.*.lean.declarations[].module` | texte | son module |
+| `bricks.*.lean.declarations[].file` | texte | son fichier, relatif à la racine du dépôt |
+| `bricks.*.lean.declarations[].first` | entier | sa première ligne |
+| `bricks.*.lean.declarations[].last` | entier | sa dernière ligne |
+| `bricks.*.lean.declarations[].axioms` | liste | les axiomes dont elle dépend |
+| `bricks.*.lean.declarations[].code` | texte | son code |
+
+## `files` : les fichiers du cours
+
+Dans l'ordre du cours : les parties et leurs chapitres, puis les TD et les TP.
+
+| Champ | Type | Sens |
+|---|---|---|
+| `files` | liste | un élément par fichier de `content/structure.toml` présent dans l'édition |
+| `files[].file` | texte | le fichier, relatif à `content/` |
+| `files[].label` | texte | son label dans `structure.toml` (`id`) |
+| `files[].kind` | texte | `part`, `section`, `td` ou `tp` |
+| `files[].status` | texte | `published` ou `draft` |
+| `files[].title` | texte | son titre |
+| `files[].short` | texte | son titre court, pour le menu ; vide sans titre court |
+| `files[].number` | texte, facultatif | son numéro ; absent d'une partie (voir `entries`) |
+| `files[].page` | texte | sa page du site ; pour un TP, celle du premier langage |
+| `files[].solutions` | texte | `published` ou `draft`, comme dans `structure.toml` |
+| `files[].with_solutions` | booléen | cette édition a ses corrigés |
+| `files[].slides` | texte, facultatif | les transparents écrits pour ce chapitre |
+| `files[].slides-bricks` | liste, facultatif | les blocs que ces transparents incluent |
+| `files[].exercises` | objet, facultatif | TD seulement : label d'un exercice inclus -> son numéro dans le TD |
+| `files[].programming-languages` | liste, facultatif | TP seulement : ses langages |
+| `files[].programming-pages` | objet, facultatif | TP seulement : langage -> page |
+| `files[].translation-of` | texte, facultatif | dans une traduction : le fichier d'origine |
+| `files[].slides-of` | texte, facultatif | dans une traduction : les transparents d'origine |
+| `files[].untranslated` | booléen, facultatif | dans une traduction : pas encore traduit, donné dans sa langue |
+
+## `lang` : la langue
+
+| Champ | Type | Sens |
+|---|---|---|
+| `lang` | objet | les mots du rendu, de `assembler/lang.py` : le filtre n'en choisit aucun |
+| `lang.language` | texte | `fr` ou `en` |
+| `lang.names` | objet | genre d'objet -> son nom |
+| `lang.strings` | objet | clé -> mot du site ou du PDF |
+| `lang.alternates` | liste | les autres langues du site ; vide sans traduction |
+| `lang.alternates[].language` | texte | son code |
+| `lang.alternates[].name` | texte | son nom, dans cette langue |
+| `lang.alternates[].prefix` | texte | le chemin d'une page vers la même page dans cette langue |
+
+## `lean`, `index`, `citations` : facultatifs
+
+| Champ | Type | Sens |
+|---|---|---|
+| `lean` | objet, facultatif | présent si un énoncé est relié à Lean |
+| `lean.toolchain` | texte | la version de Lean |
+| `lean.mathlib` | texte | celle de Mathlib |
+| `lean.axioms` | liste | les axiomes admis |
+| `index` | liste, facultatif | les marques de l'index que le site montre (`assembler/resources.py`) |
+| `index[].entry` | texte | l'entrée, sous-entrée comprise (« Limite, unicité ») |
+| `index[].href` | texte | la page et l'ancre de la marque |
+| `index[].place` | texte | où elle est (« Théorème 1.1.2 ») |
+| `index[].definition` | booléen | la notion y est définie |
+| `index[].words` | liste | d'autres mots pour la recherche : les synonymes et les clés de tri |
+| `citations` | objet, facultatif | clé d'une référence citée -> son numéro ; le texte des références est dans `references.json` |
+
+## Changer le format
+
+1. Changer `outputs.py` et les lecteurs concernés.
+2. `cd tools && OCOTS_UPDATE=1 python3 -m tests.test_contrat` réécrit l'exemple : relire son diff.
+3. Mettre à jour cette page ; le test échoue tant qu'un champ manque ou est en trop.

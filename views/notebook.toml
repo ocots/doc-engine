@@ -1,0 +1,6 @@
+# Le notebook d'un TP pour les étudiants (ipynb, non exécuté) : sans les corrigés.
+[view]
+format = "ipynb"
+
+[defaults.solution]
+omit = true

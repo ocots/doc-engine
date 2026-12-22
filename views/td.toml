@@ -1,0 +1,6 @@
+# L'énoncé d'un TD (classe ocots-td) : sans les corrigés.
+[view]
+format = "latex"
+
+[defaults.solution]
+omit = true

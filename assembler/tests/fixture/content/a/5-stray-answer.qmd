@@ -1,0 +1,5 @@
+# Stray {#sec:stray}
+
+:::: answer
+An answer of nothing.
+::::

@@ -1,0 +1,22 @@
+# Exercises {#sec:exercises}
+
+## Some {#sec:some}
+
+::: {#exo:one}
+An exercise, see @thm:main.
+
+1. A question.
+
+   :::: answer
+   Its solution.
+   ::::
+:::
+
+::: {#exo:two}
+### Named
+Another exercise.
+:::
+
+::: {#exo:three}
+Not in the tutorial.
+:::

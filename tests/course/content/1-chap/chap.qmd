@@ -1,0 +1,55 @@
+# Un chapitre {#chap:un}
+
+Une phrase d'ouverture.
+
+## Une section {#sec:une}
+
+Une phrase avant la définition.
+
+::: {#def:objet}
+### Objet
+Un [objet]{.idxdef entry="Objet"} est un réel $x \in \R$.
+:::
+
+Une phrase avant le théorème, qui cite la @def:objet.
+
+::: {#thm:principal}
+### Principal
+Pour tout objet $x$, $\abs{x} \ge 0$.
+:::
+
+::: {proof-of="thm:principal"}
+:::: {variant="short"}
+Par définition de la valeur absolue.
+::::
+:::: {variant="full"}
+Si $x \ge 0$, $\abs{x} = x$ ; sinon,
+$$
+\abs{x} = -x > 0.
+$$
+::::
+:::
+
+Une phrase avant l'exercice.
+
+::: {#exo:premier}
+Soit $x \in \R$.
+
+1. Montrer que $\abs{x} \ge x$.
+
+   :::: answer
+   Réponse à la question 1.
+   ::::
+
+2. Montrer que $\abs{x} \ge -x$.
+
+   :::: answer
+   Réponse à la question 2.
+   ::::
+:::
+
+La @fig:essai montre un segment.
+
+::: {#fig:essai}
+Un segment.
+:::

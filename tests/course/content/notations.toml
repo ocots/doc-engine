@@ -1,0 +1,14 @@
+# Notations du cours d'essai : la source unique de la page du poly.
+[[notation]]
+symbol = "\\R"
+group.fr = "Ensembles"
+group.en = "Sets"
+description.fr = "nombres réels"
+description.en = "real numbers"
+
+[[notation]]
+symbol = "\\abs{x}"
+group.fr = "Fonctions"
+group.en = "Functions"
+description.fr = "valeur absolue de $x$"
+description.en = "absolute value of $x$"

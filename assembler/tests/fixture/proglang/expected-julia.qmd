@@ -1,0 +1,7 @@
+# Suites {#tp:1}
+
+```{julia}
+u(n) = (2n + 1) / (n + 3)
+```
+
+La valeur `missing` marque la réponse à écrire.

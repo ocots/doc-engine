@@ -1,0 +1,251 @@
+"""Tests of what a course adds to the assembler: chapters at the top level of the
+structure, statements numbered within their section (as the template ocots-book), and the
+words of the work's language.
+
+Run from the repository root: ./build test (they call `quarto pandoc`).
+"""
+
+import unittest
+from pathlib import Path
+
+from assembler.lang import NAMES, words
+from assembler.tree import AssemblyError, build_tree
+
+FIXTURE = Path(__file__).parent / "fixture"
+# the files of the fixture, as chapters without parts
+CHAPTERS = {"section": [
+    {"id": "sec:first", "file": "a/1-first.qmd", "status": "published"},
+    {"id": "sec:second", "file": "a/2-second.qmd", "status": "draft"},
+]}
+
+
+class TestChapters(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tree = build_tree(FIXTURE, CHAPTERS, "dev", NAMES["fr"], "chapter")
+
+    def entry(self, label):
+        return self.tree.entries[label]
+
+    def test_chapters_at_the_top_level(self):
+        self.assertEqual([f["label"] for f in self.tree.files], ["sec:first", "sec:second"])
+        self.assertEqual(self.entry("sec:first").number, "1")
+        self.assertEqual(self.entry("sec:second").number, "2")
+
+    def test_latex_counters_of_a_book(self):
+        self.assertEqual(self.entry("sec:first").counter, "chapter")
+        self.assertEqual(self.entry("sec:sub").counter, "section")
+
+    def test_statements_numbered_within_their_section(self):
+        # def:object is before the first ##: section 0 of chapter 1, as LaTeX does
+        self.assertEqual(self.entry("def:object").number, "1.0.1")
+        self.assertEqual(self.entry("thm:main").number, "1.1.1")
+        self.assertEqual(self.entry("thm:main").value, 1)
+
+    def test_french_names(self):
+        self.assertEqual(self.entry("sec:first").name, "Chapitre")
+        self.assertEqual(self.entry("sec:sub").name, "Section")
+        self.assertEqual(self.entry("thm:main").name, "Théorème")
+        self.assertEqual(self.entry("def:object").name, "Définition")
+
+    def test_the_public_edition_leaves_out_drafts(self):
+        tree = build_tree(FIXTURE, CHAPTERS, "public", NAMES["fr"], "chapter")
+        self.assertEqual([f["label"] for f in tree.files], ["sec:first"])
+
+    def test_parts_and_top_level_sections_do_not_mix(self):
+        mixed = dict(CHAPTERS, part=[{"id": "part:one", "file": "a/0-part.qmd",
+                                      "status": "published"}])
+        with self.assertRaises(AssemblyError):
+            build_tree(FIXTURE, mixed, "dev", NAMES["fr"], "chapter")
+
+    def test_unknown_division_and_language(self):
+        with self.assertRaises(AssemblyError):
+            build_tree(FIXTURE, CHAPTERS, "dev", NAMES["fr"], "book")
+        with self.assertRaises(ValueError):
+            words("de")
+
+
+class TestWords(unittest.TestCase):
+    def test_every_language_has_every_word(self):
+        for table in (words("en"), words("fr")):
+            self.assertEqual(set(table["names"]), set(NAMES["en"]))
+            self.assertEqual(set(table["strings"]), set(words("en")["strings"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+EXERCISES = {"id": "sec:exercises", "file": "a/3-exercises.qmd", "status": "published"}
+TUTORIALS = {"section": CHAPTERS["section"] + [EXERCISES],
+             "td": [{"id": "td:1", "file": "td/t1.qmd", "status": "published"}]}
+
+
+class TestTutorials(unittest.TestCase):
+    """A tutorial includes its exercises from the course (they live in a chapter)."""
+
+    def tree(self, edition="dev", solutions="draft", chapter=None, td_file="td/t1.qmd"):
+        chapter = dict(EXERCISES, **(chapter or {}))
+        structure = {"section": CHAPTERS["section"] + [chapter],
+                     "td": [dict(TUTORIALS["td"][0], solutions=solutions, file=td_file)]}
+        return build_tree(FIXTURE, structure, edition, NAMES["fr"], "chapter")
+
+    def tutorial(self, tree):
+        return next(f for f in tree.files if f["kind"] == "td")
+
+    def test_numbered_apart(self):
+        tree = self.tree()
+        e = tree.entries
+        self.assertEqual((e["td:1"].name, e["td:1"].number), ("TD", "1"))
+        self.assertEqual(e["sec:t1-second"].number, "2")
+        # exercises 1, 2 in the tutorial; in the course, they keep their number
+        self.assertEqual(self.tutorial(tree)["exercises"], {"exo:one": 1, "exo:two": 2})
+        self.assertEqual([e["exo:one"].number, e["exo:two"].number], ["3.1.1", "3.1.2"])
+        self.assertEqual(e["exo:two"].name, "Exercice")
+        self.assertEqual(e["thm:main"].number, "1.1.1")
+
+    def test_the_exercises_are_bricks_of_the_course_once(self):
+        tree = self.tree()
+        self.assertEqual([b.file for b in tree.bricks if b.label == "exo:one"],
+                         ["a/3-exercises.qmd"])
+
+    def test_solutions_of_the_course_are_public_by_default(self):
+        labels = lambda t: [b.label for b in t.bricks if b.kind == "solution"]
+        self.assertEqual(labels(self.tree("dev")), ["solution:exo:one"])
+        self.assertEqual(labels(self.tree("public")), ["solution:exo:one"])
+        # a chapter may keep them for the teachers...
+        draft = {"solutions": "draft"}
+        self.assertEqual(labels(self.tree("public", chapter=draft)), [])
+        # ...but a tutorial that publishes its solutions publishes theirs
+        self.assertEqual(labels(self.tree("public", "published", chapter=draft)),
+                         ["solution:exo:one"])
+
+    def test_a_tutorial_writes_no_exercise(self):
+        with self.assertRaises(AssemblyError) as err:
+            self.tree(td_file="td/t-own.qmd")
+        self.assertIn('::: {exercise="exo:own"}', str(err.exception))
+
+    def test_an_exercise_is_included_once(self):
+        with self.assertRaises(AssemblyError):
+            self.tree(td_file="td/t-twice.qmd")
+
+    def test_an_exercise_of_a_draft_chapter(self):
+        with self.assertRaises(AssemblyError) as err:
+            self.tree("public", chapter={"status": "draft"})
+        self.assertIn("draft", str(err.exception))
+
+    def test_only_a_tutorial_includes(self):
+        structure = {"section": CHAPTERS["section"] + [EXERCISES],
+                     "tp": [{"id": "tp:1", "file": "td/t1.qmd", "status": "published"}]}
+        with self.assertRaises(AssemblyError):
+            build_tree(FIXTURE, structure, "dev", NAMES["fr"], "chapter")
+
+    def test_a_solution_of_nothing_is_an_error(self):
+        from assembler.views import check_references
+        tree = self.tree()
+        sol = next(b for b in tree.bricks if b.kind == "solution")
+        sol.target = "exo:missing"
+        self.assertIn("solution:exo:one: solution of an unknown exercise",
+                      check_references(tree))
+
+
+class TestAnswers(unittest.TestCase):
+    """An exercise holds its solution: ::: answer divs after the questions they answer."""
+
+    def tree(self, file):
+        structure = {"section": CHAPTERS["section"] + [
+            {"id": file.split("/")[1].split(".")[0].split("-", 1)[1].join(["sec:", ""]),
+             "file": file, "status": "published"}]}
+        return build_tree(FIXTURE, structure, "dev", NAMES["fr"], "chapter")
+
+    def test_the_answers_are_the_solution(self):
+        tree = TestTutorials().tree()
+        sol = next(b for b in tree.bricks if b.kind == "solution")
+        self.assertEqual((sol.label, sol.target, sol.file),
+                         ("solution:exo:one", "exo:one", "a/3-exercises.qmd"))
+        # right after its exercise
+        labels = [b.label for b in tree.bricks]
+        self.assertEqual(labels.index("solution:exo:one"), labels.index("exo:one") + 1)
+
+    def test_a_solution_apart_is_an_error(self):
+        with self.assertRaises(AssemblyError) as err:
+            self.tree("a/4-old-solution.qmd")
+        self.assertIn("::: answer", str(err.exception))
+
+    def test_an_answer_outside_an_exercise_is_an_error(self):
+        with self.assertRaises(AssemblyError) as err:
+            self.tree("a/5-stray-answer.qmd")
+        self.assertIn("outside an exercise", str(err.exception))
+
+    def test_a_translation_has_the_same_answers(self):
+        from assembler.tree import skeleton, read_ast
+        sk = skeleton(read_ast(FIXTURE / "content/a/3-exercises.qmd"))
+        self.assertIn("exo:one (full) answers=1", sk)
+
+
+class TestTranslations(unittest.TestCase):
+    """A translation is a file of the same skeleton: the same numbers in every language."""
+
+    def test_a_translated_file_is_read(self):
+        tree = build_tree(FIXTURE, CHAPTERS, "dev", NAMES["fr"], "chapter", translation="fr")
+        first, second = tree.files
+        self.assertEqual((first["file"], first["translation-of"]),
+                         ("a/1-first.fr.qmd", "a/1-first.qmd"))
+        self.assertTrue(second["untranslated"])  # read in its original language
+        original = build_tree(FIXTURE, CHAPTERS, "dev", NAMES["fr"], "chapter")
+        self.assertEqual({k: e.number for k, e in tree.entries.items()},
+                         {k: e.number for k, e in original.entries.items()})
+
+    def test_a_translation_keeps_the_skeleton(self):
+        with self.assertRaises(AssemblyError) as err:
+            build_tree(FIXTURE, CHAPTERS, "dev", NAMES["fr"], "chapter", translation="de")
+        self.assertIn("a/1-first.de.qmd: not the skeleton of a/1-first.qmd", str(err.exception))
+
+    def test_metadata_of_a_language(self):
+        import assemble
+        meta = {"language": "fr", "translations": ["en"], "title": "Suites",
+                "en": {"title": "Sequences"}}
+        en = assemble.languages(meta, "en")
+        self.assertEqual((en["title"], en["language"], en["original-language"]),
+                         ("Sequences", "en", "fr"))
+        self.assertNotIn("en", en)
+        self.assertEqual(assemble.languages(meta, None)["title"], "Suites")
+        with self.assertRaises(ValueError):
+            assemble.languages(meta, "de")
+        # the same page in the other language: a translation is in <code>/
+        self.assertEqual(assemble.alternates(assemble.languages(meta, None)),
+                         [{"language": "en", "name": "English", "prefix": "en/"}])
+        self.assertEqual(assemble.alternates(en),
+                         [{"language": "fr", "name": "Français", "prefix": "../"}])
+
+
+class TestPracticalWorks(unittest.TestCase):
+    def test_cells_are_read_as_code(self):
+        # a Quarto cell ```{julia} is not text: the bricks after it are read
+        structure = dict(TUTORIALS,
+                         tp=[{"id": "tp:1", "file": "tp/p1.qmd", "status": "published"}])
+        tree = build_tree(FIXTURE, structure, "dev", NAMES["fr"], "chapter")
+        e = tree.entries
+        self.assertEqual((e["tp:1"].name, e["tp:1"].number), ("TP", "1"))
+        # numbered apart from the tutorial
+        self.assertEqual([e["exo:code"].number, e["exo:after"].number], ["1", "2"])
+        self.assertIn("solution:exo:code", [b.label for b in tree.bricks])
+
+    def test_a_multilanguage_practical_work_is_declared(self):
+        structure = dict(TUTORIALS, tp=[{
+            "id": "tp:2", "file": "tp/pmulti.qmd", "status": "published",
+            "programming-languages": ["julia", "python"]}])
+        tree = build_tree(FIXTURE, structure, "dev", NAMES["fr"], "chapter")
+        tp = next(f for f in tree.files if f["kind"] == "tp")
+        self.assertEqual(tp["programming-languages"], ["julia", "python"])
+        self.assertEqual(tp["programming-pages"],
+                         {"julia": "tp-2-julia.html", "python": "tp-2-python.html"})
+        self.assertEqual(tp["page"], "tp-2-julia.html")
+        self.assertEqual(tree.entries["exo:multi"].page, "tp-2-julia.html")
+
+    def test_a_multilanguage_practical_work_validates_its_source(self):
+        structure = dict(TUTORIALS, tp=[{
+            "id": "tp:1", "file": "tp/p1.qmd", "status": "published",
+            "programming-languages": ["julia", "python"]}])
+        with self.assertRaisesRegex(Exception, "outside a .code group"):
+            build_tree(FIXTURE, structure, "dev", NAMES["fr"], "chapter")

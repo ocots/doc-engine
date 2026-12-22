@@ -1,0 +1,5 @@
+# The review build of the site (./build review, ./build serve): the same pages, with what
+# the author needs around every brick (render/filters/ocots.lua). Never published. Its
+# output directory (_review, _review-<language>) and its title come from the generated
+# profile, written by the assembler for the build that ./build asks for.
+ocots-review: true

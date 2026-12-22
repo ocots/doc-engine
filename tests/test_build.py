@@ -1,0 +1,731 @@
+"""Tests de tools/build.py : les sites et leurs dossiers, les langues, le serveur de
+./build serve (port de repli, rechargement), l'arrêt des serveurs (./build stop), la
+vérification des notebooks, et la ligne de commande.
+
+Les serveurs écoutent sur 127.0.0.1 ; les fichiers de ./build serve sont écrits dans un
+dossier temporaire.
+"""
+
+import contextlib
+import io
+import json
+import os
+import pty
+import select
+import socket
+import subprocess
+import sys
+import tempfile
+import tomllib
+import unittest
+import urllib.request
+from unittest import mock
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import build  # noqa: E402
+import search_index  # noqa: E402
+from assembler.lang import words  # noqa: E402  (chemin posé par search_index)
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class TestEntreesDUnePage(unittest.TestCase):
+    # le rendu d'une page est refait quand son texte change : l'include d'un TP multilangage
+    # est le document dérivé du langage (render/proglang/), pas un fichier de content/ (#47)
+    def entrees(self, include: str) -> list[Path]:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / "render").mkdir()
+            (root / "render/page.qmd").write_text("{{< include %s >}}\n" % include)
+            (root / "assembly").mkdir()
+            with (mock.patch.object(build, "ROOT", root),
+                  mock.patch.object(build, "RENDER", root / "render"),
+                  mock.patch.object(build, "GLOBAL_INPUTS", [])):
+                return [p.relative_to(root) for p in
+                        build.page_inputs("page.qmd", {}, root / "assembly")]
+
+    def test_un_fichier_de_content(self):
+        self.assertIn(Path("content/tp/tp1/tp1.qmd"), self.entrees("../content/tp/tp1/tp1.qmd"))
+
+    def test_le_document_derive_d_un_langage(self):
+        self.assertIn(Path("render/proglang/tp-1-python.qmd"),
+                      self.entrees("proglang/tp-1-python.qmd"))
+
+
+class TestEnvironnementPython(unittest.TestCase):
+    # l'environnement virtuel d'un TP en Python (#123) : clé, création, réutilisation, entretien
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name).resolve()
+        self.folder = self.root / "content" / "tp"
+        self.folder.mkdir(parents=True)
+        self.store = self.root / "store"
+        patches = [mock.patch.object(build, "ROOT", self.root),
+                   mock.patch.object(build, "PYTHON_STORE", self.store)]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def requirements(self, text: str) -> None:
+        (self.folder / "requirements.txt").write_text(text)
+
+    def test_la_cle_depend_des_requirements_et_de_python(self):
+        a = build.python_env_key(["numpy"], "3.12.1")
+        self.assertEqual(a, build.python_env_key(["numpy"], "3.12.1"))
+        self.assertNotEqual(a, build.python_env_key(["numpy", "scipy"], "3.12.1"))
+        self.assertNotEqual(a, build.python_env_key(["numpy"], "3.13.0"))
+
+    def test_commentaires_et_lignes_vides_ne_changent_pas_la_cle(self):
+        self.requirements("numpy\n")
+        a = build.python_requirements(self.folder)
+        self.requirements("# les calculs\n\nnumpy  # tableaux\n")
+        self.assertEqual(a, build.python_requirements(self.folder))
+        self.requirements("numpy\nscipy\n")
+        self.assertNotEqual(a, build.python_requirements(self.folder))
+
+    def test_sans_requirements_l_environnement_a_jupyter(self):
+        self.assertEqual(build.python_requirements(self.folder), [])
+
+    def fausse_installation(self, calls: list):
+        def run(cmd, **kw):
+            calls.append(cmd)
+            if cmd[:2] == ["uv", "venv"] or cmd[1:3] == ["-m", "venv"]:
+                (Path(cmd[-1]) / "bin").mkdir(parents=True)
+        return mock.patch.object(build, "run", run)
+
+    def test_cree_puis_reutilise_sans_reinstaller(self):
+        self.requirements("numpy\n")
+        for tool in (True, False):
+            with self.subTest(uv=tool):
+                shutil_which = mock.patch.object(build.shutil, "which",
+                                                 lambda n: "/x/uv" if tool else None)
+                calls: list = []
+                with shutil_which, self.fausse_installation(calls):
+                    first = build.python_env(self.folder)
+                    n = len(calls)
+                    self.assertEqual(n, 2)
+                    install = " ".join(calls[1])
+                    for word in ("jupyter", "ipykernel", "requirements.txt"):
+                        self.assertIn(word, install)
+                    self.assertEqual(build.python_env(self.folder), first)
+                    self.assertEqual(len(calls), n)  # reused: nothing installed again
+                self.assertTrue(first.startswith(str(self.store)))
+                shutil_rm = build.shutil.rmtree
+                shutil_rm(self.store)
+
+    def test_une_installation_interrompue_est_refaite(self):
+        calls: list = []
+        key = build.python_env_key([], build.python_version(sys.executable))
+        (self.store / key / "bin").mkdir(parents=True)  # no .ready
+        with self.fausse_installation(calls):
+            build.python_env(self.folder)
+        self.assertEqual(len(calls), 2)
+
+    def test_un_requirements_invalide_donne_une_erreur_claire(self):
+        self.requirements("ce-paquet-n-existe-pas==0\n")
+
+        def run(cmd, **kw):
+            if "install" in cmd:
+                raise build.BuildError("failed: " + " ".join(cmd))
+            (Path(cmd[-1]) / "bin").mkdir(parents=True)
+        with mock.patch.object(build, "run", run):
+            with self.assertRaises(build.BuildError) as e:
+                build.python_env(self.folder)
+        self.assertIn("requirements.txt", str(e.exception))
+        self.assertEqual(list(self.store.iterdir()), [])  # nothing half-made is kept
+
+    def test_la_page_d_un_tp_retrouve_son_document(self):
+        # régression : la page tp-1-python.qmd et le document tp-1-python-notebook
+        docs = [{"name": "poly"},
+                {"name": "tp-1-julia-notebook", "notebook": "tp-1-julia", "proglang": "julia"},
+                {"name": "tp-1-python-notebook", "notebook": "tp-1-python", "proglang": "python"}]
+        self.assertEqual(build.page_doc("tp-1-python.qmd", docs)["proglang"], "python")
+        self.assertIsNone(build.page_doc("index.qmd", docs))
+
+    def test_prune_liste_et_supprime_les_environnements_inutilises(self):
+        old, new = self.store / "old", self.store / "new"
+        for d in (old, new):
+            d.mkdir(parents=True)
+            (d / ".used").touch()
+        os.utime(old / ".used", (1, 1))
+        with mock.patch.object(build, "LEAN_STORE", self.root / "nolean"):
+            build.prune(60, dry_run=True)
+            self.assertTrue(old.exists())
+            build.prune(60)
+        self.assertFalse(old.exists())
+        self.assertTrue(new.exists())
+
+
+class TestMetadonnees(unittest.TestCase):
+    def test_l_auteur_n_est_pas_le_proprietaire_du_depot(self):
+        # régression (#70) : le nom technique du compte GitHub affiché comme auteur
+        meta = tomllib.loads((ROOT / "content/metadata.toml").read_text())
+        owner = meta["repository"].split("/")[0]
+        for author in meta["author"]:
+            self.assertNotEqual(author["name"], owner)
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class TestSite(unittest.TestCase):
+    def test_le_site_public(self):
+        site = build.Site(False)
+        self.assertEqual((site.name, site.edition, site.folder), ("site", "public", "_site"))
+        self.assertEqual(site.profile, "generated")
+        self.assertEqual(site.home, build.RENDER / "_site")
+
+    def test_la_relecture_d_une_traduction(self):
+        site = build.Site(True, "en")
+        self.assertEqual((site.name, site.edition, site.folder), ("review-en", "dev", "_review-en"))
+        self.assertEqual(site.profile, "generated,review")
+        # rendue à part, vue dans en/ de la relecture de la langue du cours
+        self.assertEqual(site.output, build.RENDER / "_review-en")
+        self.assertEqual(site.home, build.RENDER / "_review/en")
+        self.assertEqual(site.state, build.OUT / "internal/cache/review/en.json")
+
+
+class TestCheminsDeSortie(unittest.TestCase):
+    def test_chaque_langue_a_son_dossier(self):
+        self.assertEqual(build.out_dir(None), build.OUT / "fr")
+        self.assertEqual(build.out_dir("en"), build.OUT / "en")
+
+    def test_les_artefacts_sont_regroupes_par_nature(self):
+        self.assertEqual(build.pdf_dir(None), build.OUT / "fr/pdf")
+        self.assertEqual(build.tp_dir("en"), build.OUT / "en/tp")
+
+    def test_l_assemblage_est_par_edition_et_langue(self):
+        self.assertEqual(build.assembly_dir("public", None),
+                         build.OUT / "internal/assembly/public/fr")
+        self.assertEqual(build.assembly_dir("dev", "en"),
+                         build.OUT / "internal/assembly/dev/en")
+
+
+class TestLangues(unittest.TestCase):
+    def test_la_langue_du_cours_en_dernier(self):
+        original, translations = build.course_languages()
+        self.assertEqual(build.build_languages(), [*translations, None])
+        self.assertEqual(build.build_languages(original), [None])
+
+    def test_une_langue_inconnue(self):
+        with self.assertRaises(build.BuildError):
+            build.build_languages("xx")
+
+
+class TestServeur(unittest.TestCase):
+    def test_le_port_suivant_quand_il_est_pris(self):
+        port = free_port()
+        with socket.socket() as busy:
+            busy.bind(("127.0.0.1", port))
+            busy.listen()
+            httpd, got = build.Server.bind(build.http.server.SimpleHTTPRequestHandler, port)
+            httpd.server_close()
+        self.assertNotEqual(got, port)
+        self.assertGreater(got, port)
+
+    def test_tous_les_ports_pris(self):
+        port = free_port()
+        with socket.socket() as busy:
+            busy.bind(("127.0.0.1", port))
+            busy.listen()
+            with self.assertRaises(build.BuildError):
+                build.Server.bind(build.http.server.SimpleHTTPRequestHandler, port, tries=1)
+
+    def test_les_pages_se_rechargent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "index.html").write_text("<html><body>page</body></html>")
+            server = build.Server(Path(tmp), free_port())
+            server.start()
+            try:
+                base = f"http://127.0.0.1:{server.port}"
+                html = urllib.request.urlopen(f"{base}/").read().decode()
+                self.assertIn("/__build/version", html)  # le script de rechargement
+                self.assertTrue(html.endswith("</script></body></html>"))
+                server.version = 3
+                self.assertEqual(urllib.request.urlopen(f"{base}/__build/version").read(), b"3")
+            finally:
+                server.httpd.shutdown()
+                server.httpd.server_close()
+
+
+class TestStop(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.saved = build.SERVERS
+        build.SERVERS = Path(self.tmp.name) / "serve"
+        build.SERVERS.mkdir()
+
+    def tearDown(self):
+        build.SERVERS = self.saved
+        self.tmp.cleanup()
+
+    def test_arrete_un_serveur_et_libere_son_port(self):
+        # un processus dont la ligne de commande dit « serve », comme ./build serve
+        proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "serve"])
+        try:
+            (build.SERVERS / "site.json").write_text(json.dumps({"pid": proc.pid, "port": 8123}))
+            self.assertEqual(set(build.running_servers()), {"site"})
+            self.assertEqual(build.stop(), [8123])
+            self.assertIsNotNone(proc.wait(timeout=5))
+            self.assertFalse((build.SERVERS / "site.json").exists())
+        finally:
+            proc.kill()
+
+    def test_oublie_un_serveur_disparu(self):
+        proc = subprocess.Popen([sys.executable, "-c", "pass"])
+        proc.wait()
+        (build.SERVERS / "review.json").write_text(json.dumps({"pid": proc.pid, "port": 8124}))
+        self.assertEqual(build.running_servers(), {})
+        self.assertFalse((build.SERVERS / "review.json").exists())
+        self.assertEqual(build.stop(), [])
+
+
+class TestNotebook(unittest.TestCase):
+    def notebook(self, text: str) -> Path:
+        path = Path(self.tmp.name) / "tp.ipynb"
+        path.write_text(json.dumps({"cells": [
+            {"cell_type": "markdown", "source": [text]},
+            {"cell_type": "code", "source": ["\\abs(x)"]},  # du code : pas vérifié
+        ]}))
+        return path
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_les_macros_developpees(self):
+        build.check_notebook_math(self.notebook("$\\left\\lvert x\\right\\rvert$ et $\\mathbb{R}$"))
+
+    def test_une_macro_restee(self):
+        with self.assertRaises(build.BuildError) as e:
+            build.check_notebook_math(self.notebook("$\\abs{x}$ dans $\\R$, $\\Rightarrow$"))
+        self.assertIn("(\\R, \\abs)", str(e.exception))
+
+
+class TestRechercheEnonces(unittest.TestCase):
+    """Une entrée de search.json par énoncé numéroté, trouvée par numéro ou par nom."""
+
+    def assembly(self, root: Path) -> Path:
+        assembly = root / "assembly"
+        assembly.mkdir()
+        (assembly / "numbering.json").write_text(json.dumps({
+            "entries": {
+                "thm:principal": {"label": "thm:principal", "kind": "theorem",
+                                  "name": "Théorème", "number": "1.3.2",
+                                  "counter": "theorem", "value": 2,
+                                  "page": "chap-un.html", "file": "chap.qmd"},
+                "exo:premier": {"label": "exo:premier", "kind": "exercise",
+                                "name": "Exercice", "number": "1.4.1",
+                                "counter": "exercise", "value": 1,
+                                "page": "chap-un.html", "file": "chap.qmd"},
+                "fig:essai": {"label": "fig:essai", "kind": "figure", "name": "Figure",
+                              "number": "1.1", "counter": "figure", "value": 1,
+                              "page": "chap-un.html", "file": "chap.qmd"},
+            },
+            "bricks": {
+                "thm:principal": {"kind": "theorem", "variants": ["full"],
+                                  "page": "chap-un.html", "title": "Limite monotone"},
+                "proof:thm:principal": {"kind": "proof", "variants": ["full"],
+                                        "target": "thm:principal", "page": "chap-un.html"},
+                "exo:premier": {"kind": "exercise", "variants": ["full"],
+                                "page": "chap-un.html", "title": ""},
+                "fig:essai": {"kind": "figure", "variants": ["full"],
+                              "page": "chap-un.html", "title": ""},
+            },
+            "files": [{"file": "chap.qmd", "page": "chap-un.html", "title": "Un chapitre"}],
+            "lang": words("fr"),
+        }, ensure_ascii=False))
+        return assembly
+
+    def test_les_entrees_menent_aux_enonces_numerotes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            entries = search_index.entries(self.assembly(Path(tmp)))
+        self.assertEqual([e["objectID"] for e in entries],
+                         ["ocots-statement:thm:principal", "ocots-statement:exo:premier"])
+        thm = entries[0]
+        self.assertEqual(thm["href"], "chap-un.html#thm:principal")
+        self.assertEqual(thm["title"], "Un chapitre")
+        self.assertEqual(thm["section"], "Théorème 1.3.2 — Limite monotone")
+        self.assertEqual(thm["text"],
+                         "<span hidden>théorème de limite monotone</span>Limite monotone")
+        self.assertNotIn("théorème du", thm["text"])
+        self.assertNotIn("théorème des", thm["text"])
+        exo = entries[1]
+        self.assertEqual(exo["section"], "Exercice 1.4.1")
+        self.assertEqual(exo["href"], "chap-un.html#exo:premier")
+
+    def test_la_mise_a_jour_remplace_seulement_les_entrees_du_cours(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            output = root / "site"
+            output.mkdir()
+            (output / "search.json").write_text(json.dumps([
+                {"objectID": "chap-un.html", "href": "chap-un.html", "title": "Un chapitre",
+                 "section": "", "text": "Texte de la page"},
+                {"objectID": "ocots-statement:thm:ancien", "href": "chap-un.html#thm:ancien",
+                 "title": "Un chapitre", "section": "Ancien", "text": "ancien"},
+            ], ensure_ascii=False))
+            count = search_index.update(output, self.assembly(root))
+            docs = json.loads((output / "search.json").read_text())
+        self.assertEqual(count, 2)
+        self.assertEqual([d["objectID"] for d in docs],
+                         ["chap-un.html", "ocots-statement:thm:principal",
+                          "ocots-statement:exo:premier"])
+
+    def test_la_mise_a_jour_cree_l_index_si_quarto_ne_l_a_pas_encore_fait(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            output = root / "site"
+            output.mkdir()
+            count = search_index.update(output, self.assembly(root))
+            docs = json.loads((output / "search.json").read_text())
+        self.assertEqual(count, 2)
+        self.assertEqual(len(docs), 2)
+
+
+    def test_un_index_invalide_est_refuse(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            output = root / "site"
+            output.mkdir()
+            (output / "search.json").write_text("{}")
+            with self.assertRaisesRegex(ValueError, "not a list"):
+                search_index.update(output, self.assembly(root))
+
+    def avec_index(self, root: Path, index: list[dict]) -> Path:
+        """L'assemblage, avec un TD, un TP en deux langages et des marques d'index."""
+        assembly = self.assembly(root)
+        path = assembly / "numbering.json"
+        numbering = json.loads(path.read_text())
+        numbering["index"] = [{"definition": False, "words": [], **m} for m in index]
+        for label, name in (("chap:un", "Chapitre"), ("td:1", "TD"), ("tp:1", "TP")):
+            numbering["entries"][label] = {"name": name, "number": "1", "page": ""}
+        numbering["files"] = [
+            {"file": "chap.qmd", "page": "chap-un.html", "title": "Un chapitre",
+             "label": "chap:un", "kind": "section"},
+            {"file": "td.qmd", "page": "td-1.html", "title": "Un TD", "label": "td:1", "kind": "td"},
+            {"file": "tp.qmd", "page": "tp-1-julia.html", "title": "Un TP", "label": "tp:1",
+             "kind": "tp", "programming-pages": {"julia": "tp-1-julia.html",
+                                                 "python": "tp-1-python.html"}}]
+        numbering["lang"]["alternates"] = [{"name": "English"}]
+        path.write_text(json.dumps(numbering))
+        return assembly
+
+    def test_les_renvois_de_l_index(self):
+        index = [{"entry": "Suite bornée", "href": "chap-un.html#idx-1", "place": "Proposition 1.1.3",
+                  "definition": True, "words": ["borne <sup>", "Suite bornee"]},
+                 {"entry": "Suite bornée", "href": "chap-un.html#idx-2", "place": "Section 1.2"}]
+        with tempfile.TemporaryDirectory() as tmp:
+            entries = search_index.entries(self.avec_index(Path(tmp), index))[2:]
+        self.assertEqual([(e["section"], e["href"], e["rank"]) for e in entries],
+                         [("Suite bornée — Proposition 1.1.3", "chap-un.html#idx-1", 0),
+                          ("Suite bornée — Section 1.2", "chap-un.html#idx-2", 1)])
+        self.assertEqual(entries[0]["text"],
+                         "<span hidden>borne &lt;sup&gt;, Suite bornee</span>Suite bornée")
+
+    def test_un_enonce_qui_porte_deja_le_nom_de_la_notion_n_est_pas_repete(self):
+        index = [{"entry": "Limite monotone", "href": "chap-un.html#idx-1", "definition": True,
+                  "place": "Théorème 1.3.2", "words": ["Weierstrass"]}]
+        with tempfile.TemporaryDirectory() as tmp:
+            entries = search_index.entries(self.avec_index(Path(tmp), index))
+        self.assertEqual(len(entries), 2)
+        self.assertEqual(entries[0]["rank"], 0)
+        self.assertEqual(entries[0]["href"], "chap-un.html#thm:principal")
+        self.assertIn("Weierstrass", entries[0]["text"])
+
+    def test_chaque_page_dit_son_support(self):
+        pages = ("chap-un", "td-1", "tp-1-julia", "tp-1-python", "journal")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            assembly = self.avec_index(root, [])
+            (root / "search.json").write_text(json.dumps(
+                [{"href": f"{p}.html", "title": p,
+                  "text": "\\[ \\newcommand{\\R}{\\mathbb{R}} \\]\nEnglish\nLe texte \\[x\\]"}
+                 for p in pages]))
+            search_index.update(root, assembly)
+            first = (root / "search.json").read_text()
+            search_index.update(root, assembly)  # un second build ne change rien
+            self.assertEqual((root / "search.json").read_text(), first)
+        docs = json.loads(first)[:5]
+        self.assertEqual([d["title"] for d in docs],
+                         ["Chapitre 1 — Un chapitre", "TD 1 — Un TD", "TP 1 — Un TP (Julia)",
+                          "TP 1 — Un TP (Python)", "journal"])
+        self.assertEqual([d.get("support", {}).get("label") for d in docs],
+                         ["Cours", "TD", "TP", "TP", None])
+        self.assertEqual({d["text"] for d in docs}, {"Le texte \\[x\\]"})
+
+    def test_la_paraphrase_suit_la_langue(self):
+        self.assertEqual(search_index.alias("Theorem", "Monotone limit",
+                                            words("en")["strings"]["search-alias"]),
+                         "theorem monotone limit")
+        self.assertEqual(search_index.alias("Exercice", "", "{name} de {title}"), "")
+
+
+class TestModele(unittest.TestCase):
+    """Le modèle du site choisi par l'auteur (metadata.toml : model), passé à ocots-style."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.patch = mock.patch.multiple(build, STYLE_TOKENS=Path(self.tmp.name) / "style.toml",
+                                         STYLE_MODEL=Path(self.tmp.name) / "_build/model.toml")
+        self.patch.start()
+
+    def tearDown(self):
+        self.patch.stop()
+        self.tmp.cleanup()
+
+    def test_sans_modele(self):
+        self.assertEqual(build.style_tokens({}), [])
+
+    def test_le_modele_de_l_auteur(self):
+        args = build.style_tokens({"model": "docs"})
+        self.assertEqual(args, ["--tokens", str(build.STYLE_MODEL)])
+        self.assertIn('model = "docs"', build.STYLE_MODEL.read_text())
+
+    def test_apres_les_tokens_du_cours(self):
+        build.STYLE_TOKENS.write_text("[sizes]\n")
+        self.assertEqual(build.style_tokens({"model": "sobre"}),
+                         ["--tokens", str(build.STYLE_TOKENS), "--tokens", str(build.STYLE_MODEL)])
+
+    def test_un_nom_qui_n_en_est_pas_un(self):
+        for model in ("Docs", 'poly"\nbox-form = "plain', 3):
+            with self.subTest(model=model), self.assertRaises(build.BuildError):
+                build.style_tokens({"model": model})
+
+    @unittest.skipUnless((build.STYLE / "tests/test_models.py").exists(),
+                         "ocots-style sans modèles (avant le lot 4)")
+    def test_ocots_style_refuse_un_modele_inconnu(self):
+        args = build.style_tokens({"model": "inconnu"})
+        r = subprocess.run([sys.executable, str(build.STYLE / "bin/ocots-style"), "lint", *args,
+                            "--root", self.tmp.name], capture_output=True, text=True, check=False)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("model = 'inconnu' is not one of [models]", r.stderr)
+
+
+class TestFeuillesLocales(unittest.TestCase):
+    """Les feuilles de style (render/*.scss) et les scripts (render/assets/*.html) propres
+    au cours, après le style partagé."""
+
+    def test_seul_le_titre_des_tp_est_cache(self):
+        # régression : une règle sans condition cachait aussi le titre de l'accueil, du journal
+        # et de la page « Comment ce cours est fait ». Quarto met la classe `default` à l'en-tête
+        # d'une page, sauf avec title-block-style: none (les TP, qui écrivent leur titre).
+        css = "\n".join(p.read_text() for p in (ROOT / "render").glob("*.scss"))
+        rules = [r for r in css.splitlines()
+                 if r.startswith("#title-block-header") and "display: none" in r]
+        self.assertEqual(rules, ["#title-block-header:not(.default) h1.title { display: none; }"])
+
+    def test_chacune_est_chargee_par_un_theme(self):
+        themes = "\n".join((ROOT / "render" / f).read_text()
+                           for f in ("_quarto.yml", "_slides.yml"))
+        self.assertIn("render/site-elements.scss", build.LOCAL_STYLES)
+        for sheet in build.LOCAL_STYLES:
+            self.assertIn(Path(sheet).name, themes, sheet)
+
+    def test_entrees_du_build_du_serveur_et_du_lint(self):
+        for sheet in build.LOCAL_STYLES:
+            self.assertIn(sheet, build.GLOBAL_INPUTS)
+            self.assertIn(sheet, build.WATCHED)
+        self.assertIn("render/*.scss", build.STYLE_LINT)
+
+    def test_chaque_script_local_est_inclus(self):
+        formats = "\n".join((ROOT / "render" / f).read_text()
+                            for f in ("_quarto.yml", "_slides.yml"))
+        for script in sorted((ROOT / "render/assets").glob("*.html")):
+            self.assertIn(f"assets/{script.name}", formats, script.name)
+
+    def test_la_feuille_du_site_apres_le_style_partage(self):
+        yml = (ROOT / "render/_quarto.yml").read_text()
+        for theme in ("light", "dark"):
+            line = next(l for l in yml.splitlines() if f"{theme}: [cosmo," in l)
+            self.assertIn("ocots-site.scss, site-elements.scss", line)
+
+
+class TestBarre(unittest.TestCase):
+    """La barre du haut se retire quand on descend pour lire et revient quand on remonte
+    (#59, qui revient sur le défaut 8 de la revue de style) : c'est le comportement de
+    Quarto quand la barre n'est pas épinglée (Headroom.js)."""
+
+    def test_la_barre_n_est_pas_epinglee(self):
+        lines = [l.split("#")[0].strip()
+                 for l in (ROOT / "render/_quarto.yml").read_text().splitlines()]
+        self.assertIn("navbar:", lines)
+        self.assertNotIn("pinned: true", lines)
+
+
+class TestFigures(unittest.TestCase):
+    def largeur(self, sizes: str) -> str:
+        with tempfile.TemporaryDirectory() as tmp:
+            tokens = Path(tmp) / "tokens.toml"
+            tokens.write_text(f"[sizes]\n{sizes}\n")
+            return build.figure_width(tokens)
+
+    def test_la_colonne_du_texte(self):
+        # régression : les figures étaient compilées pour 12,6 cm, la largeur de l'article
+        # modèle ; 760 px de colonne, agrandis de 1,25 : 16,09 cm
+        self.assertEqual(self.largeur('content-width = "760px"'), "16.09cm")
+
+    def test_une_largeur_hors_px(self):
+        with self.assertRaises(ValueError):
+            self.largeur('content-width = "48rem"')
+
+    def test_les_tokens_du_depot(self):
+        self.assertRegex(build.figure_width(build.TOKENS), r"^\d+\.\d\dcm$")
+
+    def test_le_script_sans_ses_arguments(self):
+        r = subprocess.run([str(ROOT / "tools/tikz2svg.sh"), "a.tex", "a.svg"],
+                           capture_output=True, text=True, check=False)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("usage:", r.stderr)
+
+
+class TestMessages(unittest.TestCase):
+    def test_information_a_un_prefixe_standard(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            build.say("message")
+        self.assertEqual(out.getvalue(), "INFO: message\n")
+
+
+class TestEchecs(unittest.TestCase):
+    def test_le_journal_d_un_echec_est_encadre(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            with self.assertRaises(build.BuildError):
+                build.run([sys.executable, "-c", "print('sortie'); raise SystemExit(1)"])
+        self.assertEqual(err.getvalue().splitlines(), ["---", "sortie", "---"])
+
+    def test_une_sous_commande_silencieuse_ne_produit_qu_une_erreur(self):
+        def fails(*args, **kwargs):
+            build.run([sys.executable, "-c", "raise SystemExit(1)"], quiet=False)
+
+        err = io.StringIO()
+        with mock.patch.object(build, "build_pdf", side_effect=fails):
+            with contextlib.redirect_stderr(err):
+                status = build.main(["pdf"])
+        self.assertEqual(status, 1)
+        lines = err.getvalue().splitlines()
+        self.assertEqual(len(lines), 1, err.getvalue())
+        self.assertIn("ERROR: failed:", lines[0])
+
+    def test_l_assembleur_relaye_garde_ses_couleurs_sur_un_terminal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            tools = ROOT / "tools"
+            fake = tmp / "fake-python"
+            fake.write_text(f"#!{sys.executable}\n"
+                            "import sys\n"
+                            f"sys.path.insert(0, {str(tools)!r})\n"
+                            "import console\n"
+                            "console.warning('relais de test')\n"
+                            "console.ok('assembled dev: relais de test')\n")
+            fake.chmod(0o755)
+            missing_lean = tmp / "pas-de-lean"
+            runner = (
+                "import sys\n"
+                "from pathlib import Path\n"
+                f"sys.path.insert(0, {str(tools)!r})\n"
+                "import build\n"
+                "build._themed = True\n"
+                f"build.LEAN = Path({str(missing_lean)!r})\n"
+                f"sys.executable = {str(fake)!r}\n"
+                "build.assemble('dev')\n"
+            )
+            env = dict(os.environ)
+            env.pop("NO_COLOR", None)
+            env.pop("CLICOLOR_FORCE", None)
+            env["TERM"] = "xterm"
+            master, slave = pty.openpty()
+            try:
+                proc = subprocess.Popen([sys.executable, "-c", runner], stdin=subprocess.DEVNULL,
+                                        stdout=slave, stderr=slave, env=env, close_fds=True)
+            finally:
+                os.close(slave)
+            chunks = []
+            while True:
+                ready, _, _ = select.select([master], [], [], 5)
+                if not ready:
+                    break
+                try:
+                    data = os.read(master, 4096)
+                except OSError:
+                    break
+                if not data:
+                    break
+                chunks.append(data)
+                if proc.poll() is not None:
+                    continue
+            os.close(master)
+            status = proc.wait(timeout=5)
+            output = b"".join(chunks).decode(errors="replace")
+        self.assertEqual(status, 0, output)
+        self.assertIn("\x1b[33mWARNING: relais de test\x1b[0m", output)
+        self.assertIn("\x1b[32massembled dev: relais de test\x1b[0m", output)
+
+
+class TestCommande(unittest.TestCase):
+    def run_build(self, *args):
+        return subprocess.run([str(ROOT / "build"), *args], capture_output=True, text=True,
+                              cwd=ROOT, check=False)
+
+    def test_l_aide(self):
+        r = self.run_build("--help")
+        self.assertEqual(r.returncode, 0)
+        for group in ("See", "Build", "Check", "Maintain"):
+            self.assertIn(group, r.stdout)
+        self.assertIn("--no-color anywhere", r.stdout)
+        self.assertIn("transparents", self.run_build("help", "open").stdout)
+
+    def test_une_commande_inconnue(self):
+        r = self.run_build("nope")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("unknown command 'nope'", r.stderr)
+
+    def test_une_langue_inconnue(self):
+        r = self.run_build("open", "--lang", "xx")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("--lang xx: not a language", r.stderr)
+        self.assertIn("ERROR:", r.stderr)
+
+    def test_no_color_desactive_la_couleur_forcee(self):
+        env = dict(os.environ, TERM="xterm", CLICOLOR_FORCE="1")
+        env.pop("NO_COLOR", None)
+        for argv in (["open", "--lang", "xx", "--no-color"],
+                     ["--no-color", "open", "--lang", "xx"]):
+            with self.subTest(argv=argv):
+                r = subprocess.run([str(ROOT / "build"), *argv],
+                                   capture_output=True, text=True, cwd=ROOT, env=env, check=False)
+                self.assertEqual(r.returncode, 1)
+                self.assertIn("ERROR:", r.stderr)
+                self.assertNotIn("\x1b[", r.stderr)
+
+    def test_no_color_vaut_aussi_pour_une_commande_inconnue(self):
+        env = dict(os.environ, TERM="xterm", CLICOLOR_FORCE="1")
+        env.pop("NO_COLOR", None)
+        r = subprocess.run([str(ROOT / "build"), "--no-color", "nope"],
+                           capture_output=True, text=True, cwd=ROOT, env=env, check=False)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("ERROR:", r.stderr)
+        self.assertNotIn("\x1b[", r.stderr)
+
+    def test_la_couleur_forcee_colore_les_erreurs(self):
+        env = dict(os.environ, TERM="xterm", CLICOLOR_FORCE="1")
+        env.pop("NO_COLOR", None)
+        r = subprocess.run([str(ROOT / "build"), "open", "--lang", "xx"],
+                           capture_output=True, text=True, cwd=ROOT, env=env, check=False)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("ERROR:", r.stderr)
+        self.assertIn("\x1b[", r.stderr)
+
+
+
+if __name__ == "__main__":
+    unittest.main()

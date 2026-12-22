@@ -1,0 +1,186 @@
+"""Tests de tools/publish.py : les vérifications de l'arbre publié (check_tree), sur le cours
+d'essai (tools/tests/course) assemblé dans son édition publique, et l'environnement de Binder.
+
+Lancés par ./build test (l'assemblage appelle `quarto pandoc`).
+"""
+
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import publish  # noqa: E402
+from publish import assembly_dir, binder_project, check_tree  # noqa: E402
+
+from tests.test_filtre import assemble  # noqa: E402
+
+SOLUTION = ('<div class="ocots-proof-wrap" data-solution-of="{}"><details class="ocots-fold '
+            'ocots-proof ocots-solution"><summary>Corrigé</summary></details></div>')
+
+
+class TestCheckTree(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.root = assemble("public")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.root, ignore_errors=True)
+
+    def setUp(self):
+        self.tree = Path(tempfile.mkdtemp(prefix="ocots-publication-"))
+        (self.tree / "pdf").mkdir()
+        (self.tree / "site").mkdir()
+        (self.tree / "pdf/poly.pdf").write_bytes(b"%PDF")
+        (self.tree / "pdf/td-1-enonce.pdf").write_bytes(b"%PDF")
+        # le corrigé de l'exercice du chapitre est publié (solutions par défaut)
+        (self.tree / "site/chap-un.html").write_text(SOLUTION.format("exo:premier"))
+        (self.tree / "site/td-1.html").write_text("<p>Le TD, sans corrigé.</p>")
+
+    def tearDown(self):
+        shutil.rmtree(self.tree, ignore_errors=True)
+
+    def check(self):
+        return "\n".join(check_tree(self.tree, self.root))
+
+    def test_l_assemblage_public_de_la_langue_du_cours(self):
+        self.assertEqual(assembly_dir(self.root),
+                         self.root / "out/internal/assembly/public/fr")
+
+    def test_un_arbre_propre(self):
+        self.assertEqual(self.check(), "")
+
+    def test_une_source(self):
+        (self.tree / "site/chap-un.qmd").write_text("# source")
+        self.assertIn("site/chap-un.qmd : une source .qmd", self.check())
+
+    def test_un_dossier_du_depot_prive(self):
+        (self.tree / "content").mkdir()
+        (self.tree / "content/notes.md").write_text("x")
+        self.assertIn("content/notes.md : un dossier du dépôt privé", self.check())
+
+    def test_un_pdf_corrige_non_publie(self):
+        (self.tree / "pdf/td-1-corrige.pdf").write_bytes(b"%PDF")
+        self.assertIn("pdf/td-1-corrige.pdf : un corrigé non publié", self.check())
+
+    def test_un_corrige_dans_la_page_du_td(self):
+        # le TD garde ses corrigés pour les enseignants (solutions = "draft")
+        (self.tree / "site/td-1.html").write_text(SOLUTION.format("exo:premier"))
+        self.assertIn("site/td-1.html : corrigé non publié dans le site (exo:premier)",
+                      self.check())
+
+    def test_un_corrige_sans_son_exercice(self):
+        (self.tree / "site/td-1.html").write_text('<div class="ocots-solution">?</div>')
+        self.assertIn("(exercice inconnu)", self.check())
+
+    def test_une_donnee_personnelle(self):
+        (self.tree / "site/liste.csv").write_text("nom,prenom,note\nDupont,Jean,12\n")
+        self.assertIn("données personnelles", self.check())
+
+
+class TestBuildTree(unittest.TestCase):
+    def test_les_artefacts_sont_lus_par_langue_et_convertis(self):
+        """out/<langue>/{pdf,tp} devient l'arbre public : langue du cours à la racine,
+        traductions dans pdf/<code>/ et tp/<code>/."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            out, site, tree = tmp / "out", tmp / "site", tmp / "publication"
+            docs = [{"name": "poly", "view": "poly", "files": []},
+                    {"name": "tp-1-notebook", "view": "notebook", "format": "ipynb",
+                     "files": [], "folder": "content/tp/tp1", "notebook": "tp-1"}]
+            for code in ("fr", "en"):
+                (out / code / "pdf").mkdir(parents=True)
+                (out / code / "pdf/poly.pdf").write_bytes(b"%PDF" + code.encode())
+                tp = out / code / "tp/tp-1"
+                tp.mkdir(parents=True)
+                (tp / "tp-1.ipynb").write_text(f"notebook {code}")
+                (tp / "Project.toml").write_text("[deps]\n")
+            site.mkdir()
+            (site / "index.html").write_text("fr")
+            (site / "en").mkdir()
+            (site / "en/index.html").write_text("en")
+            meta = {"language": "fr", "translations": ["en"], "title": "Essai"}
+            with (mock.patch.object(publish, "OUT", out),
+                  mock.patch.object(publish, "SITE", site),
+                  mock.patch.object(publish, "TREE", tree),
+                  mock.patch.object(publish, "metadata", return_value=meta),
+                  mock.patch.object(publish, "documents", return_value=docs),
+                  mock.patch.object(publish, "status_line", return_value="")):
+                built = publish.build_tree()
+            self.assertEqual((built / "pdf/poly.pdf").read_bytes(), b"%PDFfr")
+            self.assertEqual((built / "pdf/en/poly.pdf").read_bytes(), b"%PDFen")
+            self.assertEqual((built / "tp/tp-1/tp-1.ipynb").read_text(), "notebook fr")
+            self.assertEqual((built / "tp/en/tp-1/tp-1.ipynb").read_text(), "notebook en")
+            self.assertEqual((built / "LICENSE.md").read_bytes(), publish.LICENSE.read_bytes())
+            self.assertTrue((built / "site/index.html").exists())
+            self.assertTrue((built / "site/en/index.html").exists())
+
+
+class TestBinder(unittest.TestCase):
+    def test_les_paquets_des_tp_et_ijulia(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, deps in (("tp-1", 'Plots = "91a5bcdd"'), ("tp-2", 'Optim = "429524aa"')):
+                (Path(tmp) / name).mkdir()
+                (Path(tmp) / name / "Project.toml").write_text(
+                    f'[deps]\n{deps}\n\n[compat]\njulia = "1.10"\n')
+            text = binder_project([Path(tmp) / "tp-1", Path(tmp) / "tp-2"])
+        self.assertIn('IJulia = "7073ff75-c697-5162-941a-fcdaad2a7d2a"', text)
+        self.assertLess(text.index("IJulia"), text.index("Optim"))  # dans l'ordre
+        self.assertIn('Plots = "91a5bcdd"', text)
+        self.assertIn('julia = "1.10"', text)
+
+    def test_un_tp_python_est_ignore_du_projet_julia(self):
+        # #47 : un TP peut n'avoir que Python : pas de Project.toml dans son dossier
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("tp-1-julia", "tp-1-python"):
+                (Path(tmp) / name).mkdir()
+            (Path(tmp) / "tp-1-julia" / "Project.toml").write_text(
+                '[deps]\nPlots = "91a5bcdd"\n')
+            text = binder_project([Path(tmp) / "tp-1-julia", Path(tmp) / "tp-1-python"])
+        self.assertIn('Plots = "91a5bcdd"', text)
+
+    def test_les_requirements_python_fusionnes_pour_binder(self):
+        from publish import binder_requirements
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, reqs in (("tp-1-python", "numpy\nmatplotlib\n"),
+                               ("tp-2-python", "numpy\nscipy\n")):
+                (Path(tmp) / name).mkdir()
+                (Path(tmp) / name / "requirements.txt").write_text(reqs)
+            text = binder_requirements([Path(tmp) / "tp-1-python", Path(tmp) / "tp-2-python"])
+        self.assertEqual(text.splitlines().count("numpy"), 1)  # dédupliqué
+        self.assertLess(text.index("matplotlib"), text.index("numpy"))  # dans l'ordre
+        self.assertIn("scipy", text)
+
+
+class TestLicence(unittest.TestCase):
+    """LICENSE.md, à la racine, dit les licences des règles communes (rules/RULES.md, section
+    Licenses) : contenu CC BY 4.0, code MIT. La vitrine publique en reçoit la copie."""
+
+    def setUp(self):
+        self.text = publish.LICENSE.read_text()
+
+    def test_le_contenu_est_sous_cc_by(self):
+        self.assertIn("(CC BY 4.0)", self.text)
+        self.assertIn("creativecommons.org/licenses/by/4.0/", self.text)
+
+    def test_pas_de_partage_dans_les_memes_conditions(self):
+        # regression : la vitrine disait CC BY-SA, que les règles communes ne prévoient pas
+        self.assertNotIn("CC BY-SA", self.text)
+        self.assertNotIn("by-sa", self.text)
+
+    def test_le_code_reste_sous_mit(self):
+        self.assertIn("licence MIT", self.text)
+        self.assertIn("Copyright (c)", self.text)  # la notice que la licence MIT demande
+
+    def test_les_fichiers_de_tiers_sont_nommes(self):
+        logos = {f.stem for f in (publish.ROOT / "render/assets/langs").glob("*.svg")}
+        self.assertTrue(logos)
+        for name in logos:
+            self.assertIn(name.capitalize(), self.text)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,9 @@
+# Second {#sec:second}
+
+::: {#lem:later}
+A lemma.
+:::
+
+::: {#rem:later}
+Another remark, after @lem:later.
+:::

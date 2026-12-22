@@ -1,0 +1,7 @@
+/*-- scss:rules --*/
+// The shape of proofs and solutions written on their own: to move into ocots-style
+// (design-tokens) once settled.
+
+// no vertical rule when a proof or a solution is open: indentation is enough
+// (a proof keeps its closing square)
+.ocots-proof[open] { border-left: 0; }
