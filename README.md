@@ -39,6 +39,7 @@ Every key is required: a check is off because the file says so, never because a 
 |---|---|
 | `build.py`, `settings.py`, `assembler/`, `console.py`, `check_numbering.py`, `search_index.py`, `publish.py`, `tikz2svg.sh` | the commands and the assembler |
 | `render/` | the pandoc filter, the LaTeX templates, the scripts of the pages |
+| `lean/query.lean` | the status of the declarations of a Lean library, for `./build lean` |
 | `views/` | the default views |
 | `docs/numbering.md` | the format of `numbering.json`, read by the filter, the search and the checks |
 | `example/` | a minimal host repository |
@@ -53,7 +54,9 @@ git submodule update --init
 bin/test
 ```
 
-It needs Python 3.11 or later and Quarto; tests that need a missing tool (node) are skipped. `bin/test --keep` leaves the host repository, to look at it or run its `./build`.
+It needs Python 3.11 or later and Quarto; tests that need a missing tool (node, the Lean toolchain of `tests/lean`) are skipped, and nothing is installed. `bin/test --keep` leaves the host repository, to look at it or run its `./build`.
+
+These tests are not run again by the repositories that use the engine: `./build test` checks there what depends on the repository (its style sheets and Quarto files, its personal data, its languages, its computations and proofs).
 
 ## License
 

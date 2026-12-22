@@ -5,7 +5,10 @@ status of every declaration of the library is computed by `./build lean` (tools/
 `lake build`, then tools/lean/query.lean) and written to out/internal/lean/status.json:
 
     {"toolchain": "leanprover/lean4:v4.35.0", "mathlib": "v4.35.0",
-     "declarations": {"<name>": {"kind", "module", "file", "first", "last", "axioms", "code"}}}
+     "declarations": {"<name>": {"kind", "module", "file", "first", "last", "axioms", "code",
+                                  "statement", "proof"}}}
+
+A theorem has its statement and its proof apart (the code is both); a definition has its code only.
 
 The assembler never runs Lean. It stops when a linked declaration does not exist, or when a
 declaration of the library depends on an axiom that is not admitted (`sorryAx`: a `sorry`).

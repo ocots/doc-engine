@@ -66,6 +66,8 @@ La clé est le label ; `proof:<label>` pour une preuve, `solution:<label>` pour 
 | `bricks.*.lean.declarations[].last` | entier | sa dernière ligne |
 | `bricks.*.lean.declarations[].axioms` | liste | les axiomes dont elle dépend |
 | `bricks.*.lean.declarations[].code` | texte | son code |
+| `bricks.*.lean.declarations[].statement` | texte, facultatif | pour un théorème, son énoncé (le code jusqu'au `:=`) |
+| `bricks.*.lean.declarations[].proof` | texte, facultatif | pour un théorème, sa preuve (la suite du code) |
 
 ## `files` : les fichiers du cours
 

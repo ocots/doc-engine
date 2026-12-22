@@ -125,6 +125,8 @@
        "propext"
       ],
       "code": "theorem principal (x : ℝ) : 0 ≤ |x| := abs_nonneg x",
+      "statement": "theorem principal (x : ℝ) : 0 ≤ |x|",
+      "proof": " := abs_nonneg x",
       "name": "Essai.principal"
      }
     ],

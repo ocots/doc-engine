@@ -39,7 +39,9 @@ MAPS = {"entries", "bricks", "citations", "lang.names", "lang.strings",
 LEAN = {"toolchain": "leanprover/lean4:v4.35.0", "mathlib": "v4.35.0", "declarations": {
     "Essai.principal": {"kind": "theorem", "module": "Essai.Abs", "file": "lean/Essai/Abs.lean",
                         "first": 3, "last": 5, "axioms": ["propext"],
-                        "code": "theorem principal (x : ℝ) : 0 ≤ |x| := abs_nonneg x"}}}
+                        "code": "theorem principal (x : ℝ) : 0 ≤ |x| := abs_nonneg x",
+                        "statement": "theorem principal (x : ℝ) : 0 ≤ |x|",
+                        "proof": " := abs_nonneg x"}}}
 
 
 def contract_course(content: Path) -> None:

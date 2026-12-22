@@ -27,7 +27,8 @@ import console
 import search_index
 import settings
 
-ROOT = Path(__file__).resolve().parents[1]
+ENGINE = Path(__file__).resolve().parent
+ROOT = ENGINE.parent
 RENDER = ROOT / "render"
 OUT = ROOT / "out"
 INTERNAL = OUT / "internal"
@@ -382,6 +383,18 @@ def prune(days: int = 60, dry_run: bool = False) -> None:
                 shutil.rmtree(d)
 
 
+def source_of(lines: list[str], first: int, last: int, value: list[int] | None) -> dict:
+    """The code of a declaration and, given the place (line, column) where its proof starts, its
+    statement and its proof apart."""
+    code = "\n".join(lines[first - 1:last])
+    if value is None:
+        return {"code": code}
+    line, column = value
+    before = "\n".join([*lines[first - 1:line - 1], lines[line - 1][:column]])
+    statement = before.rstrip()
+    return {"code": code, "statement": statement, "proof": code[len(statement):]}
+
+
 def lean_status(force: bool = False) -> None:
     """Build the Lean library and write the status of all its declarations.
 
@@ -398,7 +411,9 @@ def lean_status(force: bool = False) -> None:
     if shutil.which("lake") is None:
         raise BuildError("lake is not installed (Lean, through elan): see lean/README.md")
     t = time.time()
-    if not (LEAN / ".lake/packages/mathlib/.lake/build").exists():
+    manifest = json.loads((LEAN / "lake-manifest.json").read_text())
+    needs_mathlib = any(p["name"] == "mathlib" for p in manifest["packages"])
+    if needs_mathlib and not (LEAN / ".lake/packages/mathlib/.lake/build").exists():
         step("lean: downloading the compiled Mathlib (once)")
         run(["lake", "exe", "cache", "get"], cwd=LEAN, quiet=False)
     run(["lake", "build"], cwd=LEAN)
@@ -427,9 +442,9 @@ def lean_status(force: bool = False) -> None:
             name = d.pop("name")
             d["file"] = "lean/" + d["module"].replace(".", "/") + ".lean"
             lines = (ROOT / d["file"]).read_text().splitlines()
-            d["code"] = "\n".join(lines[d["first"] - 1:d["last"]])
+            value = d.pop("value")  # of a definition, the value is part of what it says
+            d |= source_of(lines, d["first"], d["last"], value if d["kind"] == "theorem" else None)
             decls[name] = d
-    manifest = json.loads((LEAN / "lake-manifest.json").read_text())
     mathlib = next((p.get("inputRev") or p["rev"] for p in manifest["packages"]
                     if p["name"] == "mathlib"), "")
     LEAN_STATUS.write_text(json.dumps({
@@ -1059,16 +1074,26 @@ def serve(review: bool, port: int, open_browser: bool, language: str | None = No
 
 # ---------------------------------------------------------------- other commands
 
+def check_quarto() -> None:
+    """The Quarto files of the repository load what they must: the filter and the scripts of the
+    engine, and each style sheet of the repository. A forgotten one gives no error in Quarto."""
+    text = "\n".join(p.read_text() for p in (RENDER / "_quarto.yml", RENDER / "_slides.yml")
+                     if p.exists())
+    scripts = {p.name for p in (ENGINE / "render/assets").glob("*.html")}
+    if "[[tp]]" not in (ROOT / "content/structure.toml").read_text():
+        scripts -= {"tp-language.html"}  # the choice of the language of a practical work
+    wanted = ["engine/filters/ocots.lua", *(f"engine/assets/{name}" for name in sorted(scripts)),
+              *(p.name for p in sorted(RENDER.glob("*.scss")))]
+    missing = [name for name in wanted if name not in text]
+    if missing:
+        raise BuildError(f"render/_quarto.yml or _slides.yml does not load {', '.join(missing)}")
+
+
 def test() -> None:
+    """Check the repository. The tests of the engine and of the style are run by their own CI."""
     on = build_settings()
-    if on.lean:
-        lean_status(force=True)
-    run([sys.executable, "-m", "unittest", "discover", "-q", "-s", "tools/assembler/tests",
-         "-t", "tools/assembler"], quiet=False)
-    run([sys.executable, "-m", "unittest", "discover", "-q", "-s", "tests", "-t", "."],
-        cwd=STYLE, quiet=False)
-    run([sys.executable, "-m", "unittest", "discover", "-q", "-s", "tools/tests", "-t", "tools"],
-        quiet=False)
+    lean_status()  # its fingerprint covers every source: nothing to do again when it is the same
+    check_quarto()
     if on.personal_data:
         run([sys.executable, "tools/donnees_personnelles.py"], quiet=False)
     if on.julia:
@@ -1076,7 +1101,7 @@ def test() -> None:
     for language in build_languages()[:-1]:  # the skeleton of every translation
         assemble("dev", language)
     assemble("dev")  # the links of the statements and the axioms of the Lean library
-    done = ["assembler", "style", *(["personal data"] if on.personal_data else []),
+    done = ["style", "every language assembled", *(["personal data"] if on.personal_data else []),
             *(["Julia"] if on.julia else []), *(["Lean"] if on.lean else [])]
     say_ok(f"tests: {', '.join(done)}, all passed")
 
@@ -1165,10 +1190,11 @@ have it rebuilt while writing: ./build serve."""),
     ("Build", "all", "everything: pdf, tp, site and review, every language",
      """pdf, tp, site, then review, in every language: everything that is published or
 reviewed. The usual check before a pull request, with ./build test."""),
-    ("Check", "test", "every test: assembler, style, personal data, translations",
-     """Every test: the assembler and the style (Python), the personal data of the
-repository, the structure of every translation; and, when the course has them, the
-computations (Julia, code/) and the Lean library (no sorry, standard axioms only)."""),
+    ("Check", "test", "every check of this repository: style, personal data, translations",
+     """The checks of this repository: its style sheets and Quarto files, its personal data, the
+assembly of every language; and, when build.toml turns them on, the computations (Julia, code/)
+and the Lean library (no sorry, standard axioms only). The tests of the engine and of the style
+are run by the CI of their own repositories."""),
     ("Check", "lean", "check the Lean proofs -> out/internal/lean/status.json",
      """lake build, then the status of every declaration of the Lean library (module,
 lines, axioms) -> out/internal/lean/status.json. Every build does it when lean/ changed;
