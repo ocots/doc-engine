@@ -1,0 +1,29 @@
+name: Un résultat que je n'arrive pas à reproduire
+description: Une preuve qui ne compile pas, un calcul qui échoue ou qui donne autre chose.
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Celle qui est affichée en haut du README.
+    validations:
+      required: true
+  - type: input
+    id: place
+    attributes:
+      label: Quelle partie
+      description: Par exemple « ./reproduce lean », ou le nom d'un TP.
+    validations:
+      required: true
+  - type: input
+    id: machine
+    attributes:
+      label: Système
+      description: Par exemple macOS 15, Ubuntu 24.04, Windows 11 avec WSL.
+  - type: textarea
+    id: what
+    attributes:
+      label: Ce que vous obtenez
+      description: Le bilan affiché à la fin et les derniers messages, copiés tels quels.
+    validations:
+      required: true

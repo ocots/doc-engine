@@ -11,6 +11,9 @@ jamais les sources (content/, views/, tools/). L'arbre publié :
     binder/Project.toml  l'environnement Julia de Binder : les paquets de tous les TP, IJulia
     site/                le site (GitHub Pages, par le workflow du dépôt public)
     .github/workflows/pages.yml
+    lean/, reproduce, REPRODUCE.md, reproduction/, .github/ISSUE_TEMPLATE/…
+                         de quoi refaire les preuves et les calculs, et signaler une
+                         erreur (reproduce.py)
 
 Usage :
   tools/publish.py --dry-run               construit l'arbre dans out/publication/ et le vérifie
@@ -34,7 +37,9 @@ import tomllib
 from pathlib import Path
 
 import console
+import reproduce
 import settings
+from reproduce import contribute
 
 # un corrigé dans une page du site, et l'exercice dont il est la réponse
 # (render/filters/ocots.lua : answer_inline, render_exercise)
@@ -93,9 +98,9 @@ def metadata(root: Path = ROOT) -> dict:
     return tomllib.loads((root / "content/metadata.toml").read_text())
 
 
-def assembly_dir(root: Path = ROOT, edition: str = "public") -> Path:
-    """L'assemblage d'une édition dans la langue du cours."""
-    language = metadata(root).get("language", "en")
+def assembly_dir(root: Path = ROOT, edition: str = "public", language: str | None = None) -> Path:
+    """The assembly of an edition, in the language of the course unless another is given."""
+    language = language or metadata(root).get("language", "en")
     return root / "out/internal/assembly" / edition / language
 
 
@@ -118,6 +123,12 @@ def status_line() -> str:
     else:
         line = "**Version de développement**"
     return line + (f" · année {s['year']}" if s.get("year") else "")
+
+
+def numberings(meta: dict) -> dict[str, dict]:
+    """The numbering.json of each language, that of the course first."""
+    return {code: json.loads((assembly_dir(language=code) / "numbering.json").read_text())
+            for code in [meta.get("language", "en"), *meta.get("translations", [])]}
 
 
 def binder_project(tps: list[Path]) -> str:
@@ -216,6 +227,12 @@ def build_tree() -> Path:
         raise PublishError("LICENSE.md manque à la racine du dépôt")
     shutil.copyfile(LICENSE, TREE / "LICENSE.md")
 
+    lean = ROOT / "lean" if settings.load(ROOT).lean else None
+    try:
+        redo = reproduce.write(TREE, lean, meta, numberings(meta), status_line())
+    except reproduce.ReproduceError as e:
+        raise PublishError(str(e)) from e
+
     site = meta.get("site", "")
     repo = meta.get("repository", "")
     readme = [f"# {meta['title']}", "", meta.get("subtitle", "").capitalize(), "",
@@ -229,8 +246,9 @@ def build_tree() -> Path:
               *(f"- **{code}** : le site dans [site/{code}](site/{code}), les PDF dans "
                 f"[pdf/{code}](pdf/{code}), les TP dans [tp/{code}](tp/{code})"
                 for code in meta.get("translations", [])),
-              "", "Ce dépôt est publié depuis un dépôt privé : il ne se modifie pas à la main.",
-              "Les remarques et les erreurs se signalent par une issue.", "",
+              *redo, "",
+              *([contribute.message(repo, original), ""] if repo else []),
+              contribute.words(original)["pull-requests"], "",
               "Licences : voir [LICENSE.md](LICENSE.md).", ""]
     (TREE / "README.md").write_text("\n".join(line for line in readme if line is not None))
     return TREE

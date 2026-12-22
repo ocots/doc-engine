@@ -4,6 +4,7 @@ d'essai (tools/tests/course) assemblé dans son édition publique, et l'environn
 Lancés par ./build test (l'assemblage appelle `quarto pandoc`).
 """
 
+import json
 import shutil
 import sys
 import tempfile
@@ -96,24 +97,33 @@ class TestBuildTree(unittest.TestCase):
                 (out / code / "pdf/poly.pdf").write_bytes(b"%PDF" + code.encode())
                 tp = out / code / "tp/tp-1"
                 tp.mkdir(parents=True)
-                (tp / "tp-1.ipynb").write_text(f"notebook {code}")
+                (tp / "tp-1.ipynb").write_text(json.dumps(
+                    {"cells": [], "metadata": {}, "course": code}))
                 (tp / "Project.toml").write_text("[deps]\n")
             site.mkdir()
             (site / "index.html").write_text("fr")
             (site / "en").mkdir()
             (site / "en/index.html").write_text("en")
             meta = {"language": "fr", "translations": ["en"], "title": "Essai"}
+            numberings = {code: {"entries": {}, "bricks": {}} for code in ("fr", "en")}
             with (mock.patch.object(publish, "OUT", out),
                   mock.patch.object(publish, "SITE", site),
                   mock.patch.object(publish, "TREE", tree),
                   mock.patch.object(publish, "metadata", return_value=meta),
                   mock.patch.object(publish, "documents", return_value=docs),
+                  mock.patch.object(publish, "numberings", return_value=numberings),
                   mock.patch.object(publish, "status_line", return_value="")):
                 built = publish.build_tree()
             self.assertEqual((built / "pdf/poly.pdf").read_bytes(), b"%PDFfr")
             self.assertEqual((built / "pdf/en/poly.pdf").read_bytes(), b"%PDFen")
-            self.assertEqual((built / "tp/tp-1/tp-1.ipynb").read_text(), "notebook fr")
-            self.assertEqual((built / "tp/en/tp-1/tp-1.ipynb").read_text(), "notebook en")
+            for path, code in (("tp/tp-1/tp-1.ipynb", "fr"), ("tp/en/tp-1/tp-1.ipynb", "en")):
+                self.assertEqual(json.loads((built / path).read_text())["course"], code)
+            # what lets a reader redo the work, in each language (reproduce.py)
+            self.assertTrue((built / "REPRODUCE.md").exists())
+            self.assertTrue((built / "REPRODUCE.en.md").exists())
+            readme = (built / "README.md").read_text()
+            self.assertIn("(REPRODUCE.md)", readme)
+            self.assertIn("ne peut pas y être fusionnée telle quelle", readme)
             self.assertEqual((built / "LICENSE.md").read_bytes(), publish.LICENSE.read_bytes())
             self.assertTrue((built / "site/index.html").exists())
             self.assertTrue((built / "site/en/index.html").exists())

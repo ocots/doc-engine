@@ -18,6 +18,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build  # noqa: E402
+import reproduce  # noqa: E402
 
 PROJECT = Path(__file__).parent / "lean"
 
@@ -84,6 +85,37 @@ class TestLeanProject(unittest.TestCase):
         self.assertTrue(self.parts("in_open")[0].endswith("succ 0 = 1"))
         self.assertEqual(self.parts("unicodé"), ("theorem unicodé (𝓧 : Type) (x : 𝓧) : x = x",
                                                  " := rfl"))
+
+    def check(self, *names: str) -> tuple[int, str]:
+        """reproduction/check.lean, as a reader runs it, for these declarations."""
+        (self.root / "reproduction").mkdir(exist_ok=True)
+        (self.root / "reproduction/check.lean").write_text(reproduce.check_file(
+            [{"declarations": [{"name": n, "module": "Hard.Statements"} for n in names]}]))
+        r = subprocess.run(["lake", "env", "lean", "../reproduction/check.lean"],
+                           cwd=self.root / "lean", capture_output=True, text=True, check=False)
+        return r.returncode, r.stdout + r.stderr
+
+    def test_the_file_that_a_reader_runs(self):
+        code, out = self.check("Hard.by_cases_on", "Hard.unicodé")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Hard.unicodé: complete, axioms []", out)
+
+    def test_the_file_that_a_reader_runs_refuses_a_missing_declaration(self):
+        code, out = self.check("Hard.by_cases_on", "Hard.absent")
+        self.assertNotEqual(code, 0)
+        self.assertIn("Hard.absent: this declaration does not exist", out)
+
+    def test_the_file_that_a_reader_runs_refuses_a_sorry(self):
+        (self.root / "reproduction").mkdir(exist_ok=True)
+        text = reproduce.check_file([{"declarations": [
+            {"name": "unfinished", "module": "Hard.Statements"}]}])
+        text = text.replace("open Lean Elab Command", "theorem unfinished : 1 = 2 := sorry\n"
+                                                      "open Lean Elab Command")
+        (self.root / "reproduction/sorry.lean").write_text(text)
+        r = subprocess.run(["lake", "env", "lean", "../reproduction/sorry.lean"],
+                           cwd=self.root / "lean", capture_output=True, text=True, check=False)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("unfinished: uses [sorryAx]", r.stdout)
 
     def test_it_is_done_again_only_when_a_source_changes(self):
         with mock.patch.object(build, "run") as run:

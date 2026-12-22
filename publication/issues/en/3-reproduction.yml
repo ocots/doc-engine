@@ -1,0 +1,29 @@
+name: A result I cannot reproduce
+description: A proof that does not compile, a computation that fails or gives something else.
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The one shown at the top of the README.
+    validations:
+      required: true
+  - type: input
+    id: place
+    attributes:
+      label: Which part
+      description: For example "./reproduce lean", or the name of a practical work.
+    validations:
+      required: true
+  - type: input
+    id: machine
+    attributes:
+      label: System
+      description: For example macOS 15, Ubuntu 24.04, Windows 11 with WSL.
+  - type: textarea
+    id: what
+    attributes:
+      label: What you get
+      description: The summary printed at the end and the last messages, copied as they are.
+    validations:
+      required: true

@@ -1,0 +1,19 @@
+name: Une question ou une suggestion
+description: Un passage peu clair, une autre démonstration, un modèle, un contre-modèle.
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Celle qui est affichée sur la page d'accueil du site et au début du PDF.
+  - type: input
+    id: place
+    attributes:
+      label: Où
+      description: La page ou le numéro, si la question porte sur un passage.
+  - type: textarea
+    id: what
+    attributes:
+      label: Votre question ou votre idée
+    validations:
+      required: true
