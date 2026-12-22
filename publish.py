@@ -111,11 +111,16 @@ def documents(root: Path = ROOT) -> list[dict]:
     return json.loads(path.read_text())
 
 
-def status_line() -> str:
+def status() -> dict | None:
+    """The status of the build, written by the assembly."""
     path = assembly_dir() / "status.json"
-    if not path.exists():
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def status_line() -> str:
+    s = status()
+    if s is None:
         return ""
-    s = json.loads(path.read_text())
     if s.get("version"):
         line = f"**Version {s['version']}**"
     elif s.get("after"):
@@ -229,7 +234,7 @@ def build_tree() -> Path:
 
     lean = ROOT / "lean" if settings.load(ROOT).lean else None
     try:
-        redo = reproduce.write(TREE, lean, meta, numberings(meta), status_line())
+        redo = reproduce.write(TREE, lean, meta, numberings(meta), status())
     except reproduce.ReproduceError as e:
         raise PublishError(str(e)) from e
 
@@ -239,7 +244,7 @@ def build_tree() -> Path:
               status_line(), "",
               f"- **Le site** : {site}" if site else "",
               "- **Les PDF** : " + ", ".join(f"[{p}](pdf/{p})" for p in pdfs),
-              "- **Les TP** (notebooks Julia) : " + ", ".join(
+              "- **Les TP** (notebooks) : " + ", ".join(
                   f"[{t.name}](tp/{t.name}/{t.name}.ipynb)" for t in tps),
               f"- **Binder** : [ouvrir les TP](https://mybinder.org/v2/gh/{repo}/HEAD)"
               if repo and tps else "",

@@ -60,7 +60,7 @@ class Tree(unittest.TestCase):
         tp.mkdir(parents=True)
         (tp / "tp-1.ipynb").write_text(notebook("python", "x = 1", self.CODE))
         self.readme = reproduce.write(self.tree, lean if self.LEAN else None, self.META,
-                                      {"en": NUMBERING, "fr": NUMBERING}, "**Version 1.0.0**")
+                                      {"en": NUMBERING, "fr": NUMBERING}, {"version": "1.0.0"})
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
 
@@ -97,7 +97,7 @@ class TestTree(Tree):
         page = (self.tree / "REPRODUCE.md").read_text()
         self.assertIn("| Theorem 1.1 — Limit \\| unique | `Work.limit` | "
                       "[`lean/Work/Limits.lean`](lean/Work/Limits.lean#L3-L5) |", page)
-        self.assertIn("counter-model of Theorem 1.1 — Integers", page)
+        self.assertIn("counter-model (Theorem 1.1) — Integers", page)
         self.assertNotIn("Not linked", page)
         self.assertIn("**Version 1.0.0**", page)
 
@@ -116,8 +116,15 @@ class TestTree(Tree):
             self.assertIn(command.replace(" --quiet --disable-pip-version-check", ""), page)
 
     def test_a_page_per_language(self):
-        self.assertIn("# Reproduire", (self.tree / "REPRODUCE.fr.md").read_text())
+        page = (self.tree / "REPRODUCE.fr.md").read_text()
+        self.assertIn("# Reproduire", page)
         self.assertIn("(REPRODUCE.md)", "".join(self.readme))
+
+    def test_the_version_in_each_language(self):
+        status = {"version": None, "after": "1.0.0"}
+        self.assertEqual([reproduce.version(status, reproduce.words(code)) for code in ("en", "fr")],
+                         ["**Development version (after 1.0.0)**",
+                          "**Version de développement (après 1.0.0)**"])
 
     def test_no_dead_link_in_the_page(self):
         for name in ("REPRODUCE.md", "REPRODUCE.fr.md"):

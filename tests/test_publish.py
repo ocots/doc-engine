@@ -112,7 +112,7 @@ class TestBuildTree(unittest.TestCase):
                   mock.patch.object(publish, "metadata", return_value=meta),
                   mock.patch.object(publish, "documents", return_value=docs),
                   mock.patch.object(publish, "numberings", return_value=numberings),
-                  mock.patch.object(publish, "status_line", return_value="")):
+                  mock.patch.object(publish, "status", return_value=None)):
                 built = publish.build_tree()
             self.assertEqual((built / "pdf/poly.pdf").read_bytes(), b"%PDFfr")
             self.assertEqual((built / "pdf/en/poly.pdf").read_bytes(), b"%PDFen")

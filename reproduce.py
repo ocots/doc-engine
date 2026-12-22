@@ -51,7 +51,7 @@ WORDS = {
         "title": "Reproduce",
         "intro": "How to redo on your machine what this work claims: its proofs in Lean, its "
                  "computations. `./reproduce` only runs the commands below: you can do the same "
-                 "by hand.",
+                 "by hand. Every block of commands starts from the root of this repository.",
         "all": "Everything at once",
         "all-text": "On macOS or Linux (on Windows, in WSL). The script says what it will download "
                     "and asks before starting, installs nothing on the machine, and ends with a "
@@ -80,6 +80,7 @@ WORDS = {
         "code-expect": "Each script runs to its end without an error. No value is compared: the "
                        "notebooks are published with what the student has to write left out, unless "
                        "their solutions are published.",
+        "version": "Version {}", "development": "Development version", "after": " (after {})",
         "measured": "Measured on {date} ({machine}): {values}.",
         "machine-unknown": "machine not stated", "date-unknown": "an unknown date",
         "time": "{} in all", "download": "{} to download", "disk": "{} on the disk",
@@ -88,7 +89,7 @@ WORDS = {
         "limits-text": "The PDF and the site themselves: the sources of the text are not published. "
                        "The text is whole in both.",
         "problem": "Something else?",
-        "model": "model of {statement}", "counter-model": "counter-model of {statement}",
+        "model": "model ({statement})", "counter-model": "counter-model ({statement})",
         "readme": "**Redo the proofs and the computations**: [{file}]({file})",
         "readme-lean": "**The proofs in Lean**: [lean](lean)",
     },
@@ -96,7 +97,8 @@ WORDS = {
         "title": "Reproduire",
         "intro": "Comment refaire sur votre machine ce que ce travail affirme : ses preuves en "
                  "Lean, ses calculs. `./reproduce` ne fait que lancer les commandes ci-dessous : "
-                 "on peut faire la même chose à la main.",
+                 "on peut faire la même chose à la main. Chaque bloc de commandes part de la racine "
+                 "du dépôt.",
         "all": "Tout d'un coup",
         "all-text": "Sur macOS ou Linux (sous Windows, dans WSL). Le script dit ce qu'il va "
                     "télécharger et demande avant de commencer, n'installe rien sur la machine, et "
@@ -126,6 +128,7 @@ WORDS = {
         "code-expect": "Chaque script va jusqu'au bout sans erreur. Aucune valeur n'est comparée : "
                        "les notebooks sont publiés sans ce que l'étudiant doit écrire, sauf si leurs "
                        "corrigés sont publiés.",
+        "version": "Version {}", "development": "Version de développement", "after": " (après {})",
         "measured": "Mesuré le {date} ({machine}) : {values}.",
         "machine-unknown": "machine non précisée", "date-unknown": "date inconnue",
         "time": "{} en tout", "download": "{} à télécharger", "disk": "{} sur le disque",
@@ -134,7 +137,7 @@ WORDS = {
         "limits-text": "Le PDF et le site eux-mêmes : les sources du texte ne sont pas publiées. Le "
                        "texte est en entier dans les deux.",
         "problem": "Autre chose ?",
-        "model": "modèle de {statement}", "counter-model": "contre-modèle de {statement}",
+        "model": "modèle ({statement})", "counter-model": "contre-modèle ({statement})",
         "readme": "**Refaire les preuves et les calculs** : [{file}]({file})",
         "readme-lean": "**Les preuves en Lean** : [lean](lean)",
     },
@@ -308,6 +311,15 @@ def table(head: list[str], rows: list[list[str]]) -> list[str]:
     return [f"| {' | '.join(row)} |" for row in (head, ["---"] * len(head), *rows)] + [""]
 
 
+def version(status: dict | None, w: dict) -> str:
+    """The version of the work, in one line (status.json of the assembly)."""
+    if not status:
+        return ""
+    name = w["version"].format(status["version"]) if status.get("version") else \
+        w["development"] + (w["after"].format(status["after"]) if status.get("after") else "")
+    return f"**{name}**"
+
+
 def cost(measured: dict | None, w: dict) -> str:
     values = [w[k].format(measured[k]) for k in ("time", "download", "disk") if k in measured] \
         if measured else []
@@ -370,10 +382,10 @@ def code_part(tree: Path, notebooks: list[dict], measured: dict | None, w: dict)
 
 
 def write(tree: Path, lean: Path | None, meta: dict, numberings: dict[str, dict],
-          status_line: str) -> list[str]:
+          status: dict | None) -> list[str]:
     """Add to the tree what lets a reader redo the work, and return the lines of the README
     about it. `lean` is the library of the repository, None without one; `numberings` has the
-    numbering.json of each language, that of the work first."""
+    numbering.json of each language, that of the work first; `status` is its status.json."""
     original = next(iter(numberings))
     repository = meta.get("repository", "")
     measured = measures(meta)
@@ -414,7 +426,7 @@ def write(tree: Path, lean: Path | None, meta: dict, numberings: dict[str, dict]
     for code in numberings:
         w = words(code)
         names = list(dict.fromkeys(p[0] for p in parts))
-        page = [f"# {w['title']}", "", w["intro"], "", *([status_line, ""] if status_line else []),
+        page = [f"# {w['title']}", "", w["intro"], "", *([version(status, w), ""] if status else []),
                 f"## {w['all']}", "", *commands(["./reproduce"]), w["all-text"], "",
                 *([w["one"].format(parts=", ".join(f"`./reproduce {n}`" for n in names)), ""]
                   if len(names) > 1 else []),
