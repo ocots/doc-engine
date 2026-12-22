@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .resources import markdown_text
+from .resources import markdown_text, table_cell
 from .tree import STATEMENTS, Brick, Tree, Warning_
 
 # The axioms of Lean's standard foundations: every other axiom is an error.
@@ -104,16 +104,12 @@ def page_markdown(tree: Tree, links: dict[str, dict], status: dict | None, strin
                 "| " + " | ".join(strings[f"lean-page-{c}"] for c in ("statement", "lean", "state"))
                 + " |", "|:---|:---|:---|"]
         for b in rows:
-            title = f" ({_cell(b.title)})" if b.title else ""
+            title = f" ({table_cell(b.title)})" if b.title else ""
             code = ", ".join(f"`{d['name']}`" for d in links[b.label]["declarations"])
             state = strings["lean-page-note" if links[b.label]["note"] else "lean-page-same"]
             out.append(f"| [@{b.label}]{title} | {code} | {state} |")
         out += [":::", ""]
     return "\n".join(out)
-
-
-def _cell(text: str) -> str:
-    return markdown_text(text).replace("|", "\\|")
 
 
 def summary(status: dict | None) -> dict:

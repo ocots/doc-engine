@@ -127,7 +127,7 @@ class TestPage(Case):
 
     TEXT = STATEMENT + """
 ::: {#prop:b lean="M.good M.other"}
-### With a | bar
+### With a | bar and $|x|$
 :::
 
 ::: {#def:c}
@@ -150,7 +150,7 @@ Not a statement.
         self.assertIn("Lean v4.35.0 with Mathlib v4.35.0", page)
         self.assertIn("Statements formalised: 2 of 3.", page)
         self.assertIn("| [@thm:a] (Title) | `M.good` | Checked, with a difference |", page)
-        self.assertIn("| [@prop:b] (With a \\| bar) | `M.good`, `M.other` | Checked |", page)
+        self.assertIn("| [@prop:b] (With a \\| bar and $\\vert x\\vert $) | `M.good`, `M.other` | Checked |", page)
         self.assertNotIn("def:c", page)
 
     def test_only_what_the_site_shows(self):
