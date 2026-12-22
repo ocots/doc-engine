@@ -10,11 +10,19 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 - `lean/query.lean`: the status of the declarations of a Lean library, which `./build lean` ran but the engine did not have. It also gives where the statement of a theorem ends, read by Lean's own parser: `numbering.json` has the `statement` and the `proof` of each theorem. For ocourses/demo-course.dev#45 and ocourses/demo-course.dev#46.
 - The colours of the Lean code on the site (`render/assets/lean4.xml`), loaded only by a repository whose statements are linked to Lean.
-- `./build test` checks that `render/_quarto.yml` and `render/_slides.yml` load the filter and the scripts of the engine, and every style sheet of the repository.
+- `./build test` checks that `render/_quarto.yml` and `render/_slides.yml` load the filter and the scripts of the engine, those of design-tokens, and every style sheet of the repository.
 - The page "Formalisation" of the site: per chapter, the statements linked to Lean, their declarations and their state. For ocourses/demo-course.dev#45.
+
+- Models and counter-models: an example says of which statement it is a model (`of="thm:x"`) and which hypothesis it drops (`drops="name"`); the statement names its hypotheses (`[text]{.hyp name="name"}`). With `place="collection"`, the example is on the site only, without a number. For ocourses/demo-course.dev#46.
+- The block "Explorer" of the site, under a statement with Lean or a model: its statement, its proof, its models and its counter-models, each as a text and in Lean. It needs the assets of design-tokens that have `explorer.html`, loaded in `render/_quarto.yml`; without them everything is there, in sequence.
+- The page "Formalisation" has the models, and for each named hypothesis its counter-models. The search has one entry per model.
+- The search finds the other forms of a word: "convergente" also finds "converge" and "convergence", in French and in English, with or without accents. For ocourses/demo-course.dev#81.
 
 ### Changed
 
+- **Visible change**: under a statement with Lean or a model, the block "Explorer" replaces the drawer "Lean" and the folded proof. The PDF does not change.
+- **An example is `exa:…`**, the prefix of the conventions; `ex:…` is an error that says so.
+- A translation gives the same Lean declarations, models and hypotheses as its original: a difference is an error.
 - `./build test` of a repository no longer runs the tests of the engine and of design-tokens: their own CI runs them for each version. It keeps what depends on the repository.
 - A Lean project that does not require Mathlib is accepted: nothing is downloaded for it.
 

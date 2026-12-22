@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from .models import models_of, role
 from .resources import markdown_text, table_cell
 from .tree import STATEMENTS, Brick, Tree, Warning_
 
@@ -82,34 +83,62 @@ def unlinked_modules(bricks: list[Brick], status: dict | None) -> list[str]:
 
 def page_markdown(tree: Tree, links: dict[str, dict], status: dict | None, strings: dict,
                   shown: dict | None = None) -> str:
-    """The page "Formalisation" of the site: per chapter, the statements linked to Lean, their
-    declarations and their state. Empty (no page) without any; `shown` is what the site shows."""
-    if not links:
+    """The page "Formalisation" of the site: per chapter, the statements linked to Lean and the
+    models (models.py), their declarations and their state; then, per hypothesis named, the
+    counter-models. Empty (no page) without any; `shown` is what the site shows."""
+    bricks = [b for b in tree.bricks if not (shown and shown[b.label].omit)]
+    if not (links or any(b.of for b in bricks)):
         return ""
-    # what can be linked: the statements and the definitions, not the examples or the remarks
-    statements = [b for b in tree.bricks if b.kind in STATEMENTS
-                  and not (shown and shown[b.label].omit)]
     out = [strings["lean-page-intro"].format(
         lean=status["toolchain"].split(":")[-1], mathlib=status["mathlib"],
-        axioms=", ".join(f"`{a}`" for a in ADMITTED)), ""]
+        axioms=", ".join(f"`{a}`" for a in ADMITTED)), ""] if links else []
     for f in tree.files:
-        bricks = [b for b in statements if b.file == f["file"]]
-        rows = [b for b in bricks if b.label in links]
+        # what can be linked: the statements and the definitions, not the other bricks
+        statements = [b for b in bricks if b.file == f["file"] and b.kind in STATEMENTS]
+        rows = []
+        for b in statements:
+            examples = models_of(bricks, b.label)
+            if b.label in links or examples:
+                rows.append(_row(b, f"[@{b.label}]", links, strings))
+            rows += [_row(x, strings["lean-page-of"].format(
+                role=markdown_text(role(x, b, strings)), statement=f"[@{b.label}]"), links, strings)
+                for x in examples]
         if not rows:
             continue
         name = " ".join(x for x in (f.get("number", ""), f.get("title", "")) if x)
-        out += [f"## {markdown_text(name)}", "",
-                strings["lean-page-count"].format(n=len(rows), total=len(bricks)), "",
-                "::: {.ocots-formalisation}",
-                "| " + " | ".join(strings[f"lean-page-{c}"] for c in ("statement", "lean", "state"))
-                + " |", "|:---|:---|:---|"]
-        for b in rows:
-            title = f" ({table_cell(b.title)})" if b.title else ""
-            code = ", ".join(f"`{d['name']}`" for d in links[b.label]["declarations"])
-            state = strings["lean-page-note" if links[b.label]["note"] else "lean-page-same"]
-            out.append(f"| [@{b.label}]{title} | {code} | {state} |")
-        out += [":::", ""]
+        out += [f"## {markdown_text(name)}", "", strings["lean-page-count"].format(
+            n=sum(b.label in links for b in statements), total=len(statements)), "",
+            *_table([strings[f"lean-page-{c}"] for c in ("statement", "lean", "state")], rows)]
+        rows = [_hypothesis(b, h, bricks) for b in statements for h in b.hypotheses]
+        if rows:
+            out += [strings["lean-page-hypotheses"], "",
+                    *_table([strings[f"lean-page-{c}"]
+                             for c in ("statement", "hypothesis", "counter-model")], rows)]
     return "\n".join(out)
+
+
+def _table(head: list[str], rows: list[list[str]]) -> list[str]:
+    return ["::: {.ocots-formalisation}",
+            *(f"| {' | '.join(row)} |" for row in (head, [":---"] * len(head), *rows)), ":::", ""]
+
+
+def _name(b: Brick) -> str:
+    """The title of an example, a link to it: in the text or in the block of its statement."""
+    return f"[{table_cell(b.title or b.label)}]({b.page}#{b.label})"
+
+
+def _row(b: Brick, what: str, links: dict[str, dict], strings: dict) -> list[str]:
+    title = f" ({_name(b) if b.of else table_cell(b.title)})" if b.of or b.title else ""
+    if b.label not in links:
+        return [what + title, "", strings["lean-page-none"]]
+    code = ", ".join(f"`{d['name']}`" for d in links[b.label]["declarations"])
+    return [what + title, code, strings["lean-page-note" if links[b.label]["note"]
+                                        else "lean-page-same"]]
+
+
+def _hypothesis(b: Brick, name: str, bricks: list[Brick]) -> list[str]:
+    found = [_name(x) for x in bricks if x.of == b.label and x.drops == name]
+    return [f"[@{b.label}]", table_cell(b.hypotheses[name]), ", ".join(found)]
 
 
 def summary(status: dict | None) -> dict:

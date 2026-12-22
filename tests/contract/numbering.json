@@ -131,6 +131,9 @@
      }
     ],
     "note": false
+   },
+   "hypotheses": {
+    "objet": "objet"
    }
   },
   "proof:thm:principal": {
@@ -142,6 +145,17 @@
    "target": "thm:principal",
    "page": "chap-un.html",
    "title": ""
+  },
+  "exa:contre": {
+   "kind": "example",
+   "variants": [
+    "full"
+   ],
+   "page": "chap-un.html",
+   "title": "Un contraire",
+   "of": "thm:principal",
+   "drops": "objet",
+   "place": "collection"
   },
   "exo:premier": {
    "kind": "exercise",
