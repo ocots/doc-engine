@@ -1,0 +1,184 @@
+"""La page « Comment ce cours est fait » du site, et la notice du poly (issue #68).
+
+Le texte canonique — ce que les conventions garantissent, la méthode de relecture, la
+place de l'agent — est écrit une seule fois, dans ocourses/conventions
+(comment-cest-fait.md) : la page du site n'y renvoie, au tag épinglé par le cours, et ne
+porte que ce qui est propre au cours, calculé depuis les sources et non recopié :
+
+- les versions épinglées, lues dans les pointeurs des sous-modules conventions/ et
+  template/ (un tag vX.Y.Z quand le pointeur est dessus, le commit sinon) ;
+- le dépôt public, déjà déclaré dans content/metadata.toml (repository) ;
+- un court texte libre, facultatif (metadata.toml : about, traduisible comme le titre).
+
+Le poly n'a pas d'avant-propos : une ligne de notice au bas de sa page de titre
+(\notice de latex-template) renvoie à la page du site. Elle n'est écrite que si le
+template épinglé connaît \notice (grep de son carrier book) ; pareil pour le lien vers
+la page commune, qui n'existe que depuis la version des conventions qui l'ajoute : dans
+les deux cas, un sous-module présent mais trop ancien donne un avertissement, un
+sous-module absent (un cours d'essai) rien du tout.
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+TAG = re.compile(r"^v\d+\.\d+\.\d+$")
+COMMON_PAGE = "comment-cest-fait.md"
+CONVENTIONS_REPO = "https://github.com/ocourses/conventions"
+TEMPLATE_REPO = "https://github.com/ocots/latex-template"
+CARRIER = "tex/carrier/ocots-carrier-book.sty"
+
+WORDS = {
+    "fr": {
+        "colon": " : ",
+        "rules": "Les règles suivies",
+        "rules-text": "Ce cours est écrit selon des conventions de rédaction ouvertes et "
+                      "composé avec un template ouvert, tous deux épinglés en version :",
+        "conventions": "conventions de rédaction",
+        "template": "template de composition",
+        "how": "Comment il est écrit",
+        "how-text": "La page [« Comment ce cours est fait »]({link}) des conventions "
+                    "explique ce que ces règles garantissent au lecteur, comment les "
+                    "relectures se déroulent et quelle est la place de l'agent : la "
+                    "rédaction est menée avec l'assistance d'un agent conversationnel, "
+                    "et chaque modification est relue et validée par l'auteur — les "
+                    "pull requests du dépôt en gardent la trace.",
+        "repo": "Le dépôt",
+        "repo-text": "Les sources de ce cours sont publiques : [{repo}]({url}). C'est "
+                     "là qu'ouvrir une issue pour signaler une erreur, en précisant si "
+                     "possible la page et la section concernées.",
+        "notice": "Comment ce cours est fait : rédaction assistée d'un agent, relue par "
+                  "l'auteur — <{url}>",
+    },
+    "en": {
+        "colon": ": ",
+        "rules": "The rules it follows",
+        "rules-text": "This course is written along open writing conventions and typeset "
+                      "with an open template, both pinned to a version:",
+        "conventions": "writing conventions",
+        "template": "typesetting template",
+        "how": "How it is written",
+        "how-text": "The page [\"How this course is made\"]({link}) of the conventions "
+                    "explains what these rules guarantee the reader, how the proofreading "
+                    "passes work, and what the agent's place is: the writing is done with "
+                    "the assistance of a conversational agent, and every change is read "
+                    "and validated by the author — the pull requests of the repository "
+                    "keep track of it.",
+        "repo": "The repository",
+        "repo-text": "The sources of this course are public: [{repo}]({url}). This is "
+                     "where to open an issue to report a mistake, with the page and "
+                     "section concerned if possible.",
+        "notice": "How this course is made: written with the assistance of an agent, "
+                  "proofread by the author — <{url}>",
+    },
+}
+
+
+@dataclass
+class Pin:
+    """A pinned shared piece: the displayed version (git describe) and the ref links
+    point to (the tag when the pin is exactly on one, the commit otherwise)."""
+    display: str
+    ref: str
+
+
+@dataclass
+class About:
+    """What the page and the notice are computed from (the IO is in `load`)."""
+    conventions: Pin | None
+    template: Pin | None
+    common_page: bool        # the pinned conventions carry comment-cest-fait.md
+    notice_command: bool     # the pinned template knows \notice
+    repository: str          # "org/repo" from metadata.toml, "" when undeclared
+    site: str                # the published site, "" when undeclared
+    free: str                # the free text of the course (metadata.toml: about), if any
+
+
+def _git(cwd: Path, *args: str) -> str | None:
+    r = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True,
+                       check=False)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def pin(root: Path, name: str) -> Pin | None:
+    """The pin of the submodule `name` of the course, None when it is not checked out."""
+    sub = root / name
+    if not sub.is_dir() or not any(sub.iterdir()):
+        return None
+    describe = _git(sub, "describe", "--tags", "--always")
+    commit = _git(sub, "rev-parse", "HEAD")
+    if not describe or not commit:
+        return None
+    return Pin(display=describe, ref=describe if TAG.match(describe) else commit)
+
+
+def _words(language: str) -> dict:
+    return WORDS[language if language in WORDS else "en"]
+
+
+def common_link(about: About) -> str:
+    """The link to the common page: at the pinned ref when the pin carries it, the
+    repository otherwise (a pin older than the page cannot link it)."""
+    if about.common_page and about.conventions:
+        return f"{CONVENTIONS_REPO}/blob/{about.conventions.ref}/{COMMON_PAGE}"
+    return CONVENTIONS_REPO
+
+
+def page_markdown(about: About, language: str) -> str:
+    """The body of the page (its title is in the front matter), in one language."""
+    w = _words(language)
+    out = []
+    if about.conventions or about.template:
+        items = []
+        if about.conventions:
+            items.append(f"{w['conventions']}{w['colon']}[{about.conventions.display}]"
+                         f"({CONVENTIONS_REPO}/tree/{about.conventions.ref})")
+        if about.template:
+            items.append(f"{w['template']}{w['colon']}[{about.template.display}]"
+                         f"({TEMPLATE_REPO}/tree/{about.template.ref})")
+        out += [f"## {w['rules']}", "", w["rules-text"], ""]
+        out += [f"- {item}" for item in items] + [""]
+    out += [f"## {w['how']}", "", w["how-text"].format(link=common_link(about)), ""]
+    if about.repository:
+        out += [f"## {w['repo']}", "",
+                w["repo-text"].format(repo=about.repository,
+                                      url=f"https://github.com/{about.repository}"), ""]
+    if about.free.strip():
+        out += [about.free.strip(), ""]
+    return "\n".join(out).rstrip() + "\n"
+
+
+def notice(about: About, language: str, original: str) -> str:
+    """The one-line notice of the title page of the poly, "" when there is nowhere to
+    point to. A translation of the site has its pages in <code>/."""
+    w = _words(language)
+    base = about.site.rstrip("/") or (
+        f"https://github.com/{about.repository}" if about.repository else "")
+    if not base:
+        return ""
+    if about.site and language != original:
+        base = f"{base}/{language}"
+    return w["notice"].format(url=f"{base}/apropos.html" if about.site else base)
+
+
+def load(root: Path, meta: dict) -> tuple[About, list[str]]:
+    """The pins read in the submodules and the metadata, and the warnings. A submodule
+    present but too old for the page or the notice is a warning ; absent, nothing (the
+    small courses of the tests have none)."""
+    warnings: list[str] = []
+    conv, tmpl = pin(root, "conventions"), pin(root, "template")
+    common = (root / "conventions" / COMMON_PAGE).is_file()
+    carrier = root / "template" / CARRIER
+    has_notice = carrier.is_file() and "\\notice" in carrier.read_text()
+    if conv and not common:
+        warnings.append(f"conventions {conv.display}: pinned before {COMMON_PAGE}: the "
+                        "about page links the repository, not the page — update the pin")
+    if tmpl and not has_notice:
+        warnings.append(f"template {tmpl.display}: pinned before \\notice: the poly has no "
+                        "notice on its title page — update the pin")
+    free = meta.get("about", "")
+    return About(conv, tmpl, common, has_notice,
+                 meta.get("repository", ""), meta.get("site", ""), free), warnings

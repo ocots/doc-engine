@@ -1,0 +1,11 @@
+# Un petit cours pour les tests du filtre de rendu (tools/tests/test_filtre.py).
+title = "Cours d'essai"
+subtitle = "pour les tests"
+short-title = "Essai"
+language = "fr"
+pdf = "poly"
+division = "chapter"
+year = "2026-2027"
+
+[[author]]
+name = "Auteur"

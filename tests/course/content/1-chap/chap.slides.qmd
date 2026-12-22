@@ -1,0 +1,50 @@
+# Un chapitre {#chap:un}
+
+::: opening
+Ce que le chapitre apporte.
+:::
+
+## Une section du discours
+
+### Le théorème principal tient
+
+::: {include="thm:principal" proof="short"}
+:::
+
+. . .
+
+::: idea
+Une idée.
+:::
+
+### Un segment
+
+::: {include="fig:essai"}
+:::
+
+### Une question
+
+::: flash
+Vrai ou faux ?
+
+:::: answer
+Vrai, par le @thm:principal.
+::::
+:::
+
+### Une invite {.bonus}
+
+::::: invite
+Exercice : le démontrer.
+
+::: {include="def:objet"}
+:::
+
+:::: answer
+Une réponse.
+::::
+:::::
+
+::: skills
+- Utiliser le théorème (@exo:premier).
+:::

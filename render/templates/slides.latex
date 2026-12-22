@@ -1,0 +1,35 @@
+% Gabarit pandoc des transparents en PDF (beamer et le template ocots) : les transparents
+% des chapitres qui ont les leurs (content/structure.toml : slides), mis en diapositives
+% par render/filters/ocots.lua (vue « slides »), avec les numéros du poly.
+% aspectratio: 169 (16:9) or 43 (4:3), from the front matter (assembler/outputs.py)
+\documentclass[9pt,t$if(aspectratio)$,aspectratio=$aspectratio$$endif$]{beamer}
+\usepackage[lang=$if(lang)$$lang$$else$fr$endif$, theme=tokens, math={analysis},
+            institution={$if(institution)$$institution$$else$n7$endif$}]{ocots}
+\input{proof-elements.tex}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\input{macros.tex}
+% the figures numbered as in the poly (a book): chapter.figure
+\renewcommand\thefigure{\thechapter.\arabic{figure}}
+
+% What the LaTeX produced by pandoc assumes.
+\usepackage{longtable,booktabs,array,calc}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\makeatletter
+\newcommand*\pandocbounded[1]{#1}
+\makeatother
+$for(header-includes)$
+$header-includes$
+$endfor$
+
+\title{$title$}
+\author{$for(author)$$author$$sep$, $endfor$}
+$if(year)$
+\date{$year$}
+$else$
+\date{}
+$endif$
+
+\begin{document}
+$body$
+\end{document}

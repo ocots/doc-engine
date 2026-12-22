@@ -1,0 +1,97 @@
+<script>
+// The results of the search: the definitions of the index of the course first, then its other
+// entries, the statements and the text; grouped by support (Cours, TD, TP), with a filter.
+// The search is Quarto's: only the list that its engine (Fuse.js) returns is changed, from the
+// fields support and rank that the build writes in search.json (tools/search_index.py).
+var ocotsSearch = (function () {
+  var TEXT = 3, OTHER = 9;
+  var order = function (r) { return r.item.support ? r.item.support.order : OTHER; };
+  var rank = function (r) { return r.item.rank === undefined ? TEXT : r.item.rank; };
+  return {
+    // by support, then by rank; the order of the engine is kept otherwise
+    arrange: function (results) {
+      return results.map(function (r, i) { return { r: r, i: i }; }).sort(function (a, b) {
+        return order(a.r) - order(b.r) || rank(a.r) - rank(b.r) || a.i - b.i;
+      }).map(function (x) { return x.r; });
+    },
+    // the supports of these results and how many each has, in order
+    supports: function (results) {
+      var found = {};
+      results.forEach(function (r) {
+        if (!r.item.support) return;
+        var s = r.item.support;
+        found[s.label] = found[s.label] || { label: s.label, order: s.order, count: 0 };
+        found[s.label].count += 1;
+      });
+      return Object.keys(found).map(function (k) { return found[k]; })
+        .sort(function (a, b) { return a.order - b.order; });
+    },
+    keep: function (results, label) {
+      return label ? results.filter(function (r) {
+        return r.item.support && r.item.support.label === label;
+      }) : results;
+    },
+  };
+})();
+
+(function () {
+  if (typeof window === "undefined" || !window.Fuse) return;
+  var chosen = "", supports = [], total = 0, engine = null;
+  var search = window.Fuse.prototype.search;
+  window.Fuse.prototype.search = function (query, options) {
+    // Quarto searches a long query in the results of the previous one, that the filter may
+    // have cut: always the whole index
+    engine = engine || this;
+    var all = search.call(engine, query, Object.assign({}, options, { limit: -1 }));
+    supports = ocotsSearch.supports(all);
+    total = all.length;
+    var known = supports.some(function (s) { return s.label === chosen; });
+    var out = ocotsSearch.arrange(ocotsSearch.keep(all, known ? chosen : ""));
+    soon();
+    return options && options.limit > 0 ? out.slice(0, options.limit) : out;
+  };
+
+  var bar = document.createElement("div");
+  bar.className = "ocots-search-filter";
+  bar.setAttribute("role", "group");
+  var fr = /^fr/i.test(document.documentElement.lang);
+  bar.setAttribute("aria-label", fr ? "Filtrer les résultats" : "Filter the results");
+  var button = function (label, text, count) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = text + " (" + count + ")";
+    b.setAttribute("aria-pressed", String(chosen === label));
+    // the field keeps the focus: the panel closes when it loses it
+    b.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    b.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      chosen = label;
+      var input = document.querySelector(".aa-Input");
+      if (input) input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    return b;
+  };
+  var drawn = "";
+  var draw = function () {
+    var panel = document.querySelector(".aa-Panel");
+    if (!panel) return;
+    if (chosen && !supports.some(function (s) { return s.label === chosen; })) chosen = "";
+    var state = JSON.stringify([chosen, total, supports]);
+    if (state !== drawn) {
+      drawn = state;
+      bar.replaceChildren.apply(bar, [button("", fr ? "Tout" : "All", total)].concat(
+        supports.map(function (s) { return button(s.label, s.label, s.count); })));
+    }
+    bar.hidden = supports.length < 2 || total === 0;
+    if (panel.firstChild !== bar) panel.insertBefore(bar, panel.firstChild);
+  };
+  var timer = null;
+  function soon() { clearTimeout(timer); timer = setTimeout(draw, 0); }
+  // the panel is made when the search opens: in the bar, or over the page on a phone
+  new MutationObserver(function (records) {
+    if (records.some(function (r) { return r.addedNodes.length; })
+        && document.querySelector(".aa-Panel")) soon();
+  }).observe(document.body, { childList: true, subtree: true });
+})();
+</script>

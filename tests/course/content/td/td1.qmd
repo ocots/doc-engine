@@ -1,0 +1,10 @@
+# Un TD {#td:1}
+
+::: {.objectives}
+Manipuler la @def:objet.
+:::
+
+## Une section {#sec:td1-une}
+
+::: {exercise="exo:premier"}
+:::

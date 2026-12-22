@@ -1,0 +1,19 @@
+# A tutorial {#td:1}
+
+::: {.objectives}
+Use @thm:main.
+:::
+
+## First {#sec:t1-first}
+
+::: {exercise="exo:one"}
+:::
+
+## Second {#sec:t1-second}
+
+::: {exercise="exo:two"}
+:::
+
+::: {.further}
+Then @exo:three.
+:::

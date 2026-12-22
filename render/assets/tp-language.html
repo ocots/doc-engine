@@ -1,0 +1,45 @@
+<script>
+// The programming language of a practical work, kept from one to the next (#47): a click on
+// the selector of the logos remembers the language; the links of the menu and of the cards to
+// a practical work then lead to its page in that language, when it has one. The pages are not
+// redirected: a link to a given page opens it.
+(function (root) {
+  var KEY = "ocots-tp-language";
+  function read(storage) {
+    try { return storage.getItem(KEY); } catch (e) { return null; }
+  }
+  function directory(path) { return path.slice(0, path.lastIndexOf("/") + 1); }
+  // Quarto makes the links of the menu absolute: they are resolved, and compared with the
+  // directory of the page (the translations are in their own directory)
+  function rewrite(doc, storage, loc) {
+    var preferred = read(storage), el = doc.getElementById("ocots-tp-pages");
+    if (!preferred || !el) return;
+    var pages = JSON.parse(el.textContent);
+    doc.querySelectorAll("a[href]").forEach(function (a) {
+      if (a.matches("a.ocots-proglang")) return;
+      var u;
+      try { u = new root.URL(a.getAttribute("href"), loc.href); } catch (e) { return; }
+      if (u.origin !== loc.origin || directory(u.pathname) !== directory(loc.pathname)) return;
+      var variants = pages[u.pathname.slice(u.pathname.lastIndexOf("/") + 1)];
+      if (variants && variants[preferred]) {
+        a.setAttribute("href", directory(u.pathname) + variants[preferred] + u.search + u.hash);
+      }
+    });
+  }
+  function remember(doc, storage) {
+    doc.addEventListener("click", function (e) {
+      var a = e.target && e.target.closest && e.target.closest("a.ocots-proglang");
+      var language = a && a.getAttribute("data-proglang");
+      if (!language) return;
+      try { storage.setItem(KEY, language); } catch (err) {}
+    });
+  }
+  root.ocotsTpLanguage = { rewrite: rewrite, remember: remember };
+  if (root.document && root.localStorage) {
+    remember(root.document, root.localStorage);
+    root.document.addEventListener("DOMContentLoaded", function () {
+      rewrite(root.document, root.localStorage, root.location);
+    });
+  }
+})(typeof window !== "undefined" ? window : this);
+</script>

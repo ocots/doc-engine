@@ -1,0 +1,17 @@
+# Le site : une page par chapitre.
+[view]
+format = "html"
+
+# Les preuves : toutes leurs variantes, en onglets, repliées.
+[defaults.proof]
+variants = ["short", "full"]
+fold = true
+
+# Les figures : une seule version, l'interactive quand elle existe, sinon la statique (#63).
+[defaults.figure]
+variant = "interactive"
+
+# Les corrigés : repliés, sous leur exercice. L'édition publique n'a que ceux des TD
+# dont le corrigé est publié (content/structure.toml).
+[defaults.solution]
+fold = true

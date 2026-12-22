@@ -1,0 +1,1195 @@
+"""Tests du filtre de rendu (render/filters/ocots.lua), sur un petit cours écrit ici
+(tools/tests/course) : l'assembleur l'assemble dans un dossier temporaire, puis le pandoc de
+Quarto rend ses pages avec le filtre, dans chaque format. Quarto est remplacé par une
+fausse table `quarto` (tools/tests/quarto.lua) : le filtre n'en utilise que
+quarto.doc.is_format.
+
+Lancés par ./build test (ils appellent `quarto pandoc`).
+"""
+
+import base64
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+COURSE = Path(__file__).parent / "course"
+FILTER = ROOT / "render/filters/ocots.lua"
+FAKE_QUARTO = Path(__file__).parent / "quarto.lua"
+INCLUDE = re.compile(r"\{\{< include \.\./(\S+) >\}\}")
+
+
+def assemble_run(edition: str, change=None):
+    """Le cours d'essai, assemblé dans un dossier temporaire : le résultat brut et sa racine."""
+    root = Path(tempfile.mkdtemp(prefix="ocots-filtre-"))
+    shutil.copytree(COURSE / "content", root / "content")
+    if change:
+        change(root / "content")
+    shutil.copytree(ROOT / "views", root / "views")
+    (root / "render").mkdir()
+    shutil.copyfile(ROOT / "render/_slides.yml", root / "render/_slides.yml")
+    r = subprocess.run([sys.executable, str(ROOT / "tools/assembler/assemble.py"),
+                        "--root", str(root), "--edition", edition],
+                       capture_output=True, text=True, check=False)
+    return r, root
+
+
+def assemble(edition: str, change=None) -> Path:
+    """Le cours d'essai, assemblé dans un dossier temporaire (avec les vues du dépôt) ;
+    `change(content)` le modifie avant."""
+    r, root = assemble_run(edition, change)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr)
+    return root
+
+
+def assembly_dir(root: Path) -> Path:
+    """Le seul assemblage du cours d'essai (édition/langue)."""
+    found = list((root / "out/internal/assembly").glob("*/*"))
+    if len(found) != 1:
+        raise RuntimeError(f"assemblages trouvés : {found}")
+    return found[0]
+
+
+def render(root: Path, page: str, to: str, *meta: str) -> str:
+    """Une page générée, ses inclusions faites, rendue par pandoc avec le filtre ; `meta` :
+    des métadonnées de plus (« clé=valeur »). Ce que le filtre ajoute par
+    quarto.doc.include_text est écrit dans root/includes.txt."""
+    render_dir = root / "render"
+    text = INCLUDE.sub(lambda m: (root / m.group(1)).read_text(),
+                       (render_dir / page).read_text())
+    generated = (render_dir / "_quarto-generated.yml").read_text()
+    match = re.search(r'^ocots-assembly: ("(?:[^"\\]|\\.)*")$', generated, re.MULTILINE)
+    if not match:
+        raise RuntimeError("ocots-assembly manque dans _quarto-generated.yml")
+    assembly = json.loads(match.group(1))
+    r = subprocess.run(["quarto", "pandoc", "-f", "markdown", "-t", to,
+                        "-M", f"ocots-assembly={assembly}",
+                        *[a for m in meta for a in ("-M", m)],
+                        "--lua-filter", str(FAKE_QUARTO)],
+                       input=text, capture_output=True, text=True, cwd=render_dir,
+                       env=dict(os.environ, OCOTS_FILTER=str(FILTER),
+                                OCOTS_INCLUDES=str(root / "includes.txt")), check=False)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr)
+    return r.stdout
+
+
+# les deux éditions du cours d'essai, assemblées une fois pour tous les tests
+ROOTS: dict[str, Path] = {}
+
+
+class Cours:
+    @staticmethod
+    def root(edition: str) -> Path:
+        if edition not in ROOTS:
+            ROOTS[edition] = assemble(edition)
+        return ROOTS[edition]
+
+
+def tearDownModule():
+    for root in ROOTS.values():
+        shutil.rmtree(root, ignore_errors=True)
+
+
+class TestNotationsInvalides(unittest.TestCase):
+    def test_l_erreur_est_explicite_sans_traceback(self):
+        def change(content):
+            (content / "notations.toml").write_text('[[notation]]\nsymbol = "\\\\R"\n')
+
+        r, root = assemble_run("public", change)
+        try:
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("entrée 1", r.stderr)
+            self.assertNotIn("Traceback", r.stderr)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+
+class TestPoly(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tex = render(Cours.root("public"), "poly.qmd", "latex")
+
+    def test_les_numeros_imposes(self):
+        # la définition puis le théorème : \setcounter avant chaque boîte
+        self.assertIn("\\setcounter{theorem}{0}\n\n\\begin{definition}{Objet}{def:objet}",
+                      self.tex)
+        self.assertIn("\\setcounter{theorem}{1}\n\n\\begin{theorem}{Principal}{thm:principal}",
+                      self.tex)
+
+    def test_les_renvois(self):
+        self.assertIn("Définition~\\ref{def:objet}", self.tex)
+
+    def test_qedhere_quand_la_preuve_finit_par_une_equation(self):
+        # régression : le symbole de fin de preuve passait seul sur sa ligne
+        self.assertRegex(self.tex, r"\\abs\{x\} = -x > 0\. \\qedhere\s*\\\]\s*\\end\{proof\}")
+
+    def test_une_table_des_matieres_par_chapitre(self):
+        # #73 : \minitoc juste après le titre de chaque chapitre (ici \section : le pandoc
+        # d'essai n'applique pas top-level-division, que Quarto passe au rédacteur)
+        self.assertIn("\\section{Un chapitre}\\label{chap:un}\n\n\\minitoc\n", self.tex)
+        self.assertEqual(self.tex.count("\\minitoc"), 1)
+
+    def test_le_corrige_apres_l_exercice(self):
+        statement, solution = self.tex.split("\\solution", 1)
+        self.assertIn("Montrer que \\(\\abs{x} \\ge x\\)", statement)
+        self.assertNotIn("Réponse à la question 1", statement)
+        self.assertIn("\\setcounter{question}{1}\n\n\\begin{question}\n\nRéponse à la question 2",
+                      solution)
+        self.assertIn("\\ocotsprintsolutions", self.tex)
+
+    def test_l_index_des_notions(self):
+        # #74 : une définition marquée indexe sa page en gras ; l'index termine le poly
+        self.assertIn("\\index{Objet|textbf}objet", self.tex)
+        self.assertIn("\\backmatter\n\n\\printindex", self.tex)
+        self.assertNotIn("\\idxdef", self.tex)
+        self.assertLess(self.tex.index("\\index{Objet|textbf}"),
+                        self.tex.index("\\backmatter\n\n\\printindex"))
+
+    def test_les_notations_sont_generees_depuis_leur_source_unique(self):
+        generated = Cours.root("public") / "render/generated/notations.tex"
+        self.assertTrue(generated.exists())
+        text = generated.read_text()
+        self.assertIn("\\chapter*{Notations}%", text)
+        self.assertIn("\\notarow{\\R}{nombres réels}", text)
+        self.assertIn("\\notarow{\\abs{x}}{valeur absolue de $x$}", text)
+
+
+class TestTd(unittest.TestCase):
+    def test_l_enonce_sans_corrige(self):
+        root = Cours.root("dev")
+        tex = render(root, "td-1-enonce.qmd", "latex")
+        self.assertIn("\\begin{exercise}[label=exo:premier, note={Exercice 1.1.1 du poly}]", tex)
+        self.assertNotIn("Réponse", tex)
+
+    def test_le_corrige_apres_chaque_question(self):
+        tex = render(Cours.root("dev"), "td-1-corrige.qmd", "latex")
+        self.assertRegex(tex, r"(?s)Montrer que \\\(\\abs\{x\} \\ge x\\\)\.\s*\\end\{question\}"
+                              r"\s*\\begin\{correction\}\s*Réponse à la question 1")
+        self.assertIn("Manipuler la Définition 1.1.1 du poly", tex)
+
+    def test_l_edition_publique_n_a_pas_le_corrige(self):
+        # le TD ne publie pas ses corrigés : ni PDF corrigé, ni réponses sur sa page
+        root = Cours.root("public")
+        self.assertFalse((root / "render/td-1-corrige.qmd").exists())
+        self.assertNotIn("Réponse", render(root, "td-1.qmd", "html"))
+
+
+class TestSite(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = render(Cours.root("public"), "chap-un.qmd", "html")
+
+    def test_le_corrige_replie_avec_son_exercice(self):
+        self.assertIn('data-solution-of="exo:premier"', self.html)
+        self.assertIn("<summary>Corrigé</summary>", self.html)
+
+    def test_les_preuves_en_onglets(self):
+        self.assertIn('class="panel-tabset" data-group="proof"', self.html)
+
+    def test_pas_de_lien_vers_le_transparent(self):
+        # régression : l'icône « transparent » ne doit plus revenir sur les énoncés
+        # ni dans les légendes ; le lien par chapitre reste dans « Ce chapitre ailleurs »
+        self.assertNotIn("ocots-slide-link", self.html)
+        self.assertNotIn('href="slides.html#/slide-thm-principal"', self.html)
+        self.assertNotIn('href="slides.html#/slide-fig-essai"', self.html)
+
+
+class TestFigureAgrandie(unittest.TestCase):
+    # la figure statique s'ouvre dans la visionneuse de Quarto (classe lightbox) sur le
+    # site, pas dans les transparents
+    IMG = 'src="generated/essai.svg" class="ocots-figure-img'
+
+    def test_sur_le_site(self):
+        html = render(Cours.root("public"), "chap-un.qmd", "html")
+        self.assertIn(self.IMG + ' lightbox"', html)
+
+    def test_pas_dans_les_transparents(self):
+        html = render(Cours.root("public"), "slides.qmd", "revealjs")
+        self.assertIn(self.IMG + '"', html)
+        self.assertNotIn("lightbox", html)
+
+
+def avec_fabrication(content: Path) -> None:
+    """La figure d'essai avec sa version interactive, ses données et le script qui les écrit."""
+    root = content.parent
+    (content / "figures/essai.tex").write_text(
+        "\\begin{tikzpicture}\\begin{axis}\n"
+        "\\addplot table[col sep=comma] {essai-points.csv};\n"
+        "\\end{axis}\\end{tikzpicture}\n")
+    (content / "figures/essai.ojs").write_text(
+        'essaiPoints = FileAttachment("essai-points.csv").csv()\n')
+    (root / "data").mkdir()
+    (root / "data/essai-points.csv").write_text("x,y\n0,0\n1,1\n2,4\n")
+    (root / "code/experiments").mkdir(parents=True)
+    (root / "code/experiments/essai.jl").write_text('# écrit data/essai-points.csv\n')
+
+
+class TestUneSeuleVersion(unittest.TestCase):
+    # #63 : sur le site, une figure qui a une version interactive ne montre qu'elle (plus
+    # d'onglets « Interactive / Statique ») ; les transparents aussi
+    @classmethod
+    def setUpClass(cls):
+        cls.root = assemble("public", avec_fabrication)
+        cls.html = render(cls.root, "chap-un.qmd", "html")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.root, ignore_errors=True)
+
+    def test_l_interactive_seule(self):
+        self.assertIn('class="ocots-interactive"', self.html)
+        self.assertNotIn('data-group="figure"', self.html)
+        self.assertNotIn('src="generated/essai.svg"', self.html)
+
+    def test_la_statique_sans_version_interactive(self):
+        html = render(Cours.root("public"), "chap-un.qmd", "html")
+        self.assertIn('src="generated/essai.svg"', html)
+        self.assertNotIn('data-group="figure"', html)
+
+
+class TestCoulisses(unittest.TestCase):
+    # #63 : la fabrication d'une figure derrière un bouton « Coulisses » : l'expérience, les
+    # données (liens), le code du tracé (la version affichée d'abord) ; plus de tiroir « Code »
+    @classmethod
+    def setUpClass(cls):
+        cls.root = assemble("public", avec_fabrication)
+        cls.html = render(cls.root, "chap-un.qmd", "html")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.root, ignore_errors=True)
+
+    def figure(self, html: str) -> str:
+        start = html.index('id="fig:essai"')
+        return html[start:html.index('<summary>Coulisses</summary>', start) + 4000]
+
+    def test_le_bouton_replie_sous_la_legende(self):
+        fig = self.figure(self.html)
+        self.assertIn('<details class="ocots-making-of"><summary>Coulisses</summary>', fig)
+        self.assertLess(fig.index("ocots-caption"), fig.index("ocots-making-of"))
+        self.assertNotIn("ocots-code", self.html)
+        self.assertNotIn('<details class="ocots-making-of" open', self.html)
+
+    def test_les_trois_parties_dans_l_ordre(self):
+        fig = self.figure(self.html)
+        titres = re.findall(r'<p class="ocots-making-of-title">([^<]+)</p>', fig)
+        self.assertEqual(titres, ["Expérience", "Données", "Tracé"])
+        self.assertIn("code/experiments/essai.jl", fig)
+
+    def test_les_donnees_a_telecharger(self):
+        self.assertIn('<a href="generated/data/essai-points.csv" download>essai-points.csv</a> '
+                      '<span class="ocots-making-of-rows">3 lignes</span>', self.html)
+
+    def test_une_seule_ligne_au_singulier(self):
+        def une_ligne(content: Path) -> None:
+            avec_fabrication(content)
+            (content.parent / "data/essai-points.csv").write_text("x,y\n0,0\n")
+        root = assemble("public", une_ligne)
+        try:
+            html = render(root, "chap-un.qmd", "html")
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+        self.assertIn('<span class="ocots-making-of-rows">1 ligne</span>', html)
+
+    def test_le_trace_affiche_d_abord(self):
+        fig = self.figure(self.html)
+        self.assertIn('data-group="drawing"', fig)
+        self.assertLess(fig.index("Interactive (Observable JS)"), fig.index("Imprimée (pgfplots)"))
+
+    def test_une_figure_sans_donnees(self):
+        html = render(Cours.root("public"), "chap-un.qmd", "html")
+        fig = self.figure(html)
+        self.assertIn("Ni expérience ni données : la figure trace des formules.", fig)
+        titres = re.findall(r'<p class="ocots-making-of-title">([^<]+)</p>', fig)
+        self.assertEqual(titres, ["Tracé"])
+        self.assertNotIn('data-group="drawing"', fig)
+
+    def test_pas_dans_les_transparents(self):
+        html = render(self.root, "slides.qmd", "revealjs")
+        self.assertNotIn("ocots-making-of", html)
+
+    def test_en_anglais(self):
+        def anglais(content: Path) -> None:
+            avec_fabrication(content)
+            meta = content / "metadata.toml"
+            meta.write_text(meta.read_text().replace('language = "fr"', 'language = "en"'))
+        root = assemble("public", anglais)
+        try:
+            html = render(root, "chap-un.qmd", "html")
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+        self.assertIn("<summary>Behind the scenes</summary>", html)
+        self.assertEqual(re.findall(r'<p class="ocots-making-of-title">([^<]+)</p>', html),
+                         ["Experiment", "Data", "Drawing"])
+        self.assertIn('<span class="ocots-making-of-rows">3 rows</span>', html)
+
+
+class TestTitres(unittest.TestCase):
+    # le titre d'une page en deux temps (« Chapitre 1 », puis le titre), hors de « Sur
+    # cette page » ; plus de barre d'outils dans la page (revue de style, lot 3)
+    def test_le_chapitre(self):
+        html = render(Cours.root("public"), "chap-un.qmd", "html")
+        self.assertIn('<div class="ocots-kicker">\nChapitre 1\n</div>\n'
+                      '<h1 id="chap:un" class="ocots-page-title">Un chapitre</h1>', html)
+        # les sections gardent leur numéro, et sont des titres de pandoc
+        self.assertRegex(html, r'<span\s+class="ocots-secnum">1\.1</span> Une section')
+        self.assertNotIn("ocots-toolbar", html)
+
+    def test_le_td(self):
+        html = render(Cours.root("public"), "td-1.qmd", "html")
+        self.assertIn('<div class="ocots-kicker">\nTD 1\n</div>\n<h1 id="td:1" '
+                      'class="ocots-page-title">', html)
+        self.assertNotIn("TD 1. ", html)
+
+    def test_le_selecteur_des_langages_du_tp_a_droite_du_titre(self):
+        # #47 : les logos des langages sont sur la ligne du titre, à sa droite
+        root = Cours.root("public")
+        page = (root / "render/td-1.qmd").read_text()
+        head, sep, body = page.partition("-->\n")
+        (root / "render/langages.qmd").write_text(
+            head + sep + "\n::: {.ocots-tp-langs}\nLes langages.\n:::\n" + body)
+        html = render(root, "langages.qmd", "html")
+        row = html[html.index('<div class="ocots-title-row">'):]
+        self.assertLess(row.index('class="ocots-kicker"'), row.index('class="ocots-page-title"'))
+        self.assertLess(row.index('class="ocots-page-title"'), row.index("Les langages."))
+        self.assertLess(row.index("Les langages."), row.index("</div>\n</div>"))
+
+    def test_pas_dans_le_pdf(self):
+        tex = render(Cours.root("public"), "poly.qmd", "latex")
+        self.assertNotIn("ocots-kicker", tex)
+        self.assertIn("\\section{Un chapitre}\\label{chap:un}", tex)
+
+class TestMenu(unittest.TestCase):
+    # le menu en groupes : le cours, les TD, les ressources ; la marque mène à l'accueil
+    MENU = """\
+      - section: "Cours"
+        contents:
+          - href: chap-un.qmd
+            text: "1 Un chapitre"
+      - section: "Travaux dirigés"
+        contents:
+          - href: td-1.qmd
+            text: "TD 1"
+      - section: "Ressources"
+        contents:
+          - href: poly.pdf
+            text: "Polycopié (PDF)"
+          - href: slides.qmd
+            text: "Transparents"
+          - href: notations.qmd
+            text: "Notations"
+          - href: index-notions.qmd
+            text: "Index des notions"
+          - href: journal.qmd
+            text: "Journal des versions"
+          - href: apropos.qmd
+            text: "Comment ce cours est fait"
+"""
+
+    def generated(self, root: Path) -> str:
+        return (root / "render/_quarto-generated.yml").read_text()
+
+    def test_les_groupes(self):
+        self.assertIn("    contents:\n" + self.MENU + "ocots-assembly:",
+                      self.generated(Cours.root("public")))
+
+    def test_l_assemblage_de_l_edition_et_de_la_langue(self):
+        self.assertIn('ocots-assembly: "../out/internal/assembly/public/fr"',
+                      self.generated(Cours.root("public")))
+
+    def test_le_titre_court_dans_la_barre(self):
+        yml = self.generated(Cours.root("public"))
+        self.assertIn('website:\n  title: "Essai"\n', yml)
+        self.assertNotIn("logo", yml)
+
+    def test_l_auteur_dans_chaque_page(self):
+        # #102 : `<meta name="author">` dans chaque page du site, que le pied de page
+        # d'ocots-style lit ; `author-meta` et non `author`, qui l'afficherait sous le titre
+        yml = self.generated(Cours.root("public"))
+        self.assertIn('\nauthor-meta: "Auteur"\n', yml)
+        self.assertNotIn("\nauthor:", yml)
+
+    def test_la_licence_dans_chaque_page(self):
+        # #106 : <link rel="license"> dans l'en-tête de chaque page ; rien sans [license]
+        self.assertNotIn("rel=", self.generated(Cours.root("public")))
+        url = "https://creativecommons.org/licenses/by/4.0/"
+
+        def license(content):
+            meta = content / "metadata.toml"
+            meta.write_text(meta.read_text() + f'\n[license]\nname = "CC BY 4.0"\nurl = "{url}"\n')
+            (content.parent / "LICENSE.md").write_text(f"[CC BY 4.0]({url})")
+        root = assemble("public", license)
+        try:
+            self.assertIn("format:\n  html:\n    include-in-header:\n      - text: "
+                          f'"<link rel=\\"license\\" href=\\"{url}\\" title=\\"CC BY 4.0\\">"\n',
+                          self.generated(root))
+        finally:
+            shutil.rmtree(root)
+
+    def test_le_logo(self):
+        def logo(content):
+            (content / "logo.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+            meta = content / "metadata.toml"
+            meta.write_text('logo = "logo.svg"\n' + meta.read_text())
+        root = assemble("public", logo)
+        try:
+            self.assertIn('  navbar:\n    logo: "generated/logo.svg"\n', self.generated(root))
+            self.assertTrue((root / "render/generated/logo.svg").is_file())
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_un_logo_absent_est_refuse(self):
+        def logo(content):
+            meta = content / "metadata.toml"
+            meta.write_text('logo = "absent.svg"\n' + meta.read_text())
+        with self.assertRaises(RuntimeError) as e:
+            assemble("public", logo)
+        self.assertIn("no file content/absent.svg", str(e.exception))
+
+
+class TestTitresComplets(unittest.TestCase):
+    # précédent / suivant : le titre complet de chaque page, en JSON dans la page, que le
+    # script d'ocots-style (chrome.html) met à la place du texte du menu (revue de style)
+    TITRES = re.compile(r'<script type="application/json" id="ocots-page-titles">(.*?)</script>')
+
+    def titres(self, page: str, to: str = "html") -> list[str]:
+        return self.TITRES.findall(render(Cours.root("public"), page, to))
+
+    def test_dans_chaque_page_du_site(self):
+        for page in ("chap-un.qmd", "td-1.qmd", "index.qmd"):
+            found = self.titres(page)
+            self.assertEqual(len(found), 1, page)
+            self.assertEqual(json.loads(found[0]), {"chap-un.html": "Chapitre 1 · Un chapitre",
+                                                    "td-1.html": "TD 1 · Un TD"})
+
+    def test_ni_dans_les_transparents_ni_dans_le_pdf(self):
+        self.assertEqual(self.titres("slides.qmd", "revealjs"), [])
+        self.assertNotIn("ocots-page-titles", render(Cours.root("public"), "poly.qmd", "latex"))
+
+
+class TestAilleurs(unittest.TestCase):
+    # « Ce chapitre ailleurs » sous « Sur cette page » : le polycopié et les transparents,
+    # par les other-links de Quarto (revue de style, D4)
+    LIENS = """\
+other-links:
+  - text: "Polycopié (PDF)"
+    href: "poly.pdf#nameddest=chap:un"
+    icon: file-earmark-pdf
+  - text: "Transparents"
+    href: "slides.html#/{ancre}"
+    icon: easel
+language:
+  other-links-title: "Ce chapitre ailleurs"
+---
+"""
+
+    @staticmethod
+    def sans_transparents(content):
+        p = content / "structure.toml"
+        p.write_text(p.read_text().replace('slides = "1-chap/chap.slides.qmd"\n', ""))
+
+    @staticmethod
+    def avec_tp(content):
+        folder = content / "tp/tp1"
+        folder.mkdir(parents=True)
+        (folder / "tp1.qmd").write_text("# Un TP {#tp:1}\n\nUn énoncé.\n")
+        p = content / "structure.toml"
+        p.write_text(p.read_text() + '\n[[tp]]\nid = "tp:1"\n'
+                     'file = "tp/tp1/tp1.qmd"\nstatus = "published"\n')
+        meta = content / "metadata.toml"
+        meta.write_text('repository = "o/c"\n' + meta.read_text())
+
+    @staticmethod
+    def avec_page_du_poly(content):
+        aux = content.parent / "out/internal/assembly/public/fr/poly.aux"
+        aux.parent.mkdir(parents=True)
+        aux.write_text("\\newlabel{chap:un}{{1}{7}{Un chapitre}{chapter.1}{}}\n")
+
+    @classmethod
+    def avec_page_du_poly_et_un_brouillon(cls, content):
+        cls.avec_page_du_poly(content)
+        pdf = content.parent / "out/fr/pdf/poly-drafts.pdf"
+        pdf.parent.mkdir(parents=True)
+        pdf.write_bytes(b"%PDF")
+
+    def test_le_chapitre(self):
+        root = Cours.root("public")
+        page = (root / "render/chap-un.qmd").read_text()
+        self.assertIn(self.LIENS.format(ancre="slides-chap-un"), page)
+        # l'ancre est celle du transparent qui ouvre le chapitre
+        self.assertIn('<section id="slides-chap-un"', render(root, "slides.qmd", "revealjs"))
+
+    def test_la_page_du_polycopie(self):
+        root = assemble("public", self.avec_page_du_poly)
+        try:
+            page = (root / "render/chap-un.qmd").read_text()
+            liens = self.LIENS.format(ancre="slides-chap-un").replace(
+                'text: "Polycopié (PDF)"', 'text: "Polycopié, p. 7"')
+            self.assertIn(liens, page)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_la_page_du_polycopie_dans_la_relecture(self):
+        root = assemble("dev", self.avec_page_du_poly)
+        try:
+            page = (root / "render/chap-un.qmd").read_text()
+            self.assertIn('text: "Polycopié, p. 7"', page)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_la_relecture_ne_prend_pas_la_page_publique_dun_brouillon(self):
+        root = assemble("dev", self.avec_page_du_poly_et_un_brouillon)
+        try:
+            page = (root / "render/chap-un.qmd").read_text()
+            self.assertIn('text: "Polycopié (PDF)"', page)
+            self.assertNotIn('text: "Polycopié, p. 7"', page)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_un_chapitre_sans_transparents_a_lui(self):
+        root = assemble("public", self.sans_transparents)
+        try:
+            page = (root / "render/chap-un.qmd").read_text()
+            self.assertIn(self.LIENS.format(ancre="chap:un"), page)
+            self.assertIn('<section id="chap:un"', render(root, "slides.qmd", "revealjs"))
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_le_td(self):
+        root = Cours.root("public")
+        page = (root / "render/td-1.qmd").read_text()
+        self.assertIn("""\
+other-links:
+  - text: "Énoncé (PDF)"
+    href: "td-1-enonce.pdf"
+    icon: file-earmark-pdf
+language:
+  other-links-title: "Ce TD ailleurs"
+---
+""", page)
+        self.assertNotIn("td-1-corrige.pdf", page)
+
+    def test_le_corrige_du_td_dans_l_edition_des_enseignants(self):
+        page = (Cours.root("dev") / "render/td-1.qmd").read_text()
+        self.assertIn("""\
+  - text: "Corrigé (PDF)"
+    href: "td-1-corrige.pdf"
+    icon: file-earmark-pdf
+""", page)
+
+    def test_le_tp(self):
+        root = assemble("public", self.avec_tp)
+        try:
+            # #47 : sans déclaration, un TP est en Julia seul, suffixé comme les autres ;
+            # Binder et Colab pour chaque langage
+            page = (root / "render/tp-1-julia.qmd").read_text()
+            self.assertIn("""\
+other-links:
+  - text: "Notebook"
+    href: "tp-1-julia.ipynb"
+    icon: journal-code
+  - text: "Archive (notebook et fichiers)"
+    href: "tp-1-julia.zip"
+    icon: file-earmark-zip
+  - text: "Ouvrir dans Binder"
+    href: "https://mybinder.org/v2/gh/o/c/HEAD?labpath=tp/tp-1-julia/tp-1-julia.ipynb"
+    icon: box-arrow-up-right
+  - text: "Ouvrir dans Colab"
+    href: "https://colab.research.google.com/github/o/c/blob/main/tp/tp-1-julia/tp-1-julia.ipynb"
+    icon: box-arrow-up-right
+language:
+  other-links-title: "Ce TP ailleurs"
+---
+""", page)
+            # plus de boutons sous le titre : les liens sont à droite
+            self.assertNotIn('ocots-tp-links', page)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_ni_l_accueil_ni_le_journal(self):
+        root = Cours.root("public")
+        for page in ("index.qmd", "journal.qmd"):
+            self.assertNotIn("other-links", (root / "render" / page).read_text(), page)
+
+
+class TestRessources(unittest.TestCase):
+    """Les pages de ressources du site (#120) et la bibliographie du poly : ce que l'assembleur
+    calcule (numéros des références, ancres de l'index) est ce que le filtre écrit."""
+
+    @classmethod
+    def setUpClass(cls):
+        def change(content):
+            (content / "references.bib").write_text(
+                "@book{zeta2001, author = {Zeta, Zoe}, title = {Livre}, year = {2001}}\n"
+                "@book{alpha1999, author = {Alpha, Ann}, title = {Manuel}, year = {1999}}\n")
+            for name, text in (
+                    ("1-chap/chap.qmd", "Voir [@zeta2001, chap. 2] et [@alpha1999; @zeta2001].\n\n"
+                     "Un [mot *très [rare]{.idx entry=\"Rare\"}*]{.idx entry=\"Mot\"}.\n"),
+                    ("td/td1.qmd", "Voir [@alpha1999].\n")):
+                path = content / name
+                path.write_text(path.read_text() + "\n" + text)
+        cls.root = assemble("public", change)
+        cls.addClassCleanup(shutil.rmtree, cls.root, ignore_errors=True)
+        cls.chap = render(cls.root, "chap-un.qmd", "html")
+        cls.tex = render(cls.root, "poly.qmd", "latex")
+
+    def test_les_citations_du_site(self):
+        link = '<a href="bibliographie.html#ref-{}" class="ocots-ref">{}</a>'
+        zeta, alpha = link.format("zeta2001", 2), link.format("alpha1999", 1)
+        text = self.chap.replace("\n", " ")
+        self.assertIn(f"[{zeta}, chap. 2]", text.replace("\u00a0", " "))
+        self.assertIn(f"[{alpha}, {zeta}]", text)
+
+    def test_la_page_de_bibliographie(self):
+        html = render(self.root, "bibliographie.qmd", "html")
+        self.assertLess(html.index('id="ref-alpha1999"'), html.index('id="ref-zeta2001"'))
+        self.assertIn("[1]", html)
+        self.assertEqual(html.count('id="refs"'), 1)
+
+    def test_le_poly_bibliographie_puis_index(self):
+        self.assertIn("\\citeproc{ref-alpha1999}{1}", self.tex)
+        order = [self.tex.index(x) for x in
+                 ("\\backmatter", "*{Bibliographie}\\label", "\\markboth{Bibliographie}",
+                  "\\begin{CSLReferences}", "\\bibitem[\\citeproctext]{ref-alpha1999}",
+                  "\\printindex")]
+        self.assertEqual(order, sorted(order))
+        self.assertEqual(self.tex.count("\\backmatter"), 1)
+
+    def test_un_td_renvoie_au_poly(self):
+        # le PDF d'un TD n'a pas de bibliographie : le numéro, sans lien
+        tex = render(self.root, "td-1-enonce.qmd", "latex")
+        self.assertIn("{[}1{]} du poly", tex)
+        self.assertNotIn("citeproc", tex)
+
+    def test_chaque_lien_de_l_index_a_son_ancre(self):
+        page = (self.root / "render/index-notions.qmd").read_text()
+        links = re.findall(r"\]\(([^)#]+)#([^)]+)\)", page)
+        self.assertEqual(len(links), 3)
+        for href, anchor in links:
+            self.assertEqual(href, "chap-un.html")
+            self.assertEqual(self.chap.count(f'id="{anchor}"'), 1, anchor)
+        # une marque dans une autre : l'extérieure d'abord, comme l'assembleur
+        self.assertRegex(self.chap, r'id="idx-2"[^>]*>mot')
+        self.assertRegex(self.chap, r'id="idx-3"[^>]*>rare')
+
+    def test_le_menu(self):
+        yml = (self.root / "render/_quarto-generated.yml").read_text()
+        order = [yml.index(f"href: {p}.qmd") for p in
+                 ("slides", "notations", "bibliographie", "index-notions", "journal")]
+        self.assertEqual(order, sorted(order))
+
+    def test_une_ressource_vide_n_a_pas_de_page(self):
+        root = Cours.root("public")  # son references.bib est vide
+        self.assertFalse((root / "render/bibliographie.qmd").exists())
+        self.assertNotIn("bibliographie", (root / "render/_quarto-generated.yml").read_text())
+        self.assertNotIn("Bibliographie", render(root, "poly.qmd", "latex"))
+
+    def test_une_reference_et_un_renvoi_ensemble_sont_refuses(self):
+        def change(content):
+            (content / "references.bib").write_text("@book{a, title = {A}, year = {2000}}\n")
+            path = content / "1-chap/chap.qmd"
+            path.write_text(path.read_text() + "\nVoir [@a; @thm:principal].\n")
+        root = assemble("public", change)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        with self.assertRaisesRegex(RuntimeError, "a reference and a cross-reference"):
+            render(root, "chap-un.qmd", "html")
+
+
+class TestTransparents(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = render(Cours.root("public"), "slides.qmd", "revealjs")
+
+    def test_les_elements(self):
+        for cls_ in ("ocots-opening", "ocots-invite-prompt", "ocots-flash", "ocots-idea",
+                     'class="ocots-bonus"'):
+            self.assertIn(cls_, self.html)
+        self.assertIn("<strong>Théorème 1.1.2</strong>", self.html)
+
+    def test_les_reponses_apres_une_pause(self):
+        self.assertIn('<div class="fragment ocots-answer">\n<p><strong>Réponse :</strong> Une réponse.</p>',
+                      self.html)
+
+    def test_un_renvoi_mene_au_transparent(self):
+        # régression : le lien était #//slide-... (pandoc ajoute lui-même le /)
+        self.assertIn('href="#/slide-thm-principal"', self.html)
+        self.assertNotIn("#//", self.html)
+
+    def test_un_bloc_absent_des_transparents_renvoie_au_site(self):
+        self.assertIn('href="chap-un.html#exo:premier"', self.html)
+
+
+class TestPonctuationDesTitres(unittest.TestCase):
+    # une seule règle sur les trois supports : le nom d'un bloc non numéroté est suivi
+    # d'un point devant son titre, et le nom d'une preuve est suivi d'un point (#71)
+    @staticmethod
+    def avec_bloc_simplifie(content):
+        p = content / "1-chap/chap.slides.qmd"
+        p.write_text(p.read_text().replace(
+            "### Un segment",
+            "### Une forme simplifiée\n\n"
+            "::: {simplifies=\"thm:principal\"}\n"
+            "### Somme simplifiée\n"
+            "Un cas particulier.\n"
+            ":::\n\n"
+            "### Un segment"))
+
+    @staticmethod
+    def preuve_dans_le_poly(content):
+        p = content / "1-chap/chap.slides.qmd"
+        p.write_text(p.read_text().replace('proof="short"', 'proof="poly"'))
+
+    @staticmethod
+    def compacte(texte):
+        return re.sub(r"\s+", " ", texte)
+
+    def test_le_nom_dun_bloc_simplifie_prend_un_point_devant_son_titre(self):
+        root = assemble("public", self.avec_bloc_simplifie)
+        try:
+            html = self.compacte(render(root, "slides.qmd", "revealjs"))
+            self.assertIn('<strong>Théorème.</strong> '
+                          '<span class="ocots-box-name">Somme simplifiée</span>', html)
+            tex = render(root, "transparents-16x9.qmd", "latex")
+            self.assertIn("\\begin{theorem*}{Somme simplifiée (cas particulier : Théorème~1.1.2)}",
+                          tex)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_le_nom_dune_preuve_prend_un_point(self):
+        root = Cours.root("public")
+        for page, fmt in (("chap-un.qmd", "html"), ("slides.qmd", "revealjs")):
+            self.assertIn("<summary>Démonstration.</summary>", render(root, page, fmt))
+        for page in ("poly.qmd", "transparents-16x9.qmd"):
+            self.assertIn("\\begin{proof}[Démonstration]", render(root, page, "latex"))
+
+    def test_la_preuve_renvoyee_au_poly_suit_la_meme_regle(self):
+        root = assemble("public", self.preuve_dans_le_poly)
+        try:
+            html = self.compacte(render(root, "slides.qmd", "revealjs"))
+            self.assertIn('Démonstration. <a href="chap-un.html#thm:principal">'
+                          'Voir le polycopié.</a>', html)
+            tex = self.compacte(render(root, "transparents-16x9.qmd", "latex"))
+            self.assertIn("Démonstration. Voir le polycopié.", tex)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+
+class TestMacros(unittest.TestCase):
+    MACROS = "ocots-macros=../content/macros.tex"
+
+    def test_avant_les_transparents(self):
+        # régression : le bloc caché des macros, avant le premier titre, faisait un
+        # transparent vide ; il va au début du corps de la page, hors des transparents
+        root = Cours.root("public")
+        (root / "includes.txt").unlink(missing_ok=True)
+        html = render(root, "slides.qmd", "revealjs", self.MACROS)
+        self.assertNotIn("ocots-macros", html)
+        includes = (root / "includes.txt").read_text()
+        self.assertTrue(includes.startswith('before-body\n<div class="ocots-macros" '
+                                            'style="display:none">\\['), includes)
+        self.assertIn("\\newcommand", includes)
+
+    def test_en_tete_des_pages_du_site(self):
+        html = render(Cours.root("public"), "chap-un.qmd", "html", self.MACROS)
+        self.assertTrue(html.startswith('<div class="ocots-macros" style="display:none">'),
+                        html[:200])
+
+
+class TestPageDesTransparents(unittest.TestCase):
+    def test_hors_de_la_recherche(self):
+        # régression : 9 des 23 entrées de l'index de recherche venaient des transparents
+        front = (Cours.root("public") / "render/slides.qmd").read_text().split("---")[1]
+        self.assertIn("\nsearch: false\n", front)
+
+
+class TestLogosPageDeTitre(unittest.TestCase):
+    # les logos des établissements de la page de titre des transparents HTML (issue #69) :
+    # template/institutions.json est la source, l'assembleur copie les images et écrit le
+    # partial Quarto de la page de titre
+    PNG = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+
+    @staticmethod
+    def avec_institutions(content, institution="n7,inp"):
+        root = content.parent
+        meta = content / "metadata.toml"
+        meta.write_text(f'institution = "{institution}"\n' + meta.read_text())
+        logos = root / "template/assets/logos"
+        logos.mkdir(parents=True)
+        (logos / "n7.png").write_bytes(TestLogosPageDeTitre.PNG)
+        (logos / "inp.png").write_bytes(TestLogosPageDeTitre.PNG)
+        (root / "template/institutions.json").write_text(json.dumps({
+            "schema": 1,
+            "institutions": {
+                "n7": {"nom": "Toulouse INP — ENSEEIHT", "logo": "assets/logos/n7.png"},
+                "inp": {"nom": "Toulouse INP", "logo": "assets/logos/inp.png"},
+            },
+        }))
+
+    def test_le_partial_et_les_logos_copies(self):
+        root = assemble("public", self.avec_institutions)
+        try:
+            partial = (root / "render/generated/title-slide.html").read_text()
+            self.assertIn('<div class="ocots-title-logos">', partial)
+            self.assertEqual(partial.count('class="ocots-title-logo"'), 2)
+            self.assertIn('src="generated/logos/n7.png"', partial)
+            self.assertLess(partial.index('n7.png'), partial.index('inp.png'))
+            self.assertIn('alt="Toulouse INP — ENSEEIHT"', partial)
+            self.assertTrue((root / "render/generated/logos/n7.png").is_file())
+            self.assertTrue((root / "render/generated/logos/inp.png").is_file())
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_le_partial_est_declare_dans_la_page_des_transparents(self):
+        root = assemble("public", self.avec_institutions)
+        try:
+            front = (root / "render/slides.qmd").read_text().split("---")[1]
+            self.assertIn("template-partials", front)
+            self.assertIn("generated/title-slide.html", front)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def refus(self, change) -> str:
+        """L'erreur de l'assemblage refusé ; le cours d'essai est effacé ensuite."""
+        r, root = assemble_run("public", change)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        self.assertNotEqual(r.returncode, 0)
+        return r.stderr
+
+    def test_une_institution_inconnue_est_refusee(self):
+        def inconnue(content):
+            self.avec_institutions(content, "inconnue")
+        self.assertIn("unknown institution", self.refus(inconnue))
+
+    def test_un_logo_absent_est_refuse(self):
+        def absent(content):
+            self.avec_institutions(content)
+            (content.parent / "template/assets/logos/n7.png").unlink()
+        self.assertIn("no file template/assets/logos/n7.png", self.refus(absent))
+
+
+class TestDeuxFormats(unittest.TestCase):
+    # les transparents en PDF dans les deux formats, des mêmes sources (D7)
+    def test_deux_documents(self):
+        root = Cours.root("public")
+        docs = {d["name"]: d for d in json.loads((assembly_dir(root) / "documents.json").read_text())
+                if d["view"] == "slides"}
+        self.assertEqual(sorted(docs), ["transparents-16x9", "transparents-4x3"])
+        self.assertEqual(docs["transparents-16x9"]["files"], docs["transparents-4x3"]["files"])
+        for name, ratio in (("transparents-16x9", "169"), ("transparents-4x3", "43")):
+            front = (root / "render" / f"{name}.qmd").read_text().split("---")[1]
+            self.assertIn(f"\naspectratio: {ratio}\n", front)
+
+    def test_l_accueil_propose_les_deux(self):
+        index = (Cours.root("public") / "render/index.qmd").read_text()
+        self.assertIn("[Les transparents en PDF : [16:9](transparents-16x9.pdf) · "
+                      "[4:3](transparents-4x3.pdf)]{.ocots-also}", index)
+
+
+class TestAccueil(unittest.TestCase):
+    # l'accueil : trois boutons, puis une carte par chapitre, TD et TP (revue de style, lot 3)
+    @classmethod
+    def setUpClass(cls):
+        cls.index = (Cours.root("public") / "render/index.qmd").read_text()
+
+    def test_les_boutons(self):
+        self.assertIn("::: {.ocots-actions}\n"
+                      "[Commencer le cours](chap-un.qmd){.btn .btn-primary .ocots-button}\n"
+                      "[Polycopié](poly.pdf){.btn .btn-outline-primary .ocots-button}\n"
+                      "[Transparents](slides.html){.btn .btn-outline-primary .ocots-button}\n"
+                      ":::", self.index)
+
+    def test_la_version_en_pastille(self):
+        self.assertIn("::: {.ocots-status}\n[Version de développement]{.ocots-version} · ",
+                      self.index)
+        html = render(Cours.root("public"), "index.qmd", "html")
+        self.assertIn('<span class="ocots-version">Version de développement</span>', html)
+
+    def test_une_carte_par_chapitre_et_par_td(self):
+        self.assertIn("[Chapitre 1]{.ocots-kicker}\\\n[Un chapitre](chap-un.qmd){.ocots-card-title}\n",
+                      self.index)
+        self.assertIn("[TD 1]{.ocots-kicker}", self.index)
+        self.assertEqual(self.index.count(".ocots-card}"), 2)
+
+    def test_les_pdf_du_td_sur_sa_carte(self):
+        # l'édition publique : l'énoncé seul, le corrigé est un brouillon
+        self.assertIn("[[Énoncé (PDF)](td-1-enonce.pdf)]{.ocots-card-links}", self.index)
+        self.assertNotIn("td-1-corrige.pdf", self.index)
+
+    def test_l_edition_des_enseignants_a_le_corrige(self):
+        index = (Cours.root("dev") / "render/index.qmd").read_text()
+        self.assertIn("[[Énoncé (PDF)](td-1-enonce.pdf) · [Corrigé (PDF)](td-1-corrige.pdf)]"
+                      "{.ocots-card-links}", index)
+
+    def test_le_gabarit_prend_le_format(self):
+        tpl = Path(__file__).parents[2] / "render/templates/slides.latex"
+        for meta, line in ((["-M", "aspectratio=169"], "\\documentclass[9pt,t,aspectratio=169]{beamer}"),
+                           ([], "\\documentclass[9pt,t]{beamer}")):
+            r = subprocess.run(["quarto", "pandoc", "-f", "markdown", "-t", "latex", "-s",
+                                "--template", str(tpl), "-M", "title=T", *meta],
+                               input="x", capture_output=True, text=True, check=True)
+            self.assertIn(line, r.stdout)
+
+    def test_la_version_sur_la_page_de_titre_du_poly(self):
+        # \version de latex-template : sous la date, et non plus seule en haut de la
+        # page ii (#42)
+        tpl = Path(__file__).parents[2] / "render/templates/poly.latex"
+        r = subprocess.run(["quarto", "pandoc", "-f", "markdown", "-t", "latex", "-s",
+                            "--template", str(tpl), "-M", "title=T", "-M", "year=2026-2027",
+                            "-M", "work-status=VERSIONCHECK"],
+                           input="x", capture_output=True, text=True, check=True)
+        preamble, _, body = r.stdout.partition("\\begin{document}")
+        self.assertIn("\\date{2026-2027}\n", preamble)
+        self.assertIn("\\version{VERSIONCHECK}", preamble)
+        self.assertNotIn("VERSIONCHECK", body)
+
+    def test_la_table_des_matieres_du_poly_est_cliquable_en_entier(self):
+        # #73 : tout le titre est un lien, et \dominitoc prépare les tables des chapitres
+        tpl = Path(__file__).parents[2] / "render/templates/poly.latex"
+        r = subprocess.run(["quarto", "pandoc", "-f", "markdown", "-t", "latex", "-s",
+                            "--template", str(tpl), "-M", "title=T"],
+                           input="x", capture_output=True, text=True, check=True)
+        preamble, _, body = r.stdout.partition("\\begin{document}")
+        self.assertIn("\\hypersetup{linktoc=all}", preamble)
+        self.assertLess(preamble.index("]{ocots}"), preamble.index("linktoc=all"))
+        self.assertLess(body.index("\\dominitoc"), body.index("\\tableofcontents"))
+
+    def test_le_gabarit_prepare_notations_et_index(self):
+        # #74 : la page de notations est incluse avant le corps du livre ; makeindex est armé
+        tpl = Path(__file__).parents[2] / "render/templates/poly.latex"
+        r = subprocess.run(["quarto", "pandoc", "-f", "markdown", "-t", "latex", "-s",
+                            "--template", str(tpl), "-M", "title=T"],
+                           input="x", capture_output=True, text=True, check=True)
+        preamble, _, body = r.stdout.partition("\\begin{document}")
+        self.assertIn("\\makeindex", preamble)
+        inclusion = "\\InputIfFileExists{generated/notations.tex}{}{}"
+        self.assertIn(inclusion, body)
+        self.assertLess(body.index("\\tableofcontents"), body.index(inclusion))
+        self.assertLess(body.index(inclusion), body.index("\\mainmatter"))
+
+
+class TestGabaritsPdf(unittest.TestCase):
+    def test_le_poly_cree_des_destinations_nommees(self):
+        text = (Path(__file__).parents[2] / "render/templates/poly.latex").read_text()
+        option = "\\PassOptionsToPackage{destlabel}{hyperref}"
+        self.assertIn(option, text)
+        self.assertLess(text.index("\\documentclass"), text.index(option))
+        self.assertLess(text.index(option), text.index("]{ocots}"))
+
+    def test_les_preuves_sont_redefinies_sans_filet(self):
+        root = Path(__file__).parents[2] / "render/templates"
+        style = (root / "proof-elements.tex").read_text()
+        self.assertIn("\\ocotssetboxstyle{proof}", style)
+        self.assertNotIn("borderline", style)
+        for name in ("poly.latex", "td.latex", "slides.latex"):
+            text = (root / name).read_text()
+            self.assertIn("\\input{proof-elements.tex}", text, name)
+            self.assertLess(text.index("]{ocots}"), text.index("\\input{proof-elements.tex}"), name)
+
+
+class TestBeamer(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tex = render(Cours.root("public"), "transparents-16x9.qmd", "latex")
+
+    def test_la_structure(self):
+        self.assertIn("\\slidechapter{1}{Un chapitre}\n\\slidetitlepage", self.tex)
+        self.assertIn("\\begin{slide}{Une section du discours}{Le théorème principal tient}",
+                      self.tex)
+        self.assertIn("{Une invite\\hfill{\\normalsize\\emphB{Bonus}}}", self.tex)
+
+    def test_l_index_n_est_pas_compose_dans_les_transparents(self):
+        self.assertNotIn("\\index{Objet", self.tex)
+        self.assertNotIn("\\printindex", self.tex)
+
+    def test_les_numeros_du_poly(self):
+        self.assertIn("\\setcounter{chapter}{1}\\setcounter{section}{1}"
+                      "\\setcounter{theorem}{1}", self.tex)
+
+    def test_les_pauses(self):
+        self.assertRegex(self.tex, r"\\end\{proof\}\s*\\pause\s*\\begin\{proof\}\[Idée de la preuve\]")
+        self.assertRegex(self.tex, r"\\pause\s*\\textbf\{Réponse :\} Une réponse\.")
+
+    def test_l_idee_de_la_preuve_a_la_forme_d_une_preuve(self):
+        self.assertIn("\\begin{proof}[Idée de la preuve]", self.tex)
+        self.assertNotIn("\\textbf{Idée de la preuve.}", self.tex)
+
+    def test_qedhere_quand_la_preuve_finit_par_du_texte(self):
+        # régression (#77) : le symbole de fin de preuve passait seul sur sa ligne
+        self.assertRegex(self.tex, r"valeur absolue\. \\qedhere\s*\\end\{proof\}")
+
+    def test_pas_d_ancre_sous_le_titre(self):
+        # régression (#77) : \phantomsection ouvrait une ligne vide sous le filet du titre
+        self.assertNotIn("phantomsection", self.tex)
+        self.assertRegex(self.tex, r"\{Le théorème principal tient\}\s*\\setcounter")
+
+    def test_la_question_eclair_est_separee(self):
+        # régression (#77) : « Question éclair » était collée à la ligne du dessus ; l'idée
+        # de la preuve est un environnement proof, qui a ses propres espacements (#65)
+        self.assertRegex(self.tex, r"\\addvspace\{\\medskipamount\}\s*\\textbf\{Question éclair")
+
+    def test_les_renvois_en_toutes_lettres(self):
+        self.assertIn("Vrai, par le Théorème 1.1.2.", self.tex)
+        self.assertIn("(Exercice 1.1.1)", self.tex)
+
+
+def avec_faux_sous_modules(root: Path, template: bool = True) -> None:
+    """Le cours d'essai avec un site déclaré et de faux sous-modules : conventions/ et
+    template/ sont des dépôts git locaux, tagués, pour que les versions soient lues dans
+    les pointeurs (template=False : pas de sous-module template)."""
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
+               GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+
+    def faux_module(name: str, tag: str):
+        sub = root / name
+        sub.mkdir(exist_ok=True)
+        for cmd in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "x"], ["tag", tag]):
+            subprocess.run(["git", "-C", str(sub), *cmd], check=True, env=env,
+                           capture_output=True)
+
+    # la notice renvoie à la page du site : il faut un site (ou un dépôt) déclaré
+    # (avant [[author]] : après, la clé serait celle de l'auteur)
+    meta = root / "content/metadata.toml"
+    meta.write_text(meta.read_text().replace(
+        "[[author]]", 'site = "https://org.github.io/cours"\n\n[[author]]'))
+    faux_module("conventions", "v2.9.0")
+    (root / "conventions/comment-cest-fait.md").write_text("# x")
+    if template:
+        faux_module("template", "v1.21.1")
+        carrier = root / "template/tex/carrier"
+        carrier.mkdir(parents=True)
+        (carrier / "ocots-carrier-book.sty").write_text("\\newcommand{\\notice}[1]{}\n")
+
+
+def reassemble(root: Path) -> None:
+    r = subprocess.run([sys.executable, str(ROOT / "tools/assembler/assemble.py"),
+                        "--root", str(root), "--edition", "public"],
+                       capture_output=True, text=True, check=False)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr)
+
+
+class TestApropos(unittest.TestCase):
+    # la page « Comment ce cours est fait » et la notice du poly (issue #68)
+    @classmethod
+    def setUpClass(cls):
+        cls.root = assemble("public")
+        avec_faux_sous_modules(cls.root)
+        reassemble(cls.root)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.root, ignore_errors=True)
+
+    def test_la_page_est_generee_avec_les_versions_lues_dans_les_pointeurs(self):
+        page = (self.root / "render/apropos.qmd").read_text()
+        self.assertIn("[v2.9.0](https://github.com/ocourses/conventions/tree/v2.9.0)", page)
+        self.assertIn("[v1.21.1](https://github.com/ocots/latex-template/tree/v1.21.1)", page)
+        self.assertIn("blob/v2.9.0/comment-cest-fait.md", page)
+
+    def test_la_notice_du_poly_quand_le_template_la_connait(self):
+        self.assertIn("notice:", (self.root / "render/poly.qmd").read_text())
+
+    def test_la_page_au_menu_et_dans_le_projet(self):
+        yml = (self.root / "render/_quarto-generated.yml").read_text()
+        self.assertIn("    - apropos.qmd\n", yml)
+        self.assertIn("href: apropos.qmd", yml)
+
+    def test_sans_template_pas_de_notice(self):
+        # un site déclaré mais pas de sous-module template : la notice n'est pas écrite
+        # (le template épinglé doit connaître \\notice, sinon la compilation casserait)
+        root = assemble("public")
+        try:
+            avec_faux_sous_modules(root, template=False)
+            reassemble(root)
+            self.assertNotIn("notice:", (root / "render/poly.qmd").read_text())
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+
+LEAN_STATUS = {"toolchain": "leanprover/lean4:v4.35.0", "mathlib": "v4.35.0", "declarations": {
+    "Essai.principal_abs": {"kind": "theorem", "module": "Essai.Abs", "axioms": ["propext"],
+                            "file": "lean/Essai/Abs.lean", "first": 3, "last": 5,
+                            "code": "theorem principal_abs : True := trivial"}}}
+
+
+class TestLean(unittest.TestCase):
+    """Un énoncé relié à Lean : toujours visible sur le site, selon la vue dans le PDF."""
+
+    @classmethod
+    def setUpClass(cls):
+        def change(content):
+            chap = content / "1-chap/chap.qmd"
+            text = chap.read_text()
+            assert text.count("::: {#thm:principal}\n") == 1
+            text = text.replace("::: {#thm:principal}\n",
+                                '::: {#thm:principal lean="Essai.principal_abs"}\n')
+            start = text.index("::: {#thm:principal")
+            end = text.index("\n:::\n", start)
+            chap.write_text(text[:end] + '\n\n:::: {variant="lean-note"}\nUne différence.\n::::'
+                            + text[end:])
+            status = content.parent / "out/internal/lean/status.json"
+            status.parent.mkdir(parents=True)
+            status.write_text(json.dumps(LEAN_STATUS))
+        cls.root = assemble("public", change)
+        cls.addClassCleanup(shutil.rmtree, cls.root, ignore_errors=True)
+
+    def poly(self, choice: str | None) -> str:
+        """Le poly, avec `lean = choice` dans sa vue."""
+        view = (ROOT / "views/poly.toml").read_text()
+        if choice:
+            view = view.replace("[view]\n", f'[view]\nlean = "{choice}"\n')
+        (self.root / "views/poly.toml").write_text(view)
+        subprocess.run([sys.executable, str(ROOT / "tools/assembler/assemble.py"), "--root",
+                        str(self.root), "--edition", "public"], check=True, capture_output=True)
+        return render(self.root, "poly.qmd", "latex", "top-level-division=chapter")
+
+    def test_sans_choix_le_poly_ne_montre_rien(self):
+        tex = self.poly(None)
+        self.assertIn("{thm:principal}", tex)
+        for absent in ("lean", "Lean", "Une différence", "\\appendix"):
+            self.assertNotIn(absent, tex)
+
+    def test_la_marque_seule_ne_renvoie_a_rien(self):
+        tex = self.poly("mark")
+        self.assertIn("\\ocotsleansign{}}{thm:principal}", tex)
+        for absent in ("\\ocotsleanmark", "\\appendix", "Une différence"):
+            self.assertNotIn(absent, tex)
+
+    def test_l_annexe_est_un_chapitre_du_poly(self):
+        tex = self.poly("appendix")
+        self.assertIn("\\ocotsleanmark{lean:thm:principal}}{thm:principal}", tex)
+        self.assertIn("\\appendix\n\n\\chapter{Formalisation en Lean}\\label{app:lean}", tex)
+        text = " ".join(tex.split())
+        self.assertIn("formalisés en Lean (v4.35.0) avec Mathlib (v4.35.0), dans le dossier "
+                      "\\texttt{lean/Essai/} du dépôt", text)
+        self.assertIn("marqués\\ocotsleanmark{app:lean} dans le texte", text)
+        self.assertIn("\\texttt{propext}, \\texttt{Classical.choice}, \\texttt{Quot.sound}", text)
+        self.assertIn("\\label{lean:thm:principal}\\quad \\texttt{principal\\_abs} "
+                      "(\\texttt{Abs.lean}, l.~3--5).", text)
+        self.assertIn("Une différence.", text)
+        self.assertLess(tex.index("\\chapter{Formalisation"), tex.index("\\printindex"))
+
+    def test_le_site_en_francais(self):
+        page = " ".join(render(self.root, "chap-un.qmd", "html").split())
+        self.assertIn('title="Formalisé en Lean, avec les différences données dans le tiroir">Lean*<',
+                      page)
+        self.assertIn("Ce qui change dans l’énoncé formel.", page.replace("'", "’"))
+        self.assertIn("<code>lean/Essai/Abs.lean</code>, lignes 3 à 5", page)
+        self.assertIn("aucun <code>sorry</code>, aucun axiome autre que <code>propext</code>", page)
+
+    def test_les_transparents_en_pdf_n_ont_pas_de_marque(self):
+        tex = render(self.root, "transparents-16x9.qmd", "latex")
+        self.assertIn("{thm:principal}", tex)
+        self.assertNotIn("ocotslean", tex)
+
+if __name__ == "__main__":
+    unittest.main()

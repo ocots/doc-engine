@@ -1,0 +1,14 @@
+# Le poly : le PDF (classe ocots-book).
+[view]
+format = "latex"
+
+[defaults.proof]
+variant = "full"
+
+[defaults.figure]
+variant = "static"
+
+# Les corrigés des exercices : à la fin du poly, regroupés par chapitre (option
+# solutions=end du template), ceux que l'édition publie.
+[defaults.solution]
+variant = "full"

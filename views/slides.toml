@@ -1,0 +1,38 @@
+# Les transparents (reveal.js, style du site) : un transparent par brique montrée, titré par
+# sa section. Une brique y est par sa variante `slide` ; les énoncés et les figures y sont
+# toujours (en version complète sans variante slide). Le texte hors des briques n'y est pas.
+# Un chapitre qui a ses transparents (slides = "..." dans content/structure.toml) les écrit
+# lui-même : seules les briques qu'ils incluent y sont, avec la preuve qu'ils demandent ;
+# ces réglages valent alors pour la variante de ces briques.
+[view]
+format = "revealjs"
+omit-numbered = true
+
+[defaults.prose]
+variant = "slide"
+missing = "omit"
+
+[defaults.statement]
+variant = "slide"
+
+[defaults.remark]
+variant = "slide"
+missing = "omit"
+
+[defaults.example]
+variant = "slide"
+missing = "omit"
+
+[defaults.proof]
+variant = "slide"
+missing = "omit"
+
+[defaults.figure]
+variant = "interactive"
+
+[defaults.exercise]
+variant = "slide"
+missing = "omit"
+
+[defaults.solution]
+omit = true

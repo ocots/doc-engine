@@ -1,0 +1,9 @@
+# Old solutions {#sec:old}
+
+::: {#exo:old}
+A question.
+:::
+
+::: {solution-of="exo:old"}
+Its solution, written apart.
+:::

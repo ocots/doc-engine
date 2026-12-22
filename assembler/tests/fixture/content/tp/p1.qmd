@@ -1,0 +1,24 @@
+# A practical work {#tp:1}
+
+```{julia}
+x = 1
+```
+
+::: {#exo:code}
+Complete it.
+
+```{julia}
+#| eval: false
+f(x) = missing
+```
+
+:::: answer
+```{julia}
+f(x) = x
+```
+::::
+:::
+
+::: {#exo:after}
+After a cell.
+:::

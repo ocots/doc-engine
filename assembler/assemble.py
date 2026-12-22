@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Assemble the publication: number the tree once, decide what each view shows, check.
+
+Usage: tools/assembler/assemble.py [--edition dev|public] [--language <code>]
+       [--output-dir <dir>] [--review]
+                                   [--lean out/internal/lean/status.json]
+
+Reads content/, views/ and the status of the Lean declarations, writes the assembly of
+this edition and language in out/internal/assembly/<edition>/<language>/ and the generated
+pages of render/. Exits with status 1 on any error; warnings are printed and kept for
+the review build of the site.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+import tomllib
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import console  # noqa: E402
+from assembler import lean  # noqa: E402
+from assembler import status as work_status  # noqa: E402
+from assembler.figures import unused_files  # noqa: E402
+from assembler.lang import NATIVE, words  # noqa: E402
+from assembler.license import load as load_license  # noqa: E402
+from assembler.notations import load as load_notations  # noqa: E402
+from assembler.outputs import write_assembly, write_render  # noqa: E402
+from assembler import resources as course_resources  # noqa: E402
+from assembler.tree import AssemblyError, build_tree  # noqa: E402
+from assembler.views import check_references, decide_all, load_view  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def languages(meta: dict, language: str | None) -> dict:
+    """The metadata in one language: the course is written in `language`; `translations`
+    lists the other languages; a table [<code>] gives the title, subtitle... translated."""
+    original = meta.get("language", "en")
+    translations = meta.get("translations", [])
+    language = language or original
+    if language != original and language not in translations:
+        raise ValueError(f"content/metadata.toml: '{language}' is not the language of the "
+                         f"course ({original}) nor one of its translations")
+    out = {k: v for k, v in meta.items() if k not in translations}
+    if language != original:
+        out |= meta.get(language, {})
+    out |= {"language": language, "original-language": original,
+            "translations": translations}
+    return out
+
+
+def alternates(meta: dict) -> list[dict]:
+    """The other languages of the site, with the path from a page to the same page in each:
+    the original language at the root, a translation in <code>/."""
+    here = "" if meta["language"] == meta["original-language"] else "../"
+    return [{"language": code, "name": NATIVE.get(code, code),
+             "prefix": here + ("" if code == meta["original-language"] else f"{code}/")}
+            for code in [meta["original-language"], *meta["translations"]]
+            if code != meta["language"]]
+
+
+def untranslated(tree, meta: dict, root: Path = ROOT) -> list[str]:
+    """The files without their translation: a warning, not an error (they are given in their
+    original language, with a note), on the page of the file in the review build."""
+    from assembler.tree import Warning_, translated
+    out = []
+    for code in meta["translations"]:
+        for f in tree.files:
+            name = translated(f["file"], code)
+            if not (root / "content" / name).exists():
+                out.append(Warning_(f"{code}: content/{f['file']} is not translated "
+                                    f"(content/{name}): given in {meta['language']}",
+                                    f.get("page")))
+            if f.get("slides") and not (root / "content" / translated(f["slides"], code)).exists():
+                out.append(Warning_(f"{code}: content/{f['slides']} is not translated "
+                                    f"(content/{translated(f['slides'], code)}): given in "
+                                    f"{meta['language']}", "slides.html"))
+        if (root / "content/journal.md").exists() and not (
+                root / "content" / translated("journal.md", code)).exists():
+            out.append(Warning_(f"{code}: content/journal.md is not translated "
+                                f"(content/{translated('journal.md', code)})", "journal.html"))
+    return out
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--edition", choices=["dev", "public"], default="dev")
+    parser.add_argument("--language", help="a language of content/metadata.toml: its "
+                        "language (the default) or one of its translations")
+    parser.add_argument("--root", type=Path, default=ROOT,
+                        help="the repository of the course (the tests give a course of theirs)")
+    parser.add_argument("--assembly-dir", type=Path, default=None,
+                        help="where the assembly is written (default: "
+                        "out/internal/assembly/<edition>/<language>)")
+    parser.add_argument("--lean", type=Path, default=None,
+                        help="status of the Lean declarations (default: "
+                        "out/internal/lean/status.json, written by ./build lean)")
+    parser.add_argument("--output-dir", default="_site",
+                        help="where Quarto writes the site, in render/ (./build chooses it)")
+    parser.add_argument("--review", action="store_true",
+                        help="the review build of the site: its title says so")
+    args = parser.parse_args(argv)
+    root = args.root.resolve()
+    args.lean = args.lean or root / "out/internal/lean/status.json"
+
+    try:
+        structure = tomllib.loads((root / "content/structure.toml").read_text())
+        meta = languages(tomllib.loads((root / "content/metadata.toml").read_text()),
+                         args.language)
+        notations = root / "content/notations.toml"
+        entries = load_notations(notations, meta["language"]) if notations.exists() else []
+        license = load_license(root, meta)
+        lang = words(meta["language"])
+        lang["alternates"] = alternates(meta)
+        tree = build_tree(root, structure, args.edition, lang["names"],
+                          meta.get("division", "section"),
+                          None if meta["language"] == meta["original-language"]
+                          else meta["language"])
+        views = {p.stem: load_view(p) for p in sorted((root / "views").glob("*.toml"))}
+    except (AssemblyError, ValueError) as e:
+        console.error(f"{e}")
+        return 1
+
+    errors = check_references(tree)
+    warnings: list[str] = []
+    # The status of the build: the stage of a research work (oresearchlab conventions, STA),
+    # when it declares the conventions it follows; otherwise the version and the year of a
+    # course (assembler/version.py).
+    if "conventions" in meta:
+        status, errs, warns = work_status.load(root, meta)
+    else:
+        from assembler import version as course_version
+        status, errs, warns = course_version.load(root, meta)
+    errors += errs
+    warnings += warns
+    # the pins of the shared pieces, for the about page of the site and the notice of
+    # the poly (assembler/about.py, issue #68)
+    from assembler import about as about_mod
+    about, warns = about_mod.load(root, meta)
+    warnings += warns
+    lean_status = lean.load_status(args.lean)
+    lean_links, errs = lean.link(tree.bricks, lean_status)
+    errors += errs + (lean.check_library(lean_status) if lean_status else [])
+    if args.edition == "dev":  # the rules of the writing conventions, for the review build
+        from assembler.conventions import check as conventions
+        warnings += conventions(tree)
+    if meta["language"] == meta["original-language"]:
+        warnings += untranslated(tree, meta, root)
+    if args.edition == "dev":  # the public edition may leave out the figures of drafts
+        warnings += unused_files(root, [b.figure for b in tree.bricks if b.figure])
+        warnings += lean.unlinked_modules(tree.bricks, lean_status)
+    decisions = {}
+    for name, view in views.items():
+        decisions[name], errs, warns = decide_all(view, tree)
+        errors += errs
+        warnings += warns
+    # the chapters with slides of their own: the bricks they include (assembler/slides.py)
+    from assembler import slides as chapter_slides
+    try:
+        for f in tree.files:
+            if f.get("slides-of"):
+                chapter_slides.check_translation(root, f["slides-of"], f["slides"])
+        included, errs = chapter_slides.read_slides(root, tree)
+    except AssemblyError as e:
+        included, errs = {}, [str(e)]
+    errors += errs
+    if "slides" in decisions:
+        chapter_slides.decide(decisions["slides"], tree, included)
+    shared = course_resources.Resources()
+    if not errors:  # the bibliography and the index read a tree without errors
+        try:
+            shared.references = course_resources.references(root, tree, meta["language"])
+        except AssemblyError as e:
+            errors.append(str(e))
+        shared.marks = course_resources.index_marks(root, tree, decisions.get("site", {}))
+        shared.index = course_resources.index_markdown(shared.marks, lang["strings"]["symbols"])
+        shared.notations = course_resources.notations_markdown(
+            entries, lang["strings"]["notations-intro"]) if entries else ""
+    for w in warnings:
+        console.warning(f"{w}")
+    for e in errors:
+        console.error(f"{e}")
+    if errors:
+        return 1
+
+    assembly = args.assembly_dir or (
+        root / "out/internal/assembly" / args.edition / meta["language"])
+    if not assembly.is_absolute():
+        assembly = root / assembly
+    assembly.mkdir(parents=True, exist_ok=True)
+    for name in ("documents.json", "numbering.json", "references.json", "review.json",
+                 "status.json"):
+        (assembly / name).unlink(missing_ok=True)
+    for old_view in assembly.glob("view-*.json"):
+        old_view.unlink()
+    write_assembly(assembly, tree, views, decisions, warnings,
+                   lean_links, lean.summary(lean_status) if lean_links else {}, status, lang,
+                   shared)
+    assembly_rel = Path(os.path.relpath(assembly, root / "render")).as_posix()
+    write_render(root, assembly, assembly_rel, tree, meta, status,
+                 style=args.edition == "dev", output_dir=args.output_dir, review=args.review,
+                 edition=args.edition, about=about, license=license,
+                 resources=shared)
+    n = sum(1 for b in tree.bricks)
+    msg = (f"assembled {args.edition}: {len(tree.files)} files, {n} bricks, "
+           f"{len(tree.entries)} labels, {len(views)} views, {len(warnings)} warnings"
+           + (f"; {status.label.lower()}{' ' + status.version if status.version else ''}"
+              if status else ""))
+    (console.warning if warnings else console.ok)(msg)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

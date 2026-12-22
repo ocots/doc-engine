@@ -1,0 +1,1204 @@
+"""The build tool: one entry point for everything that is built, checked or served.
+
+Run ./build (or ./build help) for the list of commands, ./build help <command> for the
+details of one; the text is HELP below.
+"""
+
+from __future__ import annotations
+
+import argparse
+import errno
+import hashlib
+import http.server
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+import console
+import search_index
+
+ROOT = Path(__file__).resolve().parents[1]
+RENDER = ROOT / "render"
+OUT = ROOT / "out"
+INTERNAL = OUT / "internal"
+ASSEMBLIES = INTERNAL / "assembly"
+LEAN = ROOT / "lean"
+LEAN_STATUS = INTERNAL / "lean" / "status.json"
+# The compiled packages of Lean (Mathlib: 7 GB) are shared by every checkout and worktree
+# whose lake-manifest.json asks for the same versions: lean/.lake/packages is a link to a
+# folder of this store. OCOTS_LEAN_STORE overrides the place.
+LEAN_STORE = Path(os.environ.get("OCOTS_LEAN_STORE", "~/.cache/ocots/lean")).expanduser()
+# The virtual environments of the practical works in Python (#123), one per Python and set of
+# requirements, shared like the Lean packages. OCOTS_PYTHON_STORE overrides the place.
+PYTHON_STORE = Path(os.environ.get("OCOTS_PYTHON_STORE", "~/.cache/ocots/python")).expanduser()
+# what Quarto's Jupyter engine needs, in every environment (besides requirements.txt)
+PYTHON_BASE = ["jupyter", "ipykernel"]
+
+ENV = dict(os.environ, TEXINPUTS=":".join(
+    [".", f"{ROOT}/content//", f"{ROOT}/data//", f"{ROOT}/render/templates//",
+     f"{ROOT}/render/ocots-style/latex//",
+     f"{ROOT}/template/tex//", f"{ROOT}/template/assets//", ""]))
+
+
+def stop_stale_julia_server() -> None:
+    """Quarto's Julia server (QuartoNotebookRunner) outlives the builds, one per machine, in
+    the folder of the build that started it. Once that folder is gone (a removed worktree),
+    every notebook fails ("`startpath` must be non-empty"): stop it, Quarto starts another."""
+    r = subprocess.run(["pgrep", "-f", "quarto/julia"], capture_output=True, text=True, check=False)
+    for pid in r.stdout.split():
+        proc = Path(f"/proc/{pid}/cwd")
+        if proc.exists():  # Linux
+            cwd = os.readlink(proc)
+        else:  # macOS
+            out = subprocess.run(["lsof", "-a", "-p", pid, "-d", "cwd", "-Fn"],
+                                 capture_output=True, text=True, check=False).stdout
+            cwd = next((l[1:] for l in out.splitlines() if l.startswith("n")), "")
+        if cwd and (cwd.endswith(" (deleted)") or not Path(cwd).exists()):
+            subprocess.run(["kill", pid], check=False)
+            say(f"tp: stopped Quarto's Julia server, started in {cwd} (removed)")
+
+
+def quarto_julia() -> None:
+    """The Julia of Quarto's engine (QUARTO_JULIA), for the practical works.
+
+    Quarto 1.6 runs its notebooks with a QuartoNotebookRunner that does not load on Julia
+    1.12 or later: the version is content/metadata.toml's `julia` (a juliaup channel, such
+    as "1.10.11"), unless QUARTO_JULIA is already set.
+    """
+    stop_stale_julia_server()
+    if "QUARTO_JULIA" in ENV:
+        return
+    meta = tomllib.loads((ROOT / "content/metadata.toml").read_text())
+    channel = meta.get("julia")
+    if not channel or shutil.which("julia") is None:
+        return
+    r = subprocess.run(["julia", f"+{channel}", "-e", "print(Sys.BINDIR)"],
+                       capture_output=True, text=True, check=False)
+    if r.returncode != 0:
+        raise BuildError(f"Julia {channel} (content/metadata.toml) is not installed: "
+                         f"juliaup add {channel}")
+    ENV["QUARTO_JULIA"] = str(Path(r.stdout.strip()) / "julia")
+
+
+# The style sheets of this course, written on their own and loaded after the shared style
+# (render/*.scss, to move into ocots-style once settled). Every page depends on them, `serve`
+# watches them and the style linter checks them: a new sheet needs only its place in a theme.
+LOCAL_STYLES = sorted(p.relative_to(ROOT).as_posix() for p in RENDER.glob("*.scss"))
+# Inputs of every page of a site (besides its own page and the content it includes).
+GLOBAL_INPUTS = ["render/_quarto.yml", *LOCAL_STYLES,
+                 "render/_quarto-generated.yml", "render/_quarto-review.yml",
+                 "render/filters", "render/ocots-style", "render/assets",
+                 "content/macros.tex", "content/references.bib"]
+# What `serve` watches.
+WATCHED = ["content", "views", "data", "code/experiments", "render/_quarto.yml", "render/_slides.yml",
+           *LOCAL_STYLES,
+           "render/_quarto-review.yml", "render/filters", "render/ocots-style", "render/style.toml",
+           "render/assets", "render/templates", "tools/assembler", "tools/tikz2svg.sh", "tools/lean", "lean",
+           "conventions"]
+
+
+@dataclass(frozen=True)
+class Site:
+    """A built site: the public one (as published) or the review build, in a language.
+
+    The site of a translation is rendered in its own folder, then copied into <code>/ of
+    the site of the original language: one site, whose pages link to each other's language.
+    """
+    review: bool
+    language: str | None = None   # None: the language of the course
+
+    @property
+    def name(self) -> str:
+        return ("review" if self.review else "site") + (f"-{self.language}" if self.language else "")
+
+    @property
+    def edition(self) -> str:
+        return "dev" if self.review else "public"
+
+    @property
+    def profile(self) -> str:  # Quarto profiles
+        return "generated,review" if self.review else "generated"
+
+    @property
+    def folder(self) -> str:  # in render/
+        return "_" + self.name
+
+    @property
+    def output(self) -> Path:
+        return RENDER / self.folder
+
+    @property
+    def home(self) -> Path:
+        """Where the pages are seen: the site of the original language, <code>/ for a translation."""
+        root = RENDER / ("_review" if self.review else "_site")
+        return root / self.language if self.language else root
+
+    @property
+    def language_code(self) -> str:
+        """The code of this site's language (None means the language of the course)."""
+        return language_code(self.language)
+
+    @property
+    def state(self) -> Path:
+        kind = "review" if self.review else "site"
+        return INTERNAL / "cache" / kind / f"{self.language_code}.json"
+
+
+# Where Quarto writes the PDFs and notebooks, before ./build copies them into out/.
+SCRATCH = "_build"
+
+
+class BuildError(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- languages
+
+def course_languages() -> tuple[str, list[str]]:
+    """The language of the course and its translations (content/metadata.toml)."""
+    meta = tomllib.loads((ROOT / "content/metadata.toml").read_text())
+    return meta.get("language", "en"), meta.get("translations", [])
+
+
+def build_languages(only: str | None = None) -> list[str | None]:
+    """The languages to build, the translations first: the original language comes last,
+    so that the generated pages of render/ are its own at the end. None is the original
+    language."""
+    original, translations = course_languages()
+    if only and only != original and only not in translations:
+        raise BuildError(f"--lang {only}: not a language of content/metadata.toml "
+                         f"({', '.join([original, *translations])})")
+    if only:
+        return [None if only == original else only]
+    return [*translations, None]
+
+
+def language_code(language: str | None) -> str:
+    """The code of a language: None is the language of the course."""
+    original, _ = course_languages()
+    return original if language is None else language
+
+
+def out_dir(language: str | None) -> Path:
+    """Where the documents of a language go: out/<code>/, the course's language included."""
+    return OUT / language_code(language)
+
+
+def pdf_dir(language: str | None) -> Path:
+    return out_dir(language) / "pdf"
+
+
+def tp_dir(language: str | None) -> Path:
+    return out_dir(language) / "tp"
+
+
+def assembly_dir(edition: str, language: str | None) -> Path:
+    """The assembly of one edition in one language: internal, never an artifact."""
+    return ASSEMBLIES / edition / language_code(language)
+
+
+def say(msg: str):
+    console.info(msg)
+
+
+def step(msg: str):
+    console.step(msg)
+
+
+def say_ok(msg: str):
+    console.ok(msg)
+
+
+def run(cmd: list[str], cwd: Path = ROOT, quiet: bool = True, env: dict | None = None) -> None:
+    """Run a command; on failure, show the end of its output and stop."""
+    r = subprocess.run(cmd, cwd=cwd, env={**ENV, **(env or {})}, text=True,
+                       stdout=subprocess.PIPE if quiet else None,
+                       stderr=subprocess.STDOUT if quiet else None, check=False)
+    if r.returncode != 0:
+        if quiet and r.stdout:
+            tail = "\n".join(r.stdout.rstrip().splitlines()[-25:])
+            console.rule(stream=sys.stderr)
+            console.muted(tail, stream=sys.stderr)
+            console.rule(stream=sys.stderr)
+        raise BuildError(f"failed: {' '.join(cmd)}")
+
+
+# ---------------------------------------------------------------- steps
+
+STYLE = RENDER / "ocots-style"
+# the tokens of this publication only, overriding some of ocots-style's (optional)
+STYLE_TOKENS = RENDER / "style.toml"
+# the model of the site chosen by the author (content/metadata.toml: model), written as
+# tokens for ocots-style ([style] model), after style.toml
+STYLE_MODEL = RENDER / "_build/model.toml"
+# the files of this repository that the style linter checks (besides ocots-style's own)
+STYLE_LINT = ["--web", "render/*.scss",
+              "--web", "render/assets/*.html", "--web", "render/assets/*.js",
+              "--web", "render/filters/*.lua", "--web", "content/figures/*.ojs",
+              "--tex", "content/figures/*.tex"]
+# render/templates/poly.latex is not linted: the linter of design-tokens v0.2.0 takes the
+# class ocots-book for a colour (it knows only ocots-paper); see docs/pilote.md.
+
+
+def theme() -> None:
+    """The style (submodule ocots-style): generate the Sass and LaTeX colours of the tokens,
+    lint the styles, write the style guide page of the review build."""
+    if not (STYLE / "bin/ocots-style").exists():
+        raise BuildError("render/ocots-style is missing: git submodule update --init")
+    own = style_tokens(tomllib.loads((ROOT / "content/metadata.toml").read_text()))
+    cmd = [sys.executable, str(STYLE / "bin/ocots-style")]
+    run(cmd + ["build", *own], quiet=False)
+    run(cmd + ["lint", *own, "--root", str(ROOT), *STYLE_LINT], quiet=False)
+    run(cmd + ["styleguide", *own, "render/style.qmd", "--note",
+               "This page is in the review build only."], quiet=False)
+
+
+def style_tokens(meta: dict) -> list[str]:
+    """The arguments --tokens of ocots-style: render/style.toml when there is one, then the
+    model of the site of metadata.toml (`model`: poly, docs, sobre; without it, the default
+    of ocots-style), checked by ocots-style against its models (revue de style, lot 4)."""
+    own = [STYLE_TOKENS] if STYLE_TOKENS.exists() else []
+    model = meta.get("model")
+    if model is not None:
+        if not isinstance(model, str) or not re.fullmatch(r"[a-z][a-z0-9-]*", model):
+            raise BuildError(f"content/metadata.toml: model = {model!r} is not the name of a model "
+                             "(poly, docs, sobre)")
+        STYLE_MODEL.parent.mkdir(parents=True, exist_ok=True)
+        STYLE_MODEL.write_text("# generated by tools/build.py from content/metadata.toml\n"
+                               f'[style]\nmodel = "{model}"\n')
+        own.append(STYLE_MODEL)
+    return [arg for path in own for arg in ("--tokens", str(path))]
+
+
+_themed = False
+
+
+def assemble(edition: str, language: str | None = None, output: str = SCRATCH,
+             review: bool = False) -> Path:
+    """Assemble an edition in a language; Quarto will write into render/<output>."""
+    global _themed
+    if not _themed:  # once per command: the style does not depend on the edition
+        theme()
+        _themed = True
+    lean_status()
+    assembly = assembly_dir(edition, language)
+    r = subprocess.run([sys.executable, "tools/assembler/assemble.py", "--edition", edition,
+                        *(["--language", language] if language else []),
+                        "--assembly-dir", str(assembly),
+                        "--output-dir", output, *(["--review"] if review else [])],
+                       cwd=ROOT, check=False)
+    if r.returncode != 0:
+        raise BuildError("the assembler stopped (see the errors above)")
+    return assembly
+
+
+def files_under(rel: str) -> list[Path]:
+    p = ROOT / rel
+    if p.is_file():
+        return [p]
+    if p.is_dir():
+        return sorted(f for f in p.rglob("*") if f.is_file()
+                      and not {"__pycache__", ".lake"} & set(f.parts))
+    return []
+
+
+def lean_sources() -> list[Path]:
+    return [*files_under("tools/lean"),
+            *(f for f in files_under("lean") if f.suffix == ".lean"
+              or f.name in ("lakefile.toml", "lean-toolchain", "lake-manifest.json"))]
+
+
+def lean_store() -> Path:
+    """The folder of the store for the versions of lean/lake-manifest.json and lean-toolchain."""
+    manifest = json.loads((LEAN / "lake-manifest.json").read_text())
+    versions = sorted((p["name"], p["rev"]) for p in manifest["packages"])
+    toolchain = (LEAN / "lean-toolchain").read_text().strip()
+    key = hashlib.sha1(json.dumps([toolchain, versions]).encode()).hexdigest()[:12]
+    return LEAN_STORE / key
+
+
+def share_lean_packages() -> None:
+    """Make lean/.lake/packages a link to the store, so that the compiled packages exist once.
+
+    A real folder already there is adopted by the store when the store has none for these
+    versions (nothing is downloaded again), and removed otherwise (the store has the same
+    versions). The folder's .used is touched at every build: `./build prune` removes what
+    has not been used for a while.
+    """
+    packages = LEAN / ".lake" / "packages"
+    store = lean_store()
+    shared = store / "packages"
+    if not packages.is_symlink():
+        shared.parent.mkdir(parents=True, exist_ok=True)
+        if packages.exists():
+            if shared.exists():
+                step(f"lean: removing the copy of the packages of this checkout (shared: {shared})")
+                shutil.rmtree(packages)
+            else:
+                step(f"lean: the packages of this checkout become the shared ones: {shared}")
+                shutil.move(str(packages), str(shared))
+        shared.mkdir(exist_ok=True)
+        packages.parent.mkdir(exist_ok=True)
+        packages.symlink_to(shared)
+    (store / ".used").touch()
+
+
+def prune(days: int = 60, dry_run: bool = False) -> None:
+    """Remove the folders of the stores (Lean packages, Python environments) not used for
+    DAYS days (a later build creates or downloads them again)."""
+    for label, store in (("Lean packages", LEAN_STORE), ("Python environments", PYTHON_STORE)):
+        if not store.exists():
+            say(f"prune: no shared {label}")
+            continue
+        for d in sorted(store.iterdir()):
+            used = d / ".used"
+            age = (time.time() - (used.stat().st_mtime if used.exists()
+                                  else d.stat().st_mtime)) / 86400
+            size = sum(f.stat().st_size for f in d.rglob("*")
+                       if f.is_file() and not f.is_symlink()) / 2**30
+            old = age > days
+            say(f"prune: {d.name}  {size:.2f} GB, unused for {age:.0f} days"
+                + (" -> removed" if old and not dry_run else " -> would be removed" if old else ""))
+            if old and not dry_run:
+                shutil.rmtree(d)
+
+
+def lean_status(force: bool = False) -> None:
+    """Build the Lean library and write the status of all its declarations.
+
+    Done again only when a Lean source changed. The assembler checks the links and the axioms.
+    """
+    if not LEAN.exists():
+        return
+    share_lean_packages()
+    fp = fingerprint(lean_sources())
+    if not force and LEAN_STATUS.exists() and json.loads(LEAN_STATUS.read_text()).get("fingerprint") == fp:
+        return
+    if shutil.which("lake") is None:
+        raise BuildError("lake is not installed (Lean, through elan): see lean/README.md")
+    t = time.time()
+    if not (LEAN / ".lake/packages/mathlib/.lake/build").exists():
+        step("lean: downloading the compiled Mathlib (once)")
+        run(["lake", "exe", "cache", "get"], cwd=LEAN, quiet=False)
+    run(["lake", "build"], cwd=LEAN)
+    lakefile = tomllib.loads((LEAN / "lakefile.toml").read_text())
+    roots = [r for lib in lakefile.get("lean_lib", [])
+             for r in lib.get("roots", [lib["name"]])]
+    query = (ROOT / "tools/lean/query.lean").read_text()
+    query = re.sub(r"^-- IMPORTS$", "\n".join(f"import {r}" for r in roots), query, count=1,
+                   flags=re.MULTILINE)
+    query = re.sub(r"^ *-- ROOTS$", "    " + ", ".join(f"`{r}" for r in roots), query, count=1,
+                   flags=re.MULTILINE)
+    LEAN_STATUS.parent.mkdir(parents=True, exist_ok=True)
+    qfile = LEAN_STATUS.parent / "query.lean"
+    qfile.write_text(query)
+    r = subprocess.run(["lake", "env", "lean", str(qfile)], cwd=LEAN, text=True,
+                       capture_output=True, check=False)
+    if r.returncode != 0:
+        output = (r.stdout + r.stderr).rstrip()
+        if output:
+            console.muted(output, stream=sys.stderr)
+        raise BuildError("the Lean status query failed")
+    decls = {}
+    for line in r.stdout.splitlines():
+        if line.startswith("OCOTS-LEAN "):
+            d = json.loads(line.removeprefix("OCOTS-LEAN "))
+            name = d.pop("name")
+            d["file"] = "lean/" + d["module"].replace(".", "/") + ".lean"
+            lines = (ROOT / d["file"]).read_text().splitlines()
+            d["code"] = "\n".join(lines[d["first"] - 1:d["last"]])
+            decls[name] = d
+    manifest = json.loads((LEAN / "lake-manifest.json").read_text())
+    mathlib = next((p.get("inputRev") or p["rev"] for p in manifest["packages"]
+                    if p["name"] == "mathlib"), "")
+    LEAN_STATUS.write_text(json.dumps({
+        "fingerprint": fp, "toolchain": (LEAN / "lean-toolchain").read_text().strip(),
+        "mathlib": mathlib, "declarations": decls}, indent=1, ensure_ascii=False))
+    step(f"lean: {len(decls)} declarations checked in {time.time() - t:.0f} s "
+        f"-> {LEAN_STATUS.relative_to(ROOT)}")
+
+
+# Les figures du site sont agrandies d'autant (tools/tikz2svg.sh) : leur texte garde, relativement
+# au texte de la page, la taille qu'il a dans le PDF.
+FIGURE_SCALE = 1.25
+TOKENS = RENDER / "ocots-style/tokens.toml"
+
+
+def figure_width(tokens: Path) -> str:
+    """La largeur à laquelle compiler les figures du site : la colonne du texte (content-width
+    des tokens, en px CSS de 1/96 in), divisée par l'agrandissement des figures."""
+    width = tomllib.loads(tokens.read_text())["sizes"]["content-width"]
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)px", width)
+    if not m:
+        raise ValueError(f"{tokens}: content-width {width!r} n'est pas en px")
+    return f"{float(m.group(1)) / 96 * 2.54 / FIGURE_SCALE:.2f}cm"
+
+
+def figures() -> None:
+    """SVG of the pgfplots figures for the sites, and the data for the interactive ones."""
+    if not (ROOT / "content/figures").exists():
+        return
+    shared = [ROOT / "content/macros.tex", ROOT / "tools/tikz2svg.sh", TOKENS,
+              ROOT / "render/ocots-style/latex/ocots-tokens.tex", *files_under("data")]
+    newest_shared = max(f.stat().st_mtime for f in shared if f.exists())
+    out = RENDER / "generated"
+    out.mkdir(parents=True, exist_ok=True)
+    width = figure_width(TOKENS)
+    for tex in sorted((ROOT / "content/figures").glob("*.tex")):
+        svg = out / f"{tex.stem}.svg"
+        if not svg.exists() or svg.stat().st_mtime < max(tex.stat().st_mtime, newest_shared):
+            run(["tools/tikz2svg.sh", str(tex), str(svg), width, str(FIGURE_SCALE)])
+            step(f"figure: {svg.relative_to(ROOT)}")
+    (out / "data").mkdir(parents=True, exist_ok=True)
+    for csv in (ROOT / "data").glob("*.csv"):
+        target = out / "data" / csv.name
+        if not target.exists() or target.read_bytes() != csv.read_bytes():
+            shutil.copyfile(csv, target)
+
+
+def documents(edition: str, language: str | None) -> list[dict]:
+    """The documents of one assembly (out/internal/assembly/<edition>/<language>/)."""
+    return json.loads((assembly_dir(edition, language) / "documents.json").read_text())
+
+
+def build_pdf(drafts: bool = False, language: str | None = None) -> Path:
+    """Every PDF of the edition: the poly, and the statement (and solutions) of each tutorial.
+
+    In the public edition (the students'), the solutions of a tutorial are built only when
+    published (content/structure.toml). The drafts edition writes <name>-drafts.pdf.
+    """
+    edition = "dev" if drafts else "public"
+    assembly = assemble(edition, language)
+    out = pdf_dir(language)
+    out.mkdir(parents=True, exist_ok=True)
+    docs = documents(edition, language)
+    first = None
+    for doc in docs:
+        if doc.get("format") == "ipynb":
+            continue  # the notebooks: ./build tp
+        t = time.time()
+        name = doc["name"]
+        run(["quarto", "render", f"{name}.qmd", "--to", "pdf"], cwd=RENDER)
+        target = out / (f"{name}-drafts.pdf" if drafts else f"{name}.pdf")
+        rendered = RENDER / SCRATCH / f"{name}.pdf"
+        shutil.copyfile(rendered, target)
+        rendered.unlink()  # the sites get the PDFs of their own edition (build_site)
+        step(f"pdf ({edition} edition): {target.relative_to(ROOT)} ({time.time() - t:.0f} s)")
+        run([sys.executable, "tools/check_numbering.py", f"render/{name}.aux",
+             str(assembly / "numbering.json"), *doc["files"]], quiet=False)
+        shutil.copyfile(RENDER / f"{name}.aux", assembly / f"{name}.aux")
+        first = first or target
+    return first
+
+
+def julia_projects(edition: str, language: str | None) -> list[Path]:
+    """The folders of the practical works of one assembly that have Julia (#47: a
+    practical work declares its programming languages; a Python-only one has no project)."""
+    return sorted({ROOT / "content" / d["folder"]
+                   for d in documents(edition, language)
+                   if d.get("folder") and d.get("proglang", "julia") == "julia"})
+
+
+def python_requirements(folder: Path) -> list[str]:
+    """The lines of the requirements.txt of a practical work, without comments, blank lines
+    and spaces around (none when it has no such file)."""
+    f = folder / "requirements.txt"
+    lines = (l.split("#", 1)[0].strip() for l in f.read_text().splitlines()) if f.exists() else ()
+    return [l for l in lines if l]
+
+
+def python_env_key(requirements: list[str], python: str) -> str:
+    """The key of an environment: the same Python (version) and the same requirements give
+    the same key, a line more or less another one."""
+    return hashlib.sha1(json.dumps([python, PYTHON_BASE, requirements]).encode()).hexdigest()[:12]
+
+
+def python_version(python: str) -> str:
+    r = subprocess.run([python, "-c", "import sys; print(*sys.version_info[:3], sep='.')"],
+                       capture_output=True, text=True, check=False)
+    if r.returncode != 0:
+        raise BuildError(f"python: cannot run {python}")
+    return r.stdout.strip()
+
+
+def python_env(folder: Path) -> str:
+    """The Python of the environment of a practical work (Jupyter, ipykernel and its
+    requirements.txt), created in the store on the first use and shared afterwards.
+
+    Nothing is installed in the Python of the machine (it may be managed by the system,
+    PEP 668). The tool is uv when it is there, `python -m venv` otherwise. The folder's
+    .used is touched at every build: `./build prune` removes what is not used any more.
+    """
+    base = ENV.get("OCOTS_PYTHON", ENV.get("QUARTO_PYTHON", sys.executable))
+    requirements = python_requirements(folder)
+    env = PYTHON_STORE / python_env_key(requirements, python_version(base))
+    python = env / "bin" / "python"
+    if not (env / ".ready").exists():
+        shutil.rmtree(env, ignore_errors=True)  # an installation that did not end
+        env.parent.mkdir(parents=True, exist_ok=True)
+        step(f"python: creating the environment {env.name}"
+             f" ({', '.join([*PYTHON_BASE, *requirements])})")
+        packages = [*PYTHON_BASE, *requirements]
+        reqfile = folder / "requirements.txt"
+        try:
+            if shutil.which("uv"):
+                run(["uv", "venv", "-q", "--python", base, str(env)])
+                run(["uv", "pip", "install", "-q", "--python", str(python), *PYTHON_BASE,
+                     *(["-r", str(reqfile)] if requirements else [])])
+            else:
+                run([base, "-m", "venv", str(env)])
+                run([str(python), "-m", "pip", "install", "-q", *PYTHON_BASE,
+                     *(["-r", str(reqfile)] if requirements else [])])
+        except BuildError as e:
+            shutil.rmtree(env, ignore_errors=True)
+            raise BuildError(f"python: the environment of {folder.relative_to(ROOT)} cannot be "
+                             f"created, check its requirements.txt ({e})") from e
+        (env / ".ready").write_text("\n".join(packages) + "\n")
+    (env / ".used").touch()
+    return str(python)
+
+
+def python_docs(edition: str, language: str | None) -> list[dict]:
+    """The documents of one assembly that are practical works in Python."""
+    return [d for d in documents(edition, language)
+            if d.get("folder") and d.get("proglang") == "python"]
+
+
+def quarto_env(doc: dict | None) -> dict:
+    """The environment of Quarto for one document: QUARTO_PYTHON is the environment of its
+    practical work when it is in Python (#123)."""
+    if doc and doc.get("folder") and doc.get("proglang") == "python":
+        return {"QUARTO_PYTHON": python_env(ROOT / "content" / doc["folder"])}
+    return {}
+
+
+def page_doc(page: str, docs: list[dict]) -> dict | None:
+    """The document of a page of a practical work (tp-1-python.qmd: the notebook tp-1-python)."""
+    return next((d for d in docs if d.get("notebook") == page.removesuffix(".qmd")), None)
+
+
+def instantiate(edition: str, language: str | None) -> None:
+    """Install the packages of every practical work (its Project.toml for Julia, a virtual
+    environment for Python), once."""
+    quarto_julia()
+    julia = ENV.get("QUARTO_JULIA", "julia")
+    for folder in julia_projects(edition, language):
+        if (folder / "Project.toml").exists():
+            run([julia, f"--project={folder}", "-e", "using Pkg; Pkg.instantiate()"])
+    for doc in python_docs(edition, language):
+        python_env(ROOT / "content" / doc["folder"])
+
+
+def check_notebook_math(notebook: Path) -> None:
+    """A notebook must not use the macros of content/macros.tex: the KaTeX of VS Code and
+    of JupyterLab does not know them (the filter writes them out)."""
+    names = re.findall(r"command\*?\s*\{\\(\w+)\}", (ROOT / "content/macros.tex").read_text())
+    if not names:
+        return
+    used = re.compile(r"\\(" + "|".join(names) + r")(?![A-Za-z])")
+    cells = json.loads(notebook.read_text())["cells"]
+    found = sorted({m for c in cells if c["cell_type"] == "markdown"
+                    for m in used.findall("".join(c["source"]))})
+    if found:
+        shown = notebook.relative_to(ROOT) if notebook.is_relative_to(ROOT) else notebook
+        raise BuildError(f"{shown}: macros left in the text "
+                         f"({', '.join('\\' + f for f in found)}): KaTeX will not render them")
+
+
+def build_tp(drafts: bool = False, language: str | None = None) -> None:
+    """The notebooks of the practical works, and their archives -> out/<language>/tp/.
+
+    The students' edition has the notebook without the solutions; the teachers' edition
+    (--drafts) has also the one with them (<tp>-corrige). An archive holds the notebook,
+    the Project.toml (and Manifest.toml) of the practical work and its other files.
+    """
+    edition = "dev" if drafts else "public"
+    assemble(edition, language)
+    quarto_julia()
+    out = tp_dir(language)
+    out.mkdir(parents=True, exist_ok=True)
+    for doc in documents(edition, language):
+        if doc.get("format") != "ipynb":
+            continue
+        t = time.time()
+        run(["quarto", "render", f"{doc['name']}.qmd", "--to", "ipynb"], cwd=RENDER,
+            env=quarto_env(doc))
+        notebook = doc["notebook"]
+        rendered = RENDER / SCRATCH / f"{notebook}.ipynb"
+        folder = out / notebook
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
+        shutil.copyfile(rendered, folder / f"{notebook}.ipynb")
+        check_notebook_math(folder / f"{notebook}.ipynb")
+        rendered.unlink()
+        source = ROOT / "content" / doc["folder"]
+        # the environment of the other languages is not in the archive (#47): the Julia
+        # project for a Python notebook, the requirements for a Julia one
+        other = {"Project.toml", "Manifest.toml"} if doc.get("proglang") == "python" \
+            else {"requirements.txt"} if doc.get("proglang") == "julia" else set()
+        for f in sorted(source.rglob("*")):
+            if f.is_file() and f.suffix != ".qmd" and f.name not in other:
+                target = folder / f.relative_to(source)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(f, target)
+        archive = shutil.make_archive(str(out / notebook), "zip", out, notebook)
+        step(f"tp ({edition} edition): {folder.relative_to(ROOT)}/{notebook}.ipynb, "
+            f"{Path(archive).relative_to(ROOT)} ({time.time() - t:.0f} s)")
+
+
+def site_pages(docs: list[dict]) -> list[str]:
+    """The HTML pages, from the generated project file (the PDF excluded)."""
+    text = (RENDER / "_quarto-generated.yml").read_text()
+    block = text.split("render:", 1)[1].split("website:", 1)[0]
+    pages = re.findall(r"^\s*-\s*(\S+\.qmd)\s*$", block, re.MULTILINE)
+    pdfs = {f"{d['name']}.qmd" for d in docs}
+    return [p for p in pages if p not in pdfs]
+
+
+def page_inputs(page: str, bricks: dict, assembly: Path) -> list[Path]:
+    wrapper = RENDER / page
+    inputs = [wrapper]
+    for inc in re.findall(r"\{\{< include (\S+) >\}\}", wrapper.read_text()):
+        inputs.append(Path(os.path.normpath(RENDER / inc)))  # content/, or render/proglang/
+    html = page.removesuffix(".qmd") + ".html"
+    for b in bricks.values():  # the files shown in the code drawers of its figures
+        fig = b.get("figure")
+        if fig and (b.get("page") == html or page == "slides.qmd"):
+            inputs += [ROOT / f for f in [fig["tex"], fig.get("ojs"), *fig["scripts"]] if f]
+    for g in GLOBAL_INPUTS:
+        inputs += files_under(g)
+    inputs += sorted(f for f in assembly.rglob("*") if f.is_file())
+    return inputs
+
+
+def fingerprint(paths: list[Path]) -> str:
+    h = hashlib.sha256()
+    for p in paths:
+        h.update(str(p.relative_to(ROOT)).encode())
+        h.update(p.read_bytes() if p.exists() else b"<missing>")
+    return h.hexdigest()
+
+
+def build_site(site: Site, full: bool = False, only: list[str] | None = None) -> int:
+    """Render the pages of a site whose inputs changed (among `only`); return their number.
+    A translation has its own site, copied into <code>/ of the site of the course's language."""
+    language = site.language
+    assembly = assemble(site.edition, language, site.folder, site.review)
+    pdfs = pdf_dir(language)
+    tps = tp_dir(language)
+    figures()
+    instantiate(site.edition, language)
+    docs = documents(site.edition, language)
+    pages = [p for p in site_pages(docs) if only is None or p in only]
+    state = json.loads(site.state.read_text()) if site.state.exists() and not full else {}
+    bricks = json.loads((assembly / "numbering.json").read_text())["bricks"]
+    t = time.time()
+    rendered = []
+    for page in pages:
+        fp = fingerprint(page_inputs(page, bricks, assembly))
+        html = site.output / (page.removesuffix(".qmd") + ".html")
+        if full or state.get(page) != fp or not html.exists():
+            run(["quarto", "render", page, "--profile", site.profile], cwd=RENDER,
+                env=quarto_env(page_doc(page, docs)))
+            rendered.append(page)
+        state[page] = fp
+    site.state.parent.mkdir(parents=True, exist_ok=True)
+    site.state.write_text(json.dumps(state, indent=1))
+    try:  # the numbered statements in the search index (tools/search_index.py)
+        search_index.update(site.output, assembly)
+    except ValueError as e:
+        raise BuildError(str(e)) from e
+    # The links "PDF" of the site: the PDFs of its edition, when they have been built (the
+    # review build takes the drafts edition when there is one).
+    pdf = None
+    for doc in docs:
+        names = [f"{doc['name']}-drafts.pdf", f"{doc['name']}.pdf"] \
+            if site.edition == "dev" else [f"{doc['name']}.pdf"]
+        if doc.get("format") == "ipynb":  # a notebook and its archive (./build tp)
+            notebook = doc["notebook"]
+            if (tps / f"{notebook}.zip").exists():
+                shutil.copyfile(tps / notebook / f"{notebook}.ipynb",
+                                site.output / f"{notebook}.ipynb")
+                shutil.copyfile(tps / f"{notebook}.zip", site.output / f"{notebook}.zip")
+            continue
+        found = next((pdfs / n for n in names if (pdfs / n).exists()), None)
+        if found:
+            shutil.copyfile(found, site.output / f"{doc['name']}.pdf")
+            pdf = pdf or found
+    names = ", ".join(p.removesuffix(".qmd") for p in rendered) or "none"
+    step(f"{site.name}: {len(rendered)} of {len(pages)} pages rendered ({names}) "
+        f"in {time.time() - t:.1f} s -> {site.output.relative_to(ROOT)}")
+    if not pdf:
+        say(f"{site.name}: no PDF yet for its link (./build pdf)")
+    if language:  # the site of a translation: in <code>/ of the site
+        shutil.rmtree(site.home, ignore_errors=True)
+        shutil.copytree(site.output, site.home)
+        step(f"{site.name}: copied to {site.home.relative_to(ROOT)}")
+    return len(rendered)
+
+
+def build_sites(review: bool, language: str | None = None, full: bool = False,
+                only: list[str] | None = None) -> int:
+    """The site (or the review build) in every language, or in one (--lang)."""
+    return sum(build_site(Site(review, lang), full, only) for lang in build_languages(language))
+
+
+def open_file(path: Path) -> None:
+    if not path.exists():
+        raise BuildError(f"{path.relative_to(ROOT)} does not exist: build it first")
+    if sys.platform == "darwin":
+        skim = subprocess.run(["open", "-Ra", "Skim"], capture_output=True, check=False).returncode == 0
+        cmd = ["open", "-a", "Skim", str(path)] if skim and path.suffix == ".pdf" \
+            else ["open", str(path)]
+    elif sys.platform.startswith("linux"):
+        cmd = ["xdg-open", str(path)]
+    else:
+        os.startfile(path)  # type: ignore[attr-defined]  # Windows
+        return
+    subprocess.run(cmd, check=True)
+
+
+def open_document(name: str, drafts: bool, language: str | None) -> None:
+    """Open a built document: a PDF of out/<language>/pdf/ by its name, or the slides."""
+    if language:  # a language of the course, or an error
+        language = build_languages(language)[0]
+    if name == "slides":
+        return open_file(Site(False, language).home / "slides.html")
+    if name == "transparents":  # the slides in PDF, in 16:9; transparents-4x3 for the other
+        name = "transparents-16x9"
+    folder = pdf_dir(language)
+    path = folder / f"{name}{'-drafts' if drafts else ''}.pdf"
+    if not path.exists():
+        built = sorted(f.stem for f in folder.glob("*.pdf"))
+        raise BuildError(f"{path.relative_to(ROOT)} does not exist (./build pdf"
+                         f"{' --drafts' if drafts else ''}). Built: {', '.join(built) or 'none'}")
+    open_file(path)
+
+
+# ---------------------------------------------------------------- serve
+
+RELOAD = """<script>
+(function () {  // added by ./build serve: reload when the site has been rebuilt
+  var seen = null;
+  setInterval(function () {
+    fetch("/__build/version").then(function (r) { return r.text(); }).then(function (v) {
+      if (seen === null) seen = v; else if (v !== seen) location.reload();
+    }).catch(function () {});
+  }, 700);
+})();
+</script>"""
+
+
+class Server:
+    def __init__(self, root: Path, port: int):
+        self.version = 0
+        server = self
+
+        class Handler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *a, **kw):
+                super().__init__(*a, directory=str(root), **kw)
+
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                if self.path == "/__build/version":
+                    return self.reply(str(server.version).encode(), "text/plain")
+                path = self.path.split("?", 1)[0].split("#", 1)[0]
+                if path.endswith("/"):
+                    path += "index.html"
+                file = root / path.lstrip("/")
+                if file.suffix == ".html" and file.is_file():
+                    html = file.read_text(encoding="utf-8")
+                    html = html.replace("</body>", RELOAD + "</body>", 1)
+                    return self.reply(html.encode("utf-8"), "text/html; charset=utf-8")
+                return super().do_GET()
+
+            def reply(self, body: bytes, ctype: str):
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def end_headers(self):
+                self.send_header("Cache-Control", "no-store")
+                super().end_headers()
+
+        self.httpd, self.port = self.bind(Handler, port)
+
+    @staticmethod
+    def bind(handler, port: int, tries: int = 20):
+        """The server on PORT, or on the next free port: another ./build serve may still run."""
+        for p in range(port, port + tries):
+            try:
+                return http.server.ThreadingHTTPServer(("127.0.0.1", p), handler), p
+            except OSError as e:
+                if e.errno not in (errno.EADDRINUSE, errno.EACCES):
+                    raise
+        raise BuildError(f"ports {port} to {port + tries - 1} are all in use: --port N")
+
+    def start(self):
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+
+def snapshot() -> dict[str, float]:
+    return {str(f): f.stat().st_mtime for rel in WATCHED for f in files_under(rel)}
+
+
+def open_url(url: str) -> None:
+    if sys.platform == "darwin":
+        subprocess.run(["open", url], check=False)
+    elif sys.platform.startswith("linux"):
+        subprocess.run(["xdg-open", url], check=False)
+    else:
+        os.startfile(url)  # type: ignore[attr-defined]  # Windows
+
+
+# The servers started by ./build serve in this checkout: one file each, <which>.json.
+SERVERS = INTERNAL / "serve"
+
+
+def running_servers() -> dict[str, dict]:
+    """The servers of this checkout still running, by name (review, site)."""
+    found = {}
+    for f in sorted(SERVERS.glob("*.json")) if SERVERS.exists() else []:
+        info = json.loads(f.read_text())
+        cmd = subprocess.run(["ps", "-p", str(info["pid"]), "-o", "command="],
+                             capture_output=True, text=True, check=False).stdout
+        if "serve" in cmd:
+            found[f.stem] = info
+        else:  # gone without cleaning up (a closed terminal)
+            f.unlink()
+    return found
+
+
+def stop(only: str | None = None) -> list[int]:
+    """Stop the servers of this checkout (./build serve) and free their ports."""
+    ports = []
+    for name, info in running_servers().items():
+        if only and name != only:
+            continue
+        pid = info["pid"]
+        os.kill(pid, signal.SIGINT)  # as Ctrl-C: it closes its port
+        for _ in range(30):
+            time.sleep(0.1)
+            if subprocess.run(["ps", "-p", str(pid)], capture_output=True, check=False).returncode != 0:
+                break
+        else:
+            os.kill(pid, signal.SIGTERM)
+        (SERVERS / f"{name}.json").unlink(missing_ok=True)
+        step(f"stop: ./build serve {name} stopped (port {info['port']} freed)")
+        ports.append(info["port"])
+    return ports
+
+
+def serve(review: bool, port: int, open_browser: bool, language: str | None = None) -> None:
+    """Serve a site at once (the port is taken before the build), build it in every
+    language, then rebuild it on every change; the open pages reload."""
+    which = "review" if review else "site"
+    # the same server of this checkout, started earlier: replaced, its port reused
+    for freed in stop(which):
+        port = freed
+    root = Site(review).home
+    root.mkdir(parents=True, exist_ok=True)
+    server = Server(root, port)
+    server.start()
+    SERVERS.mkdir(parents=True, exist_ok=True)
+    pidfile = SERVERS / f"{which}.json"
+    pidfile.write_text(json.dumps({"pid": os.getpid(), "port": server.port}))
+    url = f"http://localhost:{server.port}/"
+    what = "the review build" if review else "the site as published"
+    if server.port != port:
+        say(f"serve: port {port} is in use (another ./build serve still running?): "
+            f"port {server.port} instead")
+    say(f"serve: {what} at {url} ; building it first. Ctrl-C to stop.")
+
+    def rebuild() -> bool:
+        try:
+            build_sites(review, language)
+            server.version += 1
+            return True
+        except BuildError as e:
+            console.error(f"{e} (the browser shows the last good build)")
+            return False
+
+    try:
+        rebuild()
+        say(f"serve: {what} at {url} (rebuilt on every change of the sources)")
+        if open_browser:
+            open_url(url)
+        before = snapshot()
+        while True:
+            time.sleep(0.5)
+            now = snapshot()
+            if now == before:
+                continue
+            time.sleep(0.3)  # let an editor finish writing
+            now = snapshot()
+            changed = sorted(set(now) ^ set(before) | {f for f in now if before.get(f) != now[f]})
+            before = now
+            shown = ", ".join(str(Path(f).relative_to(ROOT)) for f in changed[:3])
+            step(f"\nchanged: {shown}{' …' if len(changed) > 3 else ''}")
+            rebuild()
+    except KeyboardInterrupt:
+        step("\nserve: stopped")
+    finally:
+        server.httpd.shutdown()
+        server.httpd.server_close()
+        if pidfile.exists() and json.loads(pidfile.read_text())["pid"] == os.getpid():
+            pidfile.unlink()
+
+
+# ---------------------------------------------------------------- other commands
+
+def test() -> None:
+    lean_status(force=True)
+    run([sys.executable, "-m", "unittest", "discover", "-q", "-s", "tools/assembler/tests",
+         "-t", "tools/assembler"], quiet=False)
+    run([sys.executable, "-m", "unittest", "discover", "-q", "-s", "tests", "-t", "."],
+        cwd=STYLE, quiet=False)
+    run([sys.executable, "-m", "unittest", "discover", "-q", "-s", "tools/tests", "-t", "tools"],
+        quiet=False)
+    run([sys.executable, "tools/donnees_personnelles.py"], quiet=False)
+    if (ROOT / "code").exists():
+        run(["julia", "--project=.", "-e", "using Pkg; Pkg.test()"], cwd=ROOT / "code")
+    for language in build_languages()[:-1]:  # the skeleton of every translation
+        assemble("dev", language)
+    assemble("dev")  # the links of the statements and the axioms of the Lean library
+    done = ["assembler", "style", "personal data"] + (["Julia"] if (ROOT / "code").exists() else []) \
+        + (["Lean"] if LEAN.exists() else [])
+    say_ok(f"tests: {', '.join(done)}, all passed")
+
+
+def data() -> None:
+    exp = ROOT / "code/experiments"
+    if not exp.exists():
+        say("data: no experiments (code/experiments)")
+        return
+    run(["julia", "--project=.", "-e", "using Pkg; Pkg.instantiate()"], cwd=exp)
+    for script in sorted(exp.glob("*.jl")):
+        if script.name != "common.jl":
+            step(f"experiment: {script.name}")
+            run(["julia", "--project=.", script.name], cwd=exp, quiet=False)
+
+
+GENERATED = ["render/_quarto-generated.yml", "render/index.qmd", "render/poly.qmd", "render/slides.qmd", "render/style.qmd",
+             "render/part-*.qmd", "render/sec-*.qmd", "render/chap-*.qmd", "render/td-*",
+             "render/poly.*", "render/transparents*"]
+
+
+def clean() -> None:
+    stop()  # their state is in out/
+    for d in [OUT, RENDER / ".quarto", RENDER / "generated", RENDER / "site_libs",
+              *RENDER.glob("_site*"), *RENDER.glob("_review*"), RENDER / SCRATCH]:
+        shutil.rmtree(d, ignore_errors=True)
+    for pattern in GENERATED:
+        for f in ROOT.glob(pattern):
+            if f.is_file():
+                f.unlink()
+    step("clean: out/, the built sites and the generated pages removed")
+
+
+# The commands: (group, name, summary, details). The help is written once, here.
+COMMANDS = [
+    ("See", "serve", "see the review build (or: serve site) in the browser, live",
+     """./build serve          the review build: drafts, labels, variants, warnings
+./build serve site     the site exactly as the students will see it
+
+Builds the site in every language of the course (--lang: one only), serves it on
+http://localhost:8000 (--port N; the next free port if it is taken), opens the browser
+(--no-open: not), then rebuilds what changed at every save and reloads the open pages.
+Each language has a link to the others at the top of every page. Stop with Ctrl-C."""),
+    ("See", "stop", "stop the servers of ./build serve, and free their ports",
+     """Stop every ./build serve of this checkout still running (one for the review build,
+one for the site), as Ctrl-C would. A new ./build serve also replaces the one of the
+same kind already running, on the same port: they do not pile up."""),
+    ("See", "open", "open a built document: the poly (default), a TD, the slides",
+     """./build open                  out/<language>/pdf/poly.pdf (in Skim when installed)
+./build open td-1-corrige     any PDF of out/<language>/pdf/, by its name
+./build open slides           the slides, in the browser
+./build open transparents     the slides in PDF (beamer), 16:9; transparents-4x3: 4:3
+--drafts: the teachers' edition (<name>-drafts.pdf); --lang en: a translation."""),
+    ("Build", "pdf", "every PDF, students' edition: the poly, the tutorials, the slides",
+     """Every PDF of the public edition, the students' one (published sections only):
+out/<language>/pdf/poly.pdf, and for each tutorial out/<language>/pdf/td-N-enonce.pdf,
+with td-N-corrige.pdf when its solutions are published (content/structure.toml), and the
+slides of the chapters that have their own (beamer), in both formats from the same sources:
+transparents-16x9.pdf and transparents-4x3.pdf. Every language has its folder, the
+language of the course included.
+--drafts: the teachers' edition, drafts and every solution -> <name>-drafts.pdf.
+Every PDF build checks that the PDF prints the numbers computed by the assembler."""),
+    ("Build", "tp", "the notebooks of the practical works and their archives",
+     """The notebook of each practical work for the students (without solutions), with its
+Project.toml and files, in out/<language>/tp/<tp>/ and out/<language>/tp/<tp>.zip.
+--drafts: the teachers' edition, also the notebook with the solutions (<tp>-corrige).
+The page of a practical work on the site is executed by ./build site; it shows the
+solutions when they are published (content/structure.toml: solutions)."""),
+    ("Build", "site", "the site as published, every language -> render/_site/",
+     """The site as it will be published (public edition) -> render/_site/, a translation
+in render/_site/<code>/, with the slides (slides.html). Only the pages whose inputs
+changed are rendered again; --full renders every page. To look at it: ./build serve site."""),
+    ("Build", "review", "the review build of the site, every language -> render/_review/",
+     """The review build, never published (dev edition: drafts and every solution) ->
+render/_review/, a translation in render/_review/<code>/. The pages of the site with,
+around every brick, its label and number, what each view does with it, all its
+variants, the omitted bricks and the warnings; and the page Style. To look at it and
+have it rebuilt while writing: ./build serve."""),
+    ("Build", "slides", "the slides only -> render/_site/slides.html",
+     """The slides (reveal.js, the style of the site), public edition, in every language
+(--lang: one) -> render/_site/slides.html. --open opens them in the browser."""),
+    ("Build", "all", "everything: pdf, tp, site and review, every language",
+     """pdf, tp, site, then review, in every language: everything that is published or
+reviewed. The usual check before a pull request, with ./build test."""),
+    ("Check", "test", "every test: assembler, style, personal data, translations",
+     """Every test: the assembler and the style (Python), the personal data of the
+repository, the structure of every translation; and, when the course has them, the
+computations (Julia, code/) and the Lean library (no sorry, standard axioms only)."""),
+    ("Check", "lean", "check the Lean proofs -> out/internal/lean/status.json",
+     """lake build, then the status of every declaration of the Lean library (module,
+lines, axioms) -> out/internal/lean/status.json. Every build does it when lean/ changed;
+this command forces it. Only for a course with a lean/ folder."""),
+    ("Maintain", "clean", "remove everything that is built",
+     """Remove out/, the built sites (render/_site*, render/_review*) and the generated
+pages. The compiled Lean packages are not touched: see prune."""),
+    ("Maintain", "data", "rerun the experiments of code/experiments (minutes)",
+     """Rerun every script of code/experiments, which write data/ (CSV and their sidecar
+TOML). A build never runs them: the data are versioned. Takes a few minutes."""),
+    ("Maintain", "prune", "free the disk: remove the shared Lean packages and Python environments not used for a while",
+     """The compiled Lean packages (Mathlib, 7 GB) are shared by every checkout and worktree
+that asks for the same versions, in ~/.cache/ocots/lean (OCOTS_LEAN_STORE changes it); the
+Python environments of the practical works, in ~/.cache/ocots/python (OCOTS_PYTHON_STORE).
+Prune removes the versions that no build has used for --days days (60 by default), the old
+ones left by a bump of Mathlib or a change of requirements.txt; a later build downloads or
+creates them again if needed. --dry-run only lists them."""),
+]
+
+HELP_TAIL = """
+Typical use:
+  ./build serve            write, and watch the review build follow in the browser
+  ./build serve site       the site exactly as the students will see it
+  ./build open             the poly; ./build open td-1-corrige --drafts: a TD with solutions
+  ./build all              build everything (before a pull request), then ./build test
+
+The students' edition has only what content/structure.toml publishes; the teachers'
+edition (--drafts, the review build) has the drafts and every solution.
+./build help <command>     the details and options of a command
+--no-color anywhere disables color (NO_COLOR=1 does the same)"""
+
+
+def overview() -> str:
+    width = max(len(name) for _, name, _, _ in COMMANDS)
+    out = ["./build: builds, checks and shows the course from its sources (content/).",
+           "", "Usage: ./build <command> [options]"]
+    group = None
+    for g, name, summary, _ in COMMANDS:
+        if g != group:
+            out += ["", f"{g}:"]
+            group = g
+        out.append(f"  {name:<{width}}  {summary}")
+    return "\n".join(out) + "\n" + HELP_TAIL
+
+
+def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if "--no-color" in argv:  # anywhere, for every command and the tools they run
+        argv = [a for a in argv if a != "--no-color"]
+        console.disable()
+        ENV["NO_COLOR"] = "1"
+    parser = argparse.ArgumentParser(prog="./build", add_help=False)
+    sub = parser.add_subparsers(dest="command", required=True, metavar="command")
+    parsers = {}
+    for _, name, summary, details in COMMANDS:
+        parsers[name] = sub.add_parser(name, help=summary, description=details,
+                                       formatter_class=argparse.RawDescriptionHelpFormatter)
+    parsers["serve"].add_argument("which", nargs="?", choices=["review", "site"],
+                                  default="review", help="review (default) or site")
+    parsers["serve"].add_argument("--port", type=int, default=8000, help="default 8000")
+    parsers["serve"].add_argument("--no-open", dest="open", action="store_false",
+                                  help="do not open the browser")
+    parsers["open"].add_argument("name", nargs="?", default="poly",
+                                 help="poly (default), td-1-enonce, td-1-corrige…, transparents (16:9), "
+                                      "transparents-4x3, slides")
+    parsers["open"].add_argument("--drafts", action="store_true", help="the teachers' edition")
+    parsers["pdf"].add_argument("--drafts", action="store_true",
+                                help="the teachers' edition: drafts and every solution")
+    parsers["pdf"].add_argument("--open", action="store_true", help="open the poly when built")
+    parsers["tp"].add_argument("--drafts", action="store_true", help="also the notebooks with solutions")
+    for name in ("site", "review"):
+        parsers[name].add_argument("--full", action="store_true", help="render every page")
+    parsers["slides"].add_argument("--open", action="store_true", help="open them in the browser")
+    for name in ("serve", "open", "pdf", "tp", "site", "review", "slides", "all"):
+        parsers[name].add_argument("--lang", help="only this language (default: the language "
+                                   "of the course and its translations)")
+    parsers["prune"].add_argument("--days", type=int, default=60, help="default 60")
+    parsers["prune"].add_argument("--dry-run", action="store_true", help="only list")
+
+    # no command, help, -h: the overview; help <command>: its details
+    if not argv or argv[0] in ("help", "-h", "--help"):
+        if len(argv) > 1 and argv[1] in parsers:
+            print(parsers[argv[1]].format_help())
+        else:
+            print(overview())
+        return 0
+    if argv[0] not in parsers:
+        console.error(f"./build: unknown command {argv[0]!r}\n")
+        print(overview(), file=sys.stderr)
+        return 2
+    args = parser.parse_args(argv)
+
+    try:
+        if args.command == "pdf":
+            for language in build_languages(args.lang):
+                pdf = build_pdf(args.drafts, language)
+            if args.open:
+                open_file(pdf)
+        elif args.command == "tp":
+            for language in build_languages(args.lang):
+                build_tp(args.drafts, language)
+        elif args.command in ("site", "review"):
+            build_sites(args.command == "review", args.lang, full=args.full)
+        elif args.command == "slides":
+            build_sites(False, args.lang, only=["slides.qmd"])
+            if args.open:
+                open_document("slides", False, args.lang)
+        elif args.command == "all":
+            for language in build_languages(args.lang):
+                build_pdf(language=language)
+                build_tp(language=language)
+            build_sites(False, args.lang)
+            build_sites(True, args.lang)
+        elif args.command == "serve":
+            serve(args.which == "review", args.port, args.open, args.lang)
+        elif args.command == "stop":
+            if not stop():
+                say("stop: no ./build serve running in this checkout")
+        elif args.command == "open":
+            open_document(args.name, args.drafts, args.lang)
+        elif args.command == "lean":
+            lean_status(force=True)
+        elif args.command == "test":
+            test()
+        elif args.command == "data":
+            data()
+        elif args.command == "clean":
+            clean()
+        elif args.command == "prune":
+            prune(args.days, args.dry_run)
+    except BuildError as e:
+        console.error(f"{e}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

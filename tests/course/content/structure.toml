@@ -1,0 +1,11 @@
+[[section]]
+id = "chap:un"
+file = "1-chap/chap.qmd"
+slides = "1-chap/chap.slides.qmd"
+status = "published"
+
+[[td]]
+id = "td:1"
+file = "td/td1.qmd"
+status = "published"
+solutions = "draft"

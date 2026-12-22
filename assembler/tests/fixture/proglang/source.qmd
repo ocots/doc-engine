@@ -1,0 +1,12 @@
+# Suites {#tp:1}
+
+:::: {.code}
+```{julia}
+u(n) = (2n + 1) / (n + 3)
+```
+```{python}
+def u(n): return (2*n + 1) / (n + 3)
+```
+::::
+
+La valeur [`missing`{.julia} `None`{.python}]{.code} marque la réponse à écrire.

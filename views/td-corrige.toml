@@ -1,0 +1,6 @@
+# Le corrigé d'un TD (classe ocots-td) : chaque corrigé suit son exercice.
+[view]
+format = "latex"
+
+[defaults.solution]
+variant = "full"

@@ -1,0 +1,31 @@
+<script>
+// Horizontal placement of the search panel: once it is twice as wide, keeping its
+// right edge on the field would send most of it out of the screen. Its left edge
+// follows the field instead, with a margin when the window is too narrow.
+(function () {
+  var results = document.getElementById("quarto-search-results");
+  var search = document.getElementById("quarto-search");
+  if (!results || !search) return;
+
+  var place = function () {
+    if (!window.matchMedia("(min-width: 992px)").matches) return;
+    var panel = document.querySelector("#quarto-search-results .aa-Panel");
+    var field = document.querySelector("#quarto-search .aa-Autocomplete");
+    if (!panel || !field) return;
+    var margin = 16;
+    var rect = field.getBoundingClientRect();
+    var last = Math.max(margin, window.innerWidth - panel.offsetWidth - margin);
+    var left = Math.round(Math.min(Math.max(margin, rect.left), last)) + "px";
+    if (panel.style.right !== "auto" || panel.style.left !== left) {
+      panel.style.right = "auto";
+      panel.style.left = left;
+    }
+  };
+  var soon = function () { setTimeout(place, 0); };
+  new MutationObserver(soon).observe(results, { childList: true, subtree: true,
+    attributes: true, attributeFilter: ["style"] });
+  new MutationObserver(soon).observe(search, { childList: true, subtree: true });
+  window.addEventListener("resize", place);
+  soon();
+})();
+</script>

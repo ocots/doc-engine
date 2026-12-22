@@ -1,0 +1,28 @@
+# First {#sec:first}
+
+::: {include="thm:missing"}
+:::
+
+::: {include="thm:main" proof="idea"}
+:::
+
+::: {include="prop:next" proof="poly"}
+:::
+
+::: {include="def:object"}
+:::
+
+::: {include="def:object"}
+:::
+
+::: {simplifies="rem:aside"}
+Not a statement.
+:::
+
+::: {#thm:written}
+A brick written in the slides.
+:::
+
+:::: answer
+An answer alone, citing @thm:nowhere.
+::::

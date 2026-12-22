@@ -1,0 +1,36 @@
+# A practical work in two languages {#tp:2}
+
+::::: {.code}
+```{julia}
+u(n) = n
+```
+```{python}
+def u(n): return n
+```
+:::::
+
+::: {#exo:multi}
+Use [`missing`{.julia} `None`{.python}]{.code}.
+
+::::: {.code}
+```{julia}
+#| eval: false
+f(x) = missing
+```
+```{python}
+#| eval: false
+def f(x): return None
+```
+:::::
+
+:::: answer
+::::: {.code}
+```{julia}
+f(x) = x
+```
+```{python}
+def f(x): return x
+```
+:::::
+::::
+:::

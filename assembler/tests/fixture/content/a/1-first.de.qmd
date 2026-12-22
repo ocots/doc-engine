@@ -1,0 +1,40 @@
+# First {#sec:first}
+
+::: {#def:object}
+### Object
+A definition.
+:::
+
+## Sub {#sec:sub}
+
+::: {#thm:main}
+### Main
+A theorem, see @eq:one and @rem:aside.
+:::
+
+::: {proof-of="thm:main"}
+:::: {variant="short"}
+Short proof.
+::::
+:::: {variant="full"}
+Full proof.
+::::
+:::
+
+$$
+\label{eq:one}
+a = b
+$$
+
+::: {#prop:next}
+A proposition.
+:::
+
+::: {#p:motivation}
+:::: {variant="full"}
+Long motivation, citing @rem:aside.
+::::
+:::: {variant="short"}
+Short motivation.
+::::
+:::

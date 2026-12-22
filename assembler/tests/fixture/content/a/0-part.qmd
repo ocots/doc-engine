@@ -1,0 +1,3 @@
+# Part one {#part:one}
+
+An introduction that cites @thm:main.

@@ -1,0 +1,17 @@
+# Premier {#sec:first}
+
+## Une section
+
+### Le théorème principal
+
+::: {include="def:object"}
+:::
+
+::: {include="thm:main" proof="short"}
+:::
+
+::: {include="rem:aside"}
+:::
+
+::: {include="prop:next"}
+:::

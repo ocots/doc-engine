@@ -1,0 +1,6 @@
+# Le notebook d'un TP avec ses corrigés, pour les enseignants (ipynb, non exécuté).
+[view]
+format = "ipynb"
+
+[defaults.solution]
+variant = "full"

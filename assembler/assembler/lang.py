@@ -1,0 +1,151 @@
+"""The words of the renderings, per language (content/metadata.toml: language = "en" | "fr").
+
+NAMES are the names of the numbered objects (used in references: "Theorem 1.2"); STRINGS
+are the words of the site and the PDF that the Lua filter writes (buttons, tabs, notes).
+Both are written to numbering.json ("lang"), so that the filter decides nothing.
+"""
+
+from __future__ import annotations
+
+NAMES = {
+    "en": {
+        "definition": "Definition", "theorem": "Theorem", "proposition": "Proposition",
+        "corollary": "Corollary", "lemma": "Lemma", "remark": "Remark", "example": "Example",
+        "figure": "Figure", "part": "Part", "section": "Section", "chapter": "Chapter",
+        "exercise": "Exercise", "td": "Tutorial", "tp": "Practical",
+    },
+    "fr": {
+        "definition": "Définition", "theorem": "Théorème", "proposition": "Proposition",
+        "corollary": "Corollaire", "lemma": "Lemme", "remark": "Remarque", "example": "Exemple",
+        "figure": "Figure", "part": "Partie", "section": "Section", "chapter": "Chapitre",
+        "exercise": "Exercice", "td": "TD", "tp": "TP",
+    },
+}
+
+STRINGS = {
+    "en": {
+        "proof": "Proof", "short": "Short", "full": "Complete",
+        "static": "Static", "interactive": "Interactive",
+        "no-data": "No experiment and no data: the figure draws formulas.", "more": "More",
+        "making-of": "Behind the scenes", "experiment": "Experiment", "data-title": "Data",
+        "row": "{n} row", "rows": "{n} rows", "drawing": "Drawing",
+        "drawing-interactive": "Interactive (Observable JS)",
+        "drawing-printed": "Printed (pgfplots)",
+        "omitted": "not shown in this view", "expand": "Expand all", "collapse": "Collapse all",
+        "on-site": "This on the site",
+        "draft": "Draft:", "draft-text": "not in the public edition.",
+        "warnings": "Warnings from the assembler:", "all-variants": "All variants",
+        "references": "Bibliography", "index": "Index", "symbols": "Symbols", "proofs": "Proofs", "proof-of": "Proof of",
+        "proof-in-appendix": "The complete proof is in", "appendix": "Appendix",
+        "pdf": "PDF", "slides": "Slides", "solution": "Solution",
+        "statement-pdf": "Statement", "solution-pdf": "Solutions", "tds": "Tutorials",
+        "tps": "Practical works", "notebook": "Notebook", "archive": "Archive (notebook and files)",
+        "copy": "Copy", "binder": "Open in Binder", "colab": "Open in Colab",
+        "journal": "Changelog", "review": "review",
+        "home": "Home", "course": "Course", "resources": "Resources",
+        "about": "How this course is made",
+        "poly": "Lecture notes (PDF)", "poly-page": "Lecture notes, p. {page}",
+        "objectives": "Objectives", "further": "Going further",
+        "of-course": "of the lecture notes",
+        "outline": "Outline", "skills": "What you should be able to do",
+        "idea": "Idea of the proof", "flash": "Quick question", "bonus": "Bonus",
+        "answer": "Answer:",
+        "proof-in-poly": "See the lecture notes.", "special-case": "special case of",
+        "search-alias": "{name} {title}",
+        "solutions": "Solutions to the exercises",
+        "notations": "Notations",
+        "notations-intro": "The notation below is fixed for the whole text: the same object keeps the same name throughout.",
+        "untranslated-part": "Not translated yet: this part is given in its original language.",
+        "untranslated": "This page is not translated yet: it is shown in its original language.",
+        "start": "Start the course", "lecture-notes": "Lecture notes",
+        "slides-in-pdf": "The slides in PDF:",
+        "elsewhere-chapter": "This chapter elsewhere", "elsewhere-section": "This section elsewhere",
+        "elsewhere-td": "This tutorial elsewhere", "elsewhere-tp": "This practical work elsewhere",
+        "tp-in": "Do this practical work in {language}",
+        # Lean; Markdown, for the site and the PDF
+        "lean-badge": "Formalised in Lean",
+        "lean-badge-note": "Formalised in Lean, with the differences given in the drawer",
+        "lean-difference": "How the formal statement differs.",
+        "lean-lines": "{file}, lines {first}–{last}",
+        "lean-checked": "Checked at this build: no `sorry`, no axiom other than {axioms}; "
+                        "Lean {lean}, Mathlib {mathlib}.",
+        "lean-review": "declarations checked: {n}", "lean-review-note": "with a note",
+        "lean-appendix": "Formalisation in Lean",
+        "lean-intro": "The statements below are formalised in Lean ({lean}) with Mathlib "
+                      "({mathlib}), in the directory {directory} of the repository of this "
+                      "text; they are marked{mark} in the text. At the build of this document, "
+                      "each declaration was checked: it exists, contains no `sorry` and depends "
+                      "on no axiom other than {axioms}. When the formal statement differs from "
+                      "that of the text, the difference is given.",
+    },
+    "fr": {
+        "proof": "Démonstration", "short": "Courte", "full": "Complète",
+        "static": "Statique", "interactive": "Interactive",
+        "no-data": "Ni expérience ni données : la figure trace des formules.", "more": "Plus",
+        "making-of": "Coulisses", "experiment": "Expérience", "data-title": "Données",
+        "row": "{n} ligne", "rows": "{n} lignes", "drawing": "Tracé",
+        "drawing-interactive": "Interactive (Observable JS)",
+        "drawing-printed": "Imprimée (pgfplots)",
+        "omitted": "absent de cette vue", "expand": "Tout déplier", "collapse": "Tout replier",
+        "on-site": "Ceci sur le site",
+        "draft": "Brouillon :", "draft-text": "absent de l'édition publique.",
+        "warnings": "Avertissements de l'assembleur :", "all-variants": "Toutes les variantes",
+        "references": "Bibliographie", "index": "Index des notions",
+        "symbols": "Symboles", "proofs": "Démonstrations", "proof-of": "Démonstration de",
+        "proof-in-appendix": "La preuve complète est en", "appendix": "annexe",
+        "pdf": "PDF", "slides": "Transparents", "solution": "Corrigé",
+        "statement-pdf": "Énoncé", "solution-pdf": "Corrigé", "tds": "Travaux dirigés",
+        "tps": "Travaux pratiques", "notebook": "Notebook",
+        "archive": "Archive (notebook et fichiers)", "copy": "Copier",
+        "binder": "Ouvrir dans Binder", "colab": "Ouvrir dans Colab",
+        "journal": "Journal des versions", "review": "relecture",
+        "home": "Accueil", "course": "Cours", "resources": "Ressources",
+        "about": "Comment ce cours est fait",
+        "poly": "Polycopié (PDF)", "poly-page": "Polycopié, p. {page}",
+        "objectives": "Objectifs", "further": "Pour aller plus loin",
+        "of-course": "du poly",
+        "outline": "Plan", "skills": "À savoir faire",
+        "idea": "Idée de la preuve", "flash": "Question éclair", "bonus": "Bonus",
+        "answer": "Réponse :",
+        "proof-in-poly": "Voir le polycopié.", "special-case": "cas particulier :",
+        "search-alias": "{name} de {title}",
+        "solutions": "Corrigés des exercices",
+        "notations": "Notations",
+        "notations-intro": "Les notations ci-dessous sont fixées pour tout le polycopié : un même objet garde le même nom dans tout le texte.",
+        "untranslated-part": "Pas encore traduit : cette partie est donnée dans sa langue "
+                             "d'origine.",
+        "untranslated": "Cette page n'est pas encore traduite : elle est donnée dans sa langue "
+                        "d'origine.",
+        "start": "Commencer le cours", "lecture-notes": "Polycopié",
+        "slides-in-pdf": "Les transparents en PDF :",
+        "elsewhere-chapter": "Ce chapitre ailleurs", "elsewhere-section": "Cette section ailleurs",
+        "elsewhere-td": "Ce TD ailleurs", "elsewhere-tp": "Ce TP ailleurs",
+        "tp-in": "Faire ce TP en {language}",
+        "lean-badge": "Formalisé en Lean",
+        "lean-badge-note": "Formalisé en Lean, avec les différences données dans le tiroir",
+        "lean-difference": "Ce qui change dans l'énoncé formel.",
+        "lean-lines": "{file}, lignes {first} à {last}",
+        "lean-checked": "Vérifié à cette compilation : aucun `sorry`, aucun axiome autre que "
+                        "{axioms} ; Lean {lean}, Mathlib {mathlib}.",
+        "lean-review": "déclarations vérifiées : {n}", "lean-review-note": "avec une note",
+        "lean-appendix": "Formalisation en Lean",
+        "lean-intro": "Les énoncés ci-dessous sont formalisés en Lean ({lean}) avec Mathlib "
+                      "({mathlib}), dans le dossier {directory} du dépôt de ce texte ; ils sont "
+                      "marqués{mark} dans le texte. À la compilation de ce document, chaque "
+                      "déclaration a été vérifiée : elle existe, ne contient aucun `sorry` et ne "
+                      "dépend d'aucun axiome autre que {axioms}. Quand l'énoncé formel diffère de "
+                      "celui du texte, la différence est donnée.",
+    },
+}
+
+
+# The name of each language in itself: the link to the other languages of the site.
+NATIVE = {"en": "English", "fr": "Français"}
+
+
+def words(language: str) -> dict:
+    """The names and strings of a language; an unknown language is an error."""
+    if language not in NAMES:
+        raise ValueError(f"content/metadata.toml: language '{language}' is not one of "
+                         + ", ".join(sorted(NAMES)))
+    return {"language": language, "names": NAMES[language], "strings": STRINGS[language]}

@@ -1,0 +1,38 @@
+# First {#sec:first}
+
+::: opening
+What the chapter brings.
+:::
+
+## A section told by the slides
+
+### The main theorem holds
+
+::: {include="thm:main" proof="short"}
+:::
+
+::: {include="def:object"}
+:::
+
+::: {include="rem:aside"}
+:::
+
+::: {simplifies="thm:main"}
+### A special case
+A simpler statement.
+:::
+
+::: invite
+Prove it.
+
+::: {include="prop:next"}
+:::
+
+:::: answer
+As @thm:main.
+::::
+:::
+
+::: skills
+- Use @thm:main.
+:::

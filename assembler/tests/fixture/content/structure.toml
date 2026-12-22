@@ -1,0 +1,15 @@
+[[part]]
+id = "part:one"
+file = "a/0-part.qmd"
+status = "published"
+
+  [[part.section]]
+  id = "sec:first"
+  file = "a/1-first.qmd"
+  short = "First"
+  status = "published"
+
+  [[part.section]]
+  id = "sec:second"
+  file = "a/2-second.qmd"
+  status = "draft"

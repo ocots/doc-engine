@@ -1,0 +1,299 @@
+{
+ "entries": {
+  "part:une": {
+   "label": "part:une",
+   "kind": "part",
+   "name": "Partie",
+   "number": "I",
+   "counter": "part",
+   "value": 1,
+   "page": "part-une.html",
+   "file": "partie.qmd"
+  },
+  "chap:un": {
+   "label": "chap:un",
+   "kind": "section",
+   "name": "Chapitre",
+   "number": "1",
+   "counter": "chapter",
+   "value": 1,
+   "page": "chap-un.html",
+   "file": "1-chap/chap.qmd"
+  },
+  "sec:une": {
+   "label": "sec:une",
+   "kind": "section",
+   "name": "Section",
+   "number": "1.1",
+   "counter": "section",
+   "value": 1,
+   "page": "chap-un.html",
+   "file": "1-chap/chap.qmd"
+  },
+  "def:objet": {
+   "label": "def:objet",
+   "kind": "definition",
+   "name": "Définition",
+   "number": "1.1.1",
+   "counter": "theorem",
+   "value": 1,
+   "page": "chap-un.html",
+   "file": "1-chap/chap.qmd"
+  },
+  "thm:principal": {
+   "label": "thm:principal",
+   "kind": "theorem",
+   "name": "Théorème",
+   "number": "1.1.2",
+   "counter": "theorem",
+   "value": 2,
+   "page": "chap-un.html",
+   "file": "1-chap/chap.qmd"
+  },
+  "exo:premier": {
+   "label": "exo:premier",
+   "kind": "exercise",
+   "name": "Exercice",
+   "number": "1.1.1",
+   "counter": "exercise",
+   "value": 1,
+   "page": "chap-un.html",
+   "file": "1-chap/chap.qmd"
+  },
+  "fig:essai": {
+   "label": "fig:essai",
+   "kind": "figure",
+   "name": "Figure",
+   "number": "1.1",
+   "counter": "figure",
+   "value": 1,
+   "page": "chap-un.html",
+   "file": "1-chap/chap.qmd"
+  },
+  "td:1": {
+   "label": "td:1",
+   "kind": "td",
+   "name": "TD",
+   "number": "1",
+   "page": "td-1.html",
+   "file": "td/td1.qmd"
+  },
+  "sec:td1-une": {
+   "label": "sec:td1-une",
+   "kind": "section",
+   "name": "Section",
+   "number": "1",
+   "counter": "section",
+   "value": 1,
+   "page": "td-1.html",
+   "file": "td/td1.qmd"
+  },
+  "tp:1": {
+   "label": "tp:1",
+   "kind": "tp",
+   "name": "TP",
+   "number": "1",
+   "page": "tp-1-julia.html",
+   "file": "tp/tp1.qmd"
+  }
+ },
+ "bricks": {
+  "def:objet": {
+   "kind": "definition",
+   "variants": [
+    "full"
+   ],
+   "page": "chap-un.html",
+   "title": "Objet"
+  },
+  "thm:principal": {
+   "kind": "theorem",
+   "variants": [
+    "full"
+   ],
+   "page": "chap-un.html",
+   "title": "Principal",
+   "lean": {
+    "declarations": [
+     {
+      "kind": "theorem",
+      "module": "Essai.Abs",
+      "file": "lean/Essai/Abs.lean",
+      "first": 3,
+      "last": 5,
+      "axioms": [
+       "propext"
+      ],
+      "code": "theorem principal (x : ℝ) : 0 ≤ |x| := abs_nonneg x",
+      "name": "Essai.principal"
+     }
+    ],
+    "note": false
+   }
+  },
+  "proof:thm:principal": {
+   "kind": "proof",
+   "variants": [
+    "short",
+    "full"
+   ],
+   "target": "thm:principal",
+   "page": "chap-un.html",
+   "title": ""
+  },
+  "exo:premier": {
+   "kind": "exercise",
+   "variants": [
+    "full"
+   ],
+   "page": "chap-un.html",
+   "title": ""
+  },
+  "solution:exo:premier": {
+   "kind": "solution",
+   "variants": [
+    "full"
+   ],
+   "target": "exo:premier",
+   "page": "chap-un.html",
+   "title": ""
+  },
+  "fig:essai": {
+   "kind": "figure",
+   "variants": [
+    "static",
+    "interactive"
+   ],
+   "page": "chap-un.html",
+   "title": "",
+   "figure": {
+    "tex": "content/figures/essai.tex",
+    "data": [
+     "data/essai.csv"
+    ],
+    "scripts": [
+     "code/experiments/essai.jl"
+    ],
+    "ojs": "content/figures/essai.ojs"
+   }
+  }
+ },
+ "files": [
+  {
+   "file": "partie.qmd",
+   "label": "part:une",
+   "kind": "part",
+   "status": "published",
+   "short": "Une",
+   "solutions": "published",
+   "with_solutions": true,
+   "page": "part-une.html",
+   "title": "Une partie"
+  },
+  {
+   "file": "1-chap/chap.qmd",
+   "label": "chap:un",
+   "kind": "section",
+   "status": "published",
+   "short": "",
+   "solutions": "published",
+   "with_solutions": true,
+   "slides": "1-chap/chap.slides.qmd",
+   "page": "chap-un.html",
+   "title": "Un chapitre",
+   "number": "1",
+   "slides-bricks": [
+    "thm:principal",
+    "fig:essai",
+    "def:objet"
+   ]
+  },
+  {
+   "file": "td/td1.qmd",
+   "label": "td:1",
+   "kind": "td",
+   "status": "published",
+   "short": "",
+   "solutions": "draft",
+   "with_solutions": false,
+   "page": "td-1.html",
+   "exercises": {
+    "exo:premier": 1
+   },
+   "title": "Un TD",
+   "number": "1"
+  },
+  {
+   "file": "tp/tp1.qmd",
+   "label": "tp:1",
+   "kind": "tp",
+   "status": "published",
+   "short": "",
+   "solutions": "draft",
+   "with_solutions": false,
+   "programming-languages": [
+    "julia",
+    "python"
+   ],
+   "programming-pages": {
+    "julia": "tp-1-julia.html",
+    "python": "tp-1-python.html"
+   },
+   "page": "tp-1-julia.html",
+   "title": "Un TP",
+   "number": "1"
+  }
+ ],
+ "lean": {
+  "toolchain": "leanprover/lean4:v4.35.0",
+  "mathlib": "v4.35.0",
+  "axioms": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ]
+ },
+ "lang": {
+  "language": "fr",
+  "names": {
+   "definition": "Définition",
+   "theorem": "Théorème",
+   "proposition": "Proposition",
+   "corollary": "Corollaire",
+   "lemma": "Lemme",
+   "remark": "Remarque",
+   "example": "Exemple",
+   "figure": "Figure",
+   "part": "Partie",
+   "section": "Section",
+   "chapter": "Chapitre",
+   "exercise": "Exercice",
+   "td": "TD",
+   "tp": "TP"
+  },
+  "strings": {
+   "proof": "Démonstration"
+  },
+  "alternates": [
+   {
+    "language": "en",
+    "name": "English",
+    "prefix": "en/"
+   }
+  ]
+ },
+ "index": [
+  {
+   "entry": "Objet",
+   "href": "chap-un.html#idx-1",
+   "place": "Définition 1.1.1",
+   "definition": true,
+   "words": [
+    "chose"
+   ]
+  }
+ ],
+ "citations": {
+  "livre": 1
+ }
+}

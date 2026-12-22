@@ -1,0 +1,7 @@
+# A tutorial {#td:1}
+
+::: {exercise="exo:one"}
+:::
+
+::: {exercise="exo:one"}
+:::
