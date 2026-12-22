@@ -98,8 +98,9 @@ class TestActivities(unittest.TestCase):
         self.assertIn("ocots-activities", slide)
         self.assertIn('href="activites/atelier.html"', slide)
         tex = render(root, "slides.qmd", "latex")
-        self.assertEqual(tex.count("\\footnotetext"), 1)
-        self.assertIn("\\href{" + URL + "}", tex)
+        self.assertEqual(tex.count(URL), 1)
+        # on the line above the title: a footnote falls off a full slide
+        self.assertRegex(tex, r"\\begin\{slide\}\{[^\n]*\\href\{" + URL + r"\}[^\n]*\{Le théorème")
 
     def test_a_course_without_activities_is_unchanged(self):
         root = assemble("public")

@@ -1701,7 +1701,9 @@ local function beamer_blocks(blocks)
       local crumb, title = "", pandoc.List()
       for _, x in ipairs(b.content) do
         if x.t == "Span" and x.classes:includes("ocots-slide-crumb") then
-          crumb = inlines_to_latex(x.content)
+          crumb = inlines_to_latex(x.content) .. crumb
+        elseif x.t == "Span" and x.classes:includes("ocots-slide-activities") then
+          crumb = crumb .. (crumb ~= "" and "\\quad " or "") .. inlines_to_latex(x.content)
         elseif x.t == "Span" and x.classes:includes("ocots-bonus") then
           title:insert(latex("\\hfill{\\normalsize\\emphB{" .. inlines_to_latex(x.content) .. "}}"))
         else
@@ -1817,7 +1819,7 @@ local function place_activities(blocks)
   return out
 end
 
--- The slides: the note at the end of the first slide that shows the statement.
+-- The slides: the note on the first slide that shows the statement, at its end in HTML.
 local function slides_with_activities(blocks)
   local out, slide, noted = pandoc.List(), pandoc.List(), {}
   local function close()
@@ -1831,7 +1833,10 @@ local function slides_with_activities(blocks)
       end
     end })
     out:extend(slide)
-    if #here > 0 then
+    if #here > 0 and is_latex and slide[1].t == "Header" then
+      -- in PDF, on the line of the section, above the title: a full slide has no room below
+      slide[1].content:insert(pandoc.Span(activity_note(here), { class = "ocots-slide-activities" }))
+    elseif #here > 0 then
       out:insert(pandoc.Div({ pandoc.Para(activity_note(here)) }, { class = "aside ocots-activities" }))
     end
     slide = pandoc.List()
