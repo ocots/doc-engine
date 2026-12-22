@@ -16,6 +16,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 - Models and counter-models: an example says of which statement it is a model (`of="thm:x"`) and which hypothesis it drops (`drops="name"`); the statement names its hypotheses (`[text]{.hyp name="name"}`). With `place="collection"`, the example is on the site only, without a number. For ocourses/demo-course.dev#46.
 - The block "Explorer" of the site, under a statement with Lean or a model: its statement, its proof, its models and its counter-models, each as a text and in Lean. It needs the assets of design-tokens that have `explorer.html`, loaded in `render/_quarto.yml`; without them everything is there, in sequence.
 - The page "Formalisation" has the models, and for each named hypothesis its counter-models. The search has one entry per model.
+- The search finds the other forms of a word: "convergente" also finds "converge" and "convergence", in French and in English, with or without accents. For ocourses/demo-course.dev#81.
 
 ### Changed
 
