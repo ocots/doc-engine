@@ -21,7 +21,7 @@ TWO = ONE + '''
 [[activity]]
 name = "lab"
 about = "def:a"
-type = "explore"
+type = "manipulate"
 minutes = 5
 title = { fr = "L’atelier", en = "The lab" }
 summary = { fr = "On règle.", en = "Try it." }

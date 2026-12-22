@@ -1,13 +1,23 @@
-"""The activities of a course and their page, generated from content/activities.toml.
+"""The activities of a course: their page, their cards and their notes, from content/activities.toml.
 
 An activity is a page of its own, written by hand: render/activites/<name>.html, with its
 thumbnail <name>.svg. The file declares them, and is the single source of the page
 "Activities" of the site: a card each, by chapter, in the order of the course.
 
+A chapter places an activity where it is useful, with the sentence that brings it:
+
+    ::: {activity="atelier-epsilon-n"}
+    The workshop lets you try other sequences.
+    :::
+
+The site shows the sentence and the card. A PDF has neither: it has a footnote, with the
+address of the activity, at the end of the paragraph before. The slides have this note on the
+first slide that shows the statement the activity is about (render/filters/ocots.lua).
+
     [[activity]]
     name = "atelier-epsilon-n"
     about = "def:convergence"     # the statement it is about: it gives the chapter
-    type = "explore"              # explore, play or quiz
+    type = "manipulate"           # manipulate, play or quiz
     minutes = 5
     title.fr = "Atelier ε–N"      # a language without a title does not show the activity
     summary.fr = "Resserrer la bande autour de la limite."
@@ -18,7 +28,7 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
-TYPES = ("explore", "play", "quiz")
+TYPES = ("manipulate", "play", "quiz")
 FOLDER = "activites"
 
 
@@ -61,6 +71,30 @@ def load(root: Path, language: str) -> list[dict]:
             out.append({"name": name, "about": row["about"], "type": row["type"],
                         "minutes": row["minutes"], "title": titles[language].strip(),
                         "summary": summaries[language].strip()})
+    return out
+
+
+def placed(root: Path, tree) -> list[str]:
+    """The activities that a chapter places and that content/activities.toml does not declare."""
+    path = root / "content/activities.toml"
+    rows = tomllib.loads(path.read_text()).get("activity", []) if path.exists() else []
+    names = {row["name"] for row in rows}
+    return [f"{file}: activity {name}: not in content/activities.toml"
+            for name, file in tree.activities.items() if name not in names]
+
+
+def numbering(activities: list[dict], tree, meta: dict) -> list[dict]:
+    """What the filter reads (docs/numbering.md). The address is for the PDF: only a course
+    with a published site has one."""
+    site = meta.get("site", "").rstrip("/")
+    if site and meta["language"] != meta.get("original-language", meta["language"]):
+        site += "/" + meta["language"]
+    out = []
+    for a in activities:
+        if a["about"] in tree.entries:
+            page = f"{FOLDER}/{a['name']}.html"
+            out.append({**a, "page": page, "image": f"{FOLDER}/{a['name']}.svg",
+                        **({"url": f"{site}/{page}"} if site else {})})
     return out
 
 

@@ -9,6 +9,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 ### Added
 
 - The page "Activities" of the site, in the group "Resources" of the menu: a card per activity of `content/activities.toml`, by chapter. A course without this file has no page. For ocourses/demo-course.dev#140.
+- An activity in a chapter: `::: {activity="name"}` around the sentence that brings it. The site shows the sentence and the card; a PDF has a footnote with the address of the activity; the slides have a note on the first slide of the statement it is about. For ocourses/demo-course.dev#140.
 
 ---
 

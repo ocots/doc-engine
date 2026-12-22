@@ -34,7 +34,7 @@ def assemble_run(edition: str, change=None):
     shutil.copytree(COURSE / "content", root / "content")
     if change:
         change(root / "content")
-    (root / "render").mkdir()
+    (root / "render").mkdir(exist_ok=True)
     shutil.copyfile(ROOT / "render/_slides.yml", root / "render/_slides.yml")
     r = subprocess.run([sys.executable, str(ROOT / "tools/assembler/assemble.py"),
                         "--root", str(root), "--edition", edition],

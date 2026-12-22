@@ -250,4 +250,5 @@ class Resources:
     marks: list[Mark] = field(default_factory=list)
     notations: str = ""
     activities: str = ""
+    activity_list: list[dict] = field(default_factory=list)  # activities.py, for the filter
     formalisation: str = ""  # lean.py

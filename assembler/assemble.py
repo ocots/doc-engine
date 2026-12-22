@@ -129,6 +129,7 @@ def main(argv=None) -> int:
         return 1
 
     errors = check_references(tree)
+    errors += activities.placed(root, tree)
     if args.edition == "dev":  # the public edition may leave out the statement of a draft
         errors += activities.unknown(games, tree)
     warnings: list[str] = []
@@ -185,6 +186,7 @@ def main(argv=None) -> int:
         shared.index = course_resources.index_markdown(shared.marks, lang["strings"]["symbols"])
         shared.notations = course_resources.notations_markdown(
             entries, lang["strings"]["notations-intro"]) if entries else ""
+        shared.activity_list = activities.numbering(games, tree, meta)
         shared.activities = activities.markdown(
             games, tree, lang["names"], lang["strings"], meta.get("division", "section"))
         shared.formalisation = lean.page_markdown(tree, lean_links, lean_status, lang["strings"],

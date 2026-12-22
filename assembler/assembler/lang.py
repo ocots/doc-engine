@@ -55,7 +55,7 @@ STRINGS = {
         "solutions": "Solutions to the exercises",
         "activities": "Activities",
         "activities-intro": "The course can be read without them. They are there to try out a definition, to take up a challenge, to check what you have understood.",
-        "activity-explore": "Explore", "activity-play": "Play", "activity-quiz": "Quiz",
+        "activity-note": "On the site:", "activity-manipulate": "Manipulate", "activity-play": "Play", "activity-quiz": "Quiz",
         "notations": "Notations",
         "notations-intro": "The notation below is fixed for the whole text: the same object keeps the same name throughout.",
         "untranslated-part": "Not translated yet: this part is given in its original language.",
@@ -132,7 +132,7 @@ STRINGS = {
         "solutions": "Corrigés des exercices",
         "activities": "Activités",
         "activities-intro": "Le cours se lit sans elles. Elles servent à manipuler une définition, à se mettre au défi, à vérifier qu’on a compris.",
-        "activity-explore": "Explorer", "activity-play": "Jouer", "activity-quiz": "Se tester",
+        "activity-note": "À faire sur le site :", "activity-manipulate": "Manipuler", "activity-play": "Jouer", "activity-quiz": "Se tester",
         "notations": "Notations",
         "notations-intro": "Les notations ci-dessous sont fixées pour tout le polycopié : un même objet garde le même nom dans tout le texte.",
         "untranslated-part": "Pas encore traduit : cette partie est donnée dans sa langue "

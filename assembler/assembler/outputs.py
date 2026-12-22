@@ -69,6 +69,8 @@ def write_assembly(out: Path, tree: Tree, views: dict[str, View],
         numbering["lean"] = lean_setting
     if lang:
         numbering["lang"] = lang
+    if resources and resources.activity_list:
+        numbering["activities"] = resources.activity_list
     if resources and resources.marks:  # the entries of the index, for the search of the site
         numbering["index"] = index_entries(resources.marks)
     if resources and resources.references.document:  # the number of each reference cited
