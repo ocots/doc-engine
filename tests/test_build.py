@@ -530,8 +530,10 @@ class TestFeuillesLocales(unittest.TestCase):
     def test_chaque_script_local_est_inclus(self):
         formats = "\n".join((ROOT / "render" / f).read_text()
                             for f in ("_quarto.yml", "_slides.yml"))
-        for script in sorted((ROOT / "render/assets").glob("*.html")):
-            self.assertIn(f"assets/{script.name}", formats, script.name)
+        scripts = sorted((ROOT / "tools/render/assets").glob("*.html"))
+        self.assertTrue(scripts)
+        for script in scripts:
+            self.assertIn(f"engine/assets/{script.name}", formats, script.name)
 
     def test_la_feuille_du_site_apres_le_style_partage(self):
         yml = (ROOT / "render/_quarto.yml").read_text()
@@ -660,6 +662,67 @@ class TestEchecs(unittest.TestCase):
         self.assertEqual(status, 0, output)
         self.assertIn("\x1b[33mWARNING: relais de test\x1b[0m", output)
         self.assertIn("\x1b[32massembled dev: relais de test\x1b[0m", output)
+
+
+class TestSettings(unittest.TestCase):
+    """What build.toml turns on or off (settings.py reads it; tests/test_settings.py)."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.ran = []
+        for name, value in (("ROOT", self.root), ("LEAN", self.root / "lean"),
+                            ("run", lambda cmd, **kw: self.ran.append(" ".join(cmd))),
+                            ("assemble", lambda *a, **kw: None),
+                            ("build_languages", lambda: [None])):
+            p = mock.patch.object(build, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def write(self, lean="false", julia="false", personal="true"):
+        for folder in ("lean", "code"):
+            (self.root / folder).mkdir(exist_ok=True)
+        (self.root / "build.toml").write_text(
+            f"schema = 1\n[steps]\nlean = {lean}\njulia = {julia}\n"
+            f"[checks]\npersonal-data = {personal}\n")
+
+    def test_no_build_toml(self):
+        with self.assertRaisesRegex(build.BuildError, "no file build.toml"):
+            build.test()
+
+    def test_the_checks_of_the_test_command(self):
+        def commands(**on):
+            self.write(**on)
+            self.ran.clear()
+            build.test()
+            return "\n".join(self.ran)
+        self.assertIn("donnees_personnelles.py", commands())
+        self.assertNotIn("Pkg.test", commands())
+        self.assertNotIn("donnees_personnelles.py", commands(personal="false"))
+        self.assertIn("Pkg.test", commands(julia="true"))
+
+    def test_lean_is_off_even_with_its_folder(self):
+        self.write()
+        with mock.patch.object(build, "share_lean_packages") as share:
+            build.lean_status(force=True)
+            share.assert_not_called()
+
+    def test_lean_is_on(self):
+        self.write(lean="true")
+        with mock.patch.object(build, "share_lean_packages", side_effect=RuntimeError("reached")):
+            with self.assertRaisesRegex(RuntimeError, "reached"):
+                build.lean_status()
+
+    def test_the_experiments_need_julia(self):
+        (self.root / "code/experiments").mkdir(parents=True)
+        (self.root / "code/experiments/a.jl").write_text("")
+        self.write()
+        build.data()
+        self.assertEqual(self.ran, [])
+        self.write(julia="true")
+        build.data()
+        self.assertIn("julia --project=. a.jl", self.ran)
 
 
 class TestCommande(unittest.TestCase):

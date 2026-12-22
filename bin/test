@@ -4,10 +4,9 @@
 Usage: bin/test [--keep]
 
 The engine finds its host from its own place: it is the folder tools/ of a repository that
-has content/, render/ and views/. So the tests do not run here but in a temporary host:
-the engine copied into tools/, its render/, views/ and docs/ copied beside, example/ on
-top, and the small course of tests/course as content. --keep leaves the host and prints
-its path.
+has build.toml, content/ and render/. So the tests do not run here but in a temporary
+host: the engine copied into tools/, example/ around it, and the small course of
+tests/course as content. --keep leaves the host and prints its path.
 """
 
 from __future__ import annotations
@@ -22,8 +21,7 @@ from pathlib import Path
 
 ENGINE = Path(__file__).resolve().parents[1]
 STYLE = ENGINE / "example/render/ocots-style"
-# what the host has at its own root, not in tools/
-BESIDE = ["render", "views", "docs"]
+FOLDERS = ["assembler", "docs", "render", "tests", "views"]
 NOT_COPIED = shutil.ignore_patterns(".git", "__pycache__", ".DS_Store")
 
 
@@ -32,12 +30,10 @@ def make_host(host: Path) -> None:
     tools = host / "tools"
     tools.mkdir(parents=True)
     for item in sorted(ENGINE.iterdir()):
-        if item.name in {"assembler", "tests"}:
+        if item.name in FOLDERS:
             shutil.copytree(item, tools / item.name, ignore=NOT_COPIED)
         elif item.suffix in {".py", ".sh"}:
             shutil.copy(item, tools / item.name)
-    for name in BESIDE:
-        shutil.copytree(ENGINE / name, host / name, ignore=NOT_COPIED)
     shutil.copytree(ENGINE / "tests/course/content", host / "content")
     shutil.copytree(ENGINE / "example", host, ignore=NOT_COPIED, dirs_exist_ok=True)
     subprocess.run(["git", "init", "-q"], cwd=host, check=True)

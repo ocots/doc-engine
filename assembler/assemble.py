@@ -5,7 +5,7 @@ Usage: tools/assembler/assemble.py [--edition dev|public] [--language <code>]
        [--output-dir <dir>] [--review]
                                    [--lean out/internal/lean/status.json]
 
-Reads content/, views/ and the status of the Lean declarations, writes the assembly of
+Reads content/, the views (its own and those of the engine) and the status of the Lean declarations, writes the assembly of
 this edition and language in out/internal/assembly/<edition>/<language>/ and the generated
 pages of render/. Exits with status 1 on any error; warnings are printed and kept for
 the review build of the site.
@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import console  # noqa: E402
-from assembler import lean  # noqa: E402
+from assembler import engine, lean  # noqa: E402
 from assembler import status as work_status  # noqa: E402
 from assembler.figures import unused_files  # noqa: E402
 from assembler.lang import NATIVE, words  # noqa: E402
@@ -121,7 +121,8 @@ def main(argv=None) -> int:
                           meta.get("division", "section"),
                           None if meta["language"] == meta["original-language"]
                           else meta["language"])
-        views = {p.stem: load_view(p) for p in sorted((root / "views").glob("*.toml"))}
+        views = {p.stem: load_view(p) for p in engine.view_files(
+            root, meta.get("pdf", "article"), {f["kind"] for f in tree.files})}
     except (AssemblyError, ValueError) as e:
         console.error(f"{e}")
         return 1
@@ -202,6 +203,7 @@ def main(argv=None) -> int:
                    lean_links, lean.summary(lean_status) if lean_links else {}, status, lang,
                    shared)
     assembly_rel = Path(os.path.relpath(assembly, root / "render")).as_posix()
+    engine.install(root / "render")
     write_render(root, assembly, assembly_rel, tree, meta, status,
                  style=args.edition == "dev", output_dir=args.output_dir, review=args.review,
                  edition=args.edition, about=about, license=license,

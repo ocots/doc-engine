@@ -31,7 +31,7 @@ from tests.test_filtre import assemble, assembly_dir, render  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLE = Path(__file__).parent / "contract/numbering.json"
-DOC = ROOT / "docs/numbering.md"
+DOC = ROOT / "tools/docs/numbering.md"
 # les niveaux dont les clés sont des données (labels, langages, clés de références…)
 MAPS = {"entries", "bricks", "citations", "lang.names", "lang.strings",
         "files[].exercises", "files[].programming-pages"}

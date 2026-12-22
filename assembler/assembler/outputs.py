@@ -209,7 +209,7 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
     from .notations import write_notations
     write_notations(root, render, meta.get("language", "en"),
                     strings["notations"], strings["notations-intro"])
-    # the PDF and its view: views/<pdf>.toml, render/templates/<pdf>.latex, out/<language>/pdf/<pdf>.pdf
+    # the PDF and its view: views/<pdf>.toml, engine/templates/<pdf>.latex, out/<language>/pdf/<pdf>.pdf
     pdf = meta.get("pdf", "article")
     pdf_pages = _pdf_pages(root, assembly, pdf, meta.get("language", "en"), edition)
     chapters = meta.get("division", "section") == "chapter"
@@ -431,7 +431,7 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
              *([f"work-status: {_yaml_str(poly_status)}"] if poly_status else []),
              *([f"notice: {_yaml_str(notice_text)}"] if notice_text else []),
              f"ocots-view: {pdf}",
-             "format:", "  pdf:", f"    template: templates/{pdf}.latex",
+             "format:", "  pdf:", f"    template: engine/templates/{pdf}.latex",
              "    keep-tex: true", "    latex-clean: false", "    pdf-engine: pdflatex",
              "---", ""]
     front.insert(-2, f"ocots-files: {json.dumps([f['file'] for f in course])}")
@@ -611,7 +611,7 @@ def _td_document(render: Path, d: dict, meta: dict, names: dict, status: str = "
              *([f"work-status: {_yaml_str(status)}"] if status else []),
              f"ocots-view: {d['view']}",
              f"ocots-files: {json.dumps(d['files'])}",
-             "format:", "  pdf:", "    template: templates/td.latex",
+             "format:", "  pdf:", "    template: engine/templates/td.latex",
              "    keep-tex: true", "    latex-clean: false", "    pdf-engine: pdflatex",
              "---", ""]
     (render / f"{d['name']}.qmd").write_text(
@@ -630,7 +630,7 @@ def _slides_document(render: Path, d: dict, meta: dict, title: str, authors: lis
              "ocots-view: slides",
              *([f"aspectratio: {d['aspectratio']}"] if d.get("aspectratio") else []),
              f"ocots-files: {json.dumps(d['files'])}",
-             "format:", "  pdf:", "    template: templates/slides.latex",
+             "format:", "  pdf:", "    template: engine/templates/slides.latex",
              "    keep-tex: true", "    latex-clean: false", "    pdf-engine: pdflatex",
              "---", ""]
     body = "".join(f"::: ocots-slides-source\n\n{{{{< include ../content/{f} >}}}}\n\n:::\n\n"
@@ -694,7 +694,7 @@ def _tp_page(f: dict, meta: dict, strings: dict, language: str) -> tuple[str, st
         items = []
         for x in languages:
             name = x.capitalize()
-            logo = f"![](assets/langs/{x}.svg){{.ocots-proglang-logo}} {name}"
+            logo = f"![](engine/assets/langs/{x}.svg){{.ocots-proglang-logo}} {name}"
             if x == language:
                 items.append(f'[{logo}]({f["programming-pages"][x]})'
                              f'{{.ocots-proglang .ocots-proglang-current data-proglang="{x}" '

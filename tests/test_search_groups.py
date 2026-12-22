@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "render/assets/search-groups.html"
+SCRIPT = ROOT / "tools/render/assets/search-groups.html"
 
 DRIVER = r"""
 const vm = require("vm");

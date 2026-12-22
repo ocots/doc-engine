@@ -1,0 +1,9 @@
+# The settings of the build (tools/settings.py says what each one does).
+schema = 1
+
+[steps]
+lean = false
+julia = false
+
+[checks]
+personal-data = true

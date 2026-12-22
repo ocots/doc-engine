@@ -34,6 +34,7 @@ import tomllib
 from pathlib import Path
 
 import console
+import settings
 
 # un corrigé dans une page du site, et l'exercice dont il est la réponse
 # (render/filters/ocots.lua : answer_inline, render_exercise)
@@ -264,10 +265,11 @@ def check_tree(tree: Path, root: Path = ROOT) -> list[str]:
             errors.append(f"{f.relative_to(tree)} : corrigé non publié dans le site ("
                           f"{', '.join(sorted(extra)) or 'exercice inconnu'})")
     # 3. aucune donnée personnelle
-    r = subprocess.run([sys.executable, str(ROOT / "tools/donnees_personnelles.py"), str(tree)],
-                       capture_output=True, text=True, check=False)
-    if r.returncode != 0:
-        errors.append("données personnelles :\n" + r.stderr.strip())
+    if settings.load(ROOT).personal_data:
+        r = subprocess.run([sys.executable, str(ROOT / "tools/donnees_personnelles.py"), str(tree)],
+                           capture_output=True, text=True, check=False)
+        if r.returncode != 0:
+            errors.append("données personnelles :\n" + r.stderr.strip())
     return errors
 
 
