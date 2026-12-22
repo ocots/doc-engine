@@ -18,6 +18,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import search_index  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 COURSE = Path(__file__).parent / "course"
 FILTER = ROOT / "tools/render/filters/ocots.lua"
@@ -1162,6 +1165,21 @@ LEAN_STATUS = {"toolchain": "leanprover/lean4:v4.35.0", "mathlib": "v4.35.0", "d
                             "code": "theorem principal_abs : True := trivial"}}}
 
 
+MODELS = """Une phrase avant l'exemple.
+
+::: {#exa:modele of="thm:principal" lean="Essai.modele"}
+### Un modèle
+Le modèle, avec un [mot]{.idx entry="Mot"} de l'index et une note^[La note.].
+:::
+
+::: {#exa:contre of="thm:principal" drops="objet" place="collection"}
+### Un contraire
+Le contre-modèle.
+:::
+
+Une phrase avant l'exercice."""
+
+
 class TestLean(unittest.TestCase):
     """Un énoncé relié à Lean : toujours visible sur le site, selon la vue dans le PDF."""
 
@@ -1222,7 +1240,7 @@ class TestLean(unittest.TestCase):
 
     def test_le_site_en_francais(self):
         page = " ".join(render(self.root, "chap-un.qmd", "html").split())
-        self.assertIn('title="Formalisé en Lean, avec les différences données dans le tiroir">Lean*<',
+        self.assertIn('title="Formalisé en Lean, avec les différences données dans le bloc « Explorer »"',
                       page)
         self.assertIn("Ce qui change dans l’énoncé formel.", page.replace("'", "’"))
         self.assertIn("<code>lean/Essai/Abs.lean</code>, lignes 3 à 5", page)
@@ -1232,6 +1250,101 @@ class TestLean(unittest.TestCase):
         tex = render(self.root, "transparents-16x9.qmd", "latex")
         self.assertIn("{thm:principal}", tex)
         self.assertNotIn("ocotslean", tex)
+
+
+class TestExplorer(unittest.TestCase):
+    """Le bloc « Explorer » : la preuve, les modèles et les contre-modèles d'un énoncé."""
+
+    @classmethod
+    def setUpClass(cls):
+        def change(content):
+            chap = content / "1-chap/chap.qmd"
+            text = chap.read_text()
+            for old, new in (
+                    ("::: {#thm:principal}", '::: {#thm:principal lean="Essai.principal_abs"}'),
+                    ("Pour tout objet $x$, ", 'Pour tout [objet]{.hyp name="objet"} $x$, '),
+                    ("Une phrase avant l'exercice.", MODELS)):
+                assert text.count(old) == 1, old
+                text = text.replace(old, new)
+            chap.write_text(text)
+            status = content.parent / "out/internal/lean/status.json"
+            status.parent.mkdir(parents=True)
+            parts = {"statement": "theorem principal_abs : True", "proof": " := trivial"}
+            status.write_text(json.dumps(LEAN_STATUS | {"declarations": {
+                name: LEAN_STATUS["declarations"]["Essai.principal_abs"] | parts
+                for name in ("Essai.principal_abs", "Essai.modele")}}))
+        cls.root = assemble("public", change)
+        cls.addClassCleanup(shutil.rmtree, cls.root, ignore_errors=True)
+        cls.page = render(cls.root, "chap-un.qmd", "html")
+        cls.items = re.split(r'(?=<div (?:id="[^"]*" )?class="ocots-explorer-item")',
+                             cls.page[cls.page.index("<details class=\"ocots-fold ocots-explorer\""):
+                                      cls.page.index("</details>")])[1:]
+
+    def test_les_entrees_dans_l_ordre(self):
+        got = [re.search(r'data-item="([^"]*)"', x).group(1) for x in self.items]
+        self.assertEqual(got, ["thm:principal", "proof:thm:principal", "proof:thm:principal",
+                               "exa:modele", "exa:contre"])
+        menus = [re.search(r'data-menu="([^"]*)"', x) for x in self.items]
+        self.assertEqual([m and m.group(1) for m in menus],
+                         [None, "Courte", "Complète", "Un modèle", "sans « objet »"])
+        self.assertEqual(["data-selected" in x for x in self.items],
+                         [False, True, False, False, False])
+
+    def test_l_enonce_et_la_preuve_en_lean_separement(self):
+        code = [re.sub(r"<[^>]+>", "", "".join(re.findall(r"<pre.*?</pre>", x, re.DOTALL)))
+                for x in self.items]
+        self.assertEqual(code[0].strip(), "theorem principal_abs : True")
+        self.assertEqual(code[1], "")  # la preuve courte n'a pas de Lean
+        self.assertEqual(code[2].strip(), ":= trivial")
+        self.assertEqual(code[3].strip(), "theorem principal_abs : True := trivial")
+
+    def test_la_preuve_est_seulement_dans_le_bloc(self):
+        self.assertNotIn("<summary>Démonstration", self.page)
+        self.assertEqual(self.page.count("Par définition de la valeur absolue."), 1)
+
+    def test_la_collection_est_seulement_dans_le_bloc_avec_son_ancre(self):
+        self.assertEqual(self.page.count("Le contre-modèle."), 1)
+        self.assertIn('id="exa:contre"', self.items[4])
+        self.assertIn("Contre-modèle, sans « objet ». Un contraire", " ".join(self.items[4].split()))
+
+    def test_l_exemple_du_texte_est_aux_deux_endroits_avec_une_seule_ancre(self):
+        self.assertEqual(self.page.count("Le modèle, "), 2)
+        self.assertEqual(self.page.count('id="exa:modele"'), 1)
+        self.assertNotIn('id="exa:modele"', "".join(self.items))
+        self.assertIn('href="#exa:modele"', self.items[3])  # son numéro y renvoie
+
+    def test_aucune_ancre_en_double(self):
+        ids = re.findall(r'\sid="([^"]+)"', self.page)
+        self.assertEqual(sorted(ids), sorted(set(ids)))
+
+    def test_les_badges_ouvrent_le_bloc_de_l_enonce(self):
+        badges = re.findall(r'<a class="ocots-lean-badge"[^>]*href="([^"]*)" '
+                            r'data-explorer-item="([^"]*)"', self.page)
+        self.assertEqual(badges, [("#explorer-thm-principal", "thm:principal"),
+                                  ("#explorer-thm-principal", "exa:modele")])
+
+    def test_le_poly_a_la_preuve_et_l_exemple_mais_pas_la_collection(self):
+        tex = render(self.root, "poly.qmd", "latex", "top-level-division=chapter")
+        self.assertIn("\\begin{proof}", tex)
+        self.assertEqual(tex.count("Le modèle, "), 1)
+        for absent in ("Le contre-modèle.", "Explorer", "Lean"):
+            self.assertNotIn(absent, tex)
+
+    def test_la_recherche_a_une_entree_par_modele(self):
+        got = {e["href"]: e["section"] for e in search_index.entries(assembly_dir(self.root))
+               if "exa:" in e["href"]}
+        self.assertEqual(got, {
+            "chap-un.html#exa:modele": "Exemple 1.1.1 — Un modèle",
+            "chap-un.html#exa:contre":
+                "Contre-modèle, sans « objet » (Théorème 1.1.2) — Un contraire"})
+
+    def test_un_enonce_sans_lean_ni_modele_garde_sa_preuve_repliee(self):
+        root = assemble("public")
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        page = render(root, "chap-un.qmd", "html")
+        self.assertNotIn("ocots-explorer", page)
+        self.assertIn("<summary>Démonstration", page)
+
 
 if __name__ == "__main__":
     unittest.main()

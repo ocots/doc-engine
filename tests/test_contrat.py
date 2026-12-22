@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[2]
 EXAMPLE = Path(__file__).parent / "contract/numbering.json"
 DOC = ROOT / "tools/docs/numbering.md"
 # les niveaux dont les clés sont des données (labels, langages, clés de références…)
-MAPS = {"entries", "bricks", "citations", "lang.names", "lang.strings",
+MAPS = {"entries", "bricks", "bricks.*.hypotheses", "citations", "lang.names", "lang.strings",
         "files[].exercises", "files[].programming-pages"}
 
 LEAN = {"toolchain": "leanprover/lean4:v4.35.0", "mathlib": "v4.35.0", "declarations": {
@@ -80,6 +80,15 @@ programming-languages = ["julia", "python"]
     write("content/1-chap/chap.slides.en.qmd", (content / "1-chap/chap.slides.qmd").read_text())
     change("content/1-chap/chap.qmd", "::: {#thm:principal}",
            '::: {#thm:principal lean="Essai.principal"}')
+    change("content/1-chap/chap.qmd", "Pour tout objet $x$, ", 'Pour tout [objet]{.hyp name="objet"} $x$, ')
+    change("content/1-chap/chap.qmd", "Une phrase avant l'exercice.", """Une phrase.
+
+::: {#exa:contre of="thm:principal" drops="objet" place="collection"}
+### Un contraire
+Le contre-modèle.
+:::
+
+Une phrase avant l'exercice.""")
     change("content/1-chap/chap.qmd", 'entry="Objet"',
            'entry="Objet" synonyms="chose"')
     change("content/1-chap/chap.qmd", "Une phrase d'ouverture.", "Une phrase d'ouverture [@livre].")

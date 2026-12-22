@@ -33,6 +33,25 @@ personal-data = true    # ./build test and the publication refuse personal data
 
 Every key is required: a check is off because the file says so, never because a line was forgotten. The Julia of the notebooks is not a step: a practical work declares its languages.
 
+### Models and counter-models
+
+A statement names the hypotheses that a counter-model may drop; an example says what it is for the statement:
+
+```markdown
+::: {#thm:monotone lean="Suites.monotone_bornee_converge"}
+Every [increasing]{.hyp name="increasing"} and [bounded]{.hyp name="bounded"} sequence converges.
+:::
+
+::: {#exa:integers of="thm:monotone" drops="bounded" place="collection" lean="Suites.integers"}
+### The integers
+The sequence $u_n = n$ is increasing, but it is not bounded: it diverges.
+:::
+```
+
+- `of` alone is a model; with `drops`, a counter-model, without that hypothesis. The build checks that both exist, in the same file.
+- `place="prose"` (default): an ordinary example of the text, also in the block "Explorer" of its statement. `place="collection"`: in this block and on the page "Formalisation" only, without a number.
+- `lean` is optional: the declaration must be a named theorem, not an `example`. Whether it says the same thing as the text is for the review.
+
 ## Layout
 
 | Here | What it is |

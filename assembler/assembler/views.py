@@ -123,6 +123,10 @@ def _check_keys(file: str, where: str, spec: dict):
 def decide(view: View, brick: Brick, errors: list[str]) -> Decision:
     default = view.defaults.get(brick.category, {})
     explicit = view.blocks.get(brick.label, {})
+    if brick.place == "collection" and view.format != "html":
+        if explicit:
+            errors.append(f"{view.name}: {brick.label} is in the collection, on the site only")
+        return Decision(omit=True)
     spec = default | explicit
     where = f"{view.name}: {brick.label}"
     d = Decision(fold=spec.get("fold", False), omit=spec.get("omit", False))
@@ -206,15 +210,21 @@ def check_references(tree: Tree) -> list[str]:
     """References to labels that do not exist, and proofs of nothing."""
     errors = []
     known = set(tree.entries)
+    collection = {b.label for b in tree.bricks if b.place == "collection"}
+
+    def unknown(where: str, ref: str) -> str:
+        return (f"{where}: {ref} is in the collection: it has no number to refer to "
+                '(place="prose" gives it one)' if ref in collection
+                else f"{where}: unknown reference {ref}")
     for b in tree.bricks:
         for v, refs in b.refs.items():
             for ref in sorted(refs - known):
-                errors.append(f"{b.label} ({v}): unknown reference {ref}")
+                errors.append(unknown(f"{b.label} ({v})", ref))
         if b.kind == "proof" and b.target not in known:
             errors.append(f"{b.label}: proof of an unknown statement")
         if b.kind == "solution" and not (b.target in known and b.target.startswith("exo:")):
             errors.append(f"{b.label}: solution of an unknown exercise")
     for file, refs in tree.loose_refs.items():
         for ref in sorted(refs - known):
-            errors.append(f"{file}: unknown reference {ref}")
+            errors.append(unknown(file, ref))
     return errors
