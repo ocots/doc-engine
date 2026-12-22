@@ -1076,14 +1076,15 @@ def serve(review: bool, port: int, open_browser: bool, language: str | None = No
 
 def check_quarto() -> None:
     """The Quarto files of the repository load what they must: the filter and the scripts of the
-    engine, and each style sheet of the repository. A forgotten one gives no error in Quarto."""
+    engine and of design-tokens, and each style sheet of the repository. A forgotten one gives no error in Quarto."""
     text = "\n".join(p.read_text() for p in (RENDER / "_quarto.yml", RENDER / "_slides.yml")
                      if p.exists())
     scripts = {p.name for p in (ENGINE / "render/assets").glob("*.html")}
     if "[[tp]]" not in (ROOT / "content/structure.toml").read_text():
         scripts -= {"tp-language.html"}  # the choice of the language of a practical work
     wanted = ["engine/filters/ocots.lua", *(f"engine/assets/{name}" for name in sorted(scripts)),
-              *(p.name for p in sorted(RENDER.glob("*.scss")))]
+              *(p.name for p in sorted(RENDER.glob("*.scss"))),
+              *(f"{STYLE.name}/assets/{p.name}" for p in sorted((STYLE / "assets").glob("*.html")))]
     missing = [name for name in wanted if name not in text]
     if missing:
         raise BuildError(f"render/_quarto.yml or _slides.yml does not load {', '.join(missing)}")

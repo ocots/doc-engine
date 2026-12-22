@@ -774,6 +774,12 @@ class TestCheckQuarto(unittest.TestCase):
             with self.assertRaisesRegex(build.BuildError, name):
                 build.check_quarto()
         yml.write_text(text)
+        style = self.render / "ocots-style/assets"
+        style.mkdir(parents=True)
+        (style / "new.html").write_text("")
+        with mock.patch.object(build, "STYLE", style.parent), \
+                self.assertRaisesRegex(build.BuildError, "ocots-style/assets/new.html"):
+            build.check_quarto()
         (self.render / "forgotten.scss").write_text("")
         with self.assertRaisesRegex(build.BuildError, "forgotten.scss"):
             build.check_quarto()

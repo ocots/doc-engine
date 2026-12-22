@@ -29,8 +29,8 @@ their text, the bricks they include with their number, and their recurring eleme
 able to do"); an answer comes after a pause (a fragment).
 
 A statement linked to Lean (its declarations were checked by the build) gets a badge and,
-on the site, a folded drawer with the declarations and the lean-note of the brick; in the
-PDF, what its view says (lean): nothing, a mark in its title, or this mark and an entry of
+on the site, a block "Explorer" with its declarations, the lean-note of the brick, its proof
+and its models (examples with of="..."); in the PDF, what its view says (lean): nothing, a mark in its title, or this mark and an entry of
 the appendix "Formalisation in Lean".
 ]]
 
@@ -274,7 +274,10 @@ end
 
 local function Span(span)
   local def = span.classes:includes("idxdef")
-  if not def and not span.classes:includes("idx") then return nil end
+  if not def and not span.classes:includes("idx") then
+    if span.classes:includes("hyp") then return span.content end  -- a name, for the assembler
+    return nil
+  end
   if is_latex then
     if not in_poly then return span.content end  -- a tutorial or the slides: no index
     local entry = span.attributes["entry"] or escape_index_entry(pandoc.utils.stringify(span.content))
@@ -477,27 +480,42 @@ local function code_list(names)
   return table.concat(out, ", ")
 end
 
-local function lean_badge_html(lean)
-  return '<span class="ocots-lean-badge" title="' .. S[lean.note and "lean-badge-note" or "lean-badge"]
-         .. '">Lean' .. (lean.note and "*" or "") .. "</span>"
+local function explorer_id(target) return "explorer-" .. target:gsub(":", "-") end
+
+-- The badge of a statement or of an example: on the site, a link to the block "Explorer" of the
+-- statement, opened on it (the script of design-tokens, assets/explorer.html).
+local function lean_badge_html(label, lean)
+  local attrs = 'class="ocots-lean-badge" title="' .. S[lean.note and "lean-badge-note" or "lean-badge"] .. '"'
+  local text = "Lean" .. (lean.note and "*" or "")
+  if view ~= "site" then return "<span " .. attrs .. ">" .. text .. "</span>" end
+  return "<a " .. attrs .. ' href="#' .. explorer_id(bricks[label].of or label)
+         .. '" data-explorer-item="' .. label .. '">' .. text .. "</a>"
 end
 
--- The drawer of the site: the note, then the code of each declaration.
-local function lean_drawer(lean, note)
+-- The Lean of an entry of the block "Explorer": the note, then the code of each declaration, or
+-- its part "statement" or "proof". A declaration that has not the two apart (a definition) is
+-- whole in the statement. Nothing to show: nil.
+local function lean_pane(lean, note, part)
   local out = pandoc.List()
   if note then
     out:insert(pandoc.Div(concat({ pandoc.Para({ pandoc.Strong(S["lean-difference"]) }) },
                                  note), { class = "ocots-lean-note" }))
   end
+  local found = false
   for _, d in ipairs(lean.declarations) do
-    out:insert(pandoc.Para(concat({ pandoc.Code(d.name), pandoc.Str(" · ") }, lean_text("lean-lines",
-      { file = "`" .. d.file .. "`", first = math.floor(d.first), last = math.floor(d.last) }))))
-    out:insert(pandoc.CodeBlock(d.code, { class = "lean" }))
+    local code = part and d[part] or (part ~= "proof" and d.code) or nil
+    if code then
+      found = true
+      out:insert(pandoc.Para(concat({ pandoc.Code(d.name), pandoc.Str(" · ") }, lean_text("lean-lines",
+        { file = "`" .. d.file .. "`", first = math.floor(d.first), last = math.floor(d.last) }))))
+      out:insert(pandoc.CodeBlock(code:gsub("^%s+", ""), { class = "lean" }))
+    end
   end
+  if not found then return nil end
   out:insert(pandoc.Div({ pandoc.Plain(lean_text("lean-checked",
     { axioms = code_list(lean_setting.axioms), lean = lean_version(), mathlib = lean_setting.mathlib })) },
     { class = "ocots-code-data" }))
-  return details("Lean", out, false, "ocots-code ocots-lean")
+  return out
 end
 
 local function render_statement(label, kind, title, body, fold, note, entry)
@@ -522,11 +540,8 @@ local function render_statement(label, kind, title, body, fold, note, entry)
     return concat({ impose(e) }, wrap(latexb(open), body, latexb("\\end{" .. kind .. "}")))
   end
   local name = e.name .. " " .. e.number
-  if lean and view ~= "slides" then
-    body = concat(body, lean_drawer(lean, note))
-  end
   -- the actions of the brick, on the right of its title
-  local extra = lean and lean_badge_html(lean) or ""
+  local extra = lean and lean_badge_html(label, lean) or ""
   if extra ~= "" then extra = '<span class="ocots-box-actions">' .. extra .. "</span>" end
   if fold then
     local inner = pandoc.Div(body, { class = "ocots-box-body" })
@@ -604,6 +619,137 @@ local function render_proof(label, variants, d)
     body = variants[d.variants[1]]
   end
   return pandoc.Div(details(point_after(S.proof), body, not d.fold, "ocots-proof"), { class = "ocots-proof-wrap" })
+end
+
+---------------------------------------------------------------- the block "Explorer"
+
+-- Under a statement that has Lean, a model or a counter-model, on the site: one block with the
+-- statement, its proof, its models and its counter-models, each as a text and in Lean. The proof is
+-- there only, and so are the examples of the collection; an example of the text is in both. The
+-- HTML is a contract with design-tokens (tests/fixtures/explorer.html there), whose script
+-- makes a menu and tabs of it.
+local explorers = {}  -- label of a statement -> { proof = its div, models = the divs of its models }
+
+local function collect_explorers(blocks)
+  local function of(target)
+    explorers[target] = explorers[target] or { models = pandoc.List() }
+    return explorers[target]
+  end
+  for _, b in ipairs(blocks) do
+    local label = b.t == "Div" and brick_of(b)
+    local brick = label and bricks[label]
+    if brick and brick.of then
+      of(brick.of).models:insert(b)
+    elseif brick and brick.lean then
+      of(label)
+    end
+  end
+  for _, b in ipairs(blocks) do
+    local target = b.t == "Div" and b.attributes["proof-of"]
+    if target and explorers[target] then explorers[target].proof = b end
+  end
+end
+
+-- The statement whose block holds this brick, which is then not in the text; or nil.
+local function moved_to_explorer(label, kind)
+  local target = kind == "proof" and label:gsub("^proof:", "")
+                 or bricks[label].place == "collection" and bricks[label].of or nil
+  return target and explorers[target] and target or nil
+end
+
+-- A copy of what is also in the page: without its anchors nor its notes, which would be twice.
+local function copied(blocks)
+  local function bare(x) x.identifier = ""; return x end
+  return pandoc.Div(blocks):walk({ Div = bare, Span = bare, Header = bare, Link = bare, Image = bare,
+                                   Code = bare, CodeBlock = bare, Table = bare,
+                                   Note = function() return {} end }).content
+end
+
+local function inlines_html(inl)
+  return (pandoc.write(pandoc.Pandoc({ pandoc.Plain(inl) }), "html"):gsub("\n$", ""))
+end
+
+-- An entry: its name (HTML), its text and its Lean (blocks or nil); `attrs`, a list of pairs.
+local function explorer_item(id, attrs, name, text, lean)
+  local out = pandoc.List({ html('<p class="ocots-explorer-name">' .. name .. "</p>") })
+  if text then out:insert(pandoc.Div(text, { class = "ocots-explorer-text" })) end
+  if lean then out:insert(pandoc.Div(lean, { class = "ocots-explorer-lean" })) end
+  return pandoc.Div(out, pandoc.Attr(id, { "ocots-explorer-item" }, attrs))
+end
+
+local function explorer_proof(target, div, lean)
+  local out = pandoc.List()
+  local label = "proof:" .. target
+  local d = div and decisions[label]
+  local lean_proof = lean and lean_pane(lean, nil, "proof")
+  if not d or d.omit then
+    if lean_proof then
+      out:insert(explorer_item("", { { "data-item", label } }, S.proof, nil, lean_proof))
+    end
+    return out
+  end
+  local _, variants = parts(div)
+  for i, v in ipairs(d.variants) do
+    local attrs, name = { { "data-item", label } }, S.proof
+    if #d.variants > 1 then
+      attrs = { { "data-item", label }, { "data-group", S.proof }, { "data-menu", variant_name(v) } }
+      name = name .. " (" .. pandoc.text.lower(variant_name(v)) .. ")"
+    end
+    -- the proof in Lean is a complete one: with the last variant
+    out:insert(explorer_item("", attrs, name, variants[v], i == #d.variants and lean_proof or nil))
+  end
+  return out
+end
+
+local function explorer_models(target, divs)
+  local hypotheses = bricks[target].hypotheses or {}
+  local models, counters, per_hypothesis = pandoc.List(), pandoc.List(), {}
+  for _, div in ipairs(divs) do
+    local drops = bricks[div.identifier].drops
+    if drops then per_hypothesis[drops] = (per_hypothesis[drops] or 0) + 1 end
+  end
+  for _, div in ipairs(divs) do
+    local label = div.identifier
+    local b, d = bricks[label], decisions[label]
+    if not d.omit then
+      local title, variants, note = parts(div)
+      local body = variants[d.variants[1]]
+      local collected = b.place == "collection"
+      local e = entries[label]
+      local list = b.drops and counters or models
+      local role, menu = S.model, b.title ~= "" and b.title or (S.model .. " " .. (#list + 1))
+      if b.drops then
+        local fields = { hypothesis = hypotheses[b.drops] }
+        role = S["counter-model"]:gsub("{(%w+)}", fields)
+        menu = S.without:gsub("{(%w+)}", fields)
+        if per_hypothesis[b.drops] > 1 and b.title ~= "" then menu = menu .. " : " .. b.title end
+      end
+      local name = pandoc.List({ pandoc.Str(role) })
+      if not collected then  -- it is in the text: its number, a link to it
+        name:extend({ pandoc.Str(" ("), pandoc.Link(ref_text(e), "#" .. label), pandoc.Str(")") })
+      end
+      if title then name = concat(name, { pandoc.Str(". ") }, title) end
+      list:insert(explorer_item(collected and label or "",
+        { { "data-item", label }, { "data-group", S[b.drops and "counter-models" or "models"] },
+          { "data-menu", menu } },
+        inlines_html(collected and name or copied({ pandoc.Plain(name) })[1].content),
+        collected and body or copied(body), b.lean and lean_pane(b.lean, note)))
+    end
+  end
+  return concat(models, counters)
+end
+
+local function explorer_block(label, body, note)
+  local x, lean = explorers[label], bricks[label].lean
+  local items = pandoc.List({ explorer_item("", { { "data-item", label } }, S["explorer-statement"],
+                                            body, lean and lean_pane(lean, note, "statement")) })
+  items:extend(explorer_proof(label, x.proof, lean))
+  items:extend(explorer_models(label, x.models))
+  -- first shown: what follows the statement, which the reader has just read
+  if #items > 1 then items[2].attributes["data-selected"] = "" end
+  return pandoc.Div(wrap(html('<details class="ocots-fold ocots-explorer" id="' .. explorer_id(label)
+                              .. '"><summary>' .. S.explorer .. "</summary>"),
+                         { pandoc.Div(items, { class = "ocots-explorer-body" }) }, html("</details>")))
 end
 
 -- Figures. Everything comes from numbering.json (computed from the label by the assembler):
@@ -942,7 +1088,10 @@ local function render_site(div, label, kind, force)
     if is_html and d.fold then return details(S.more, body, false) end
     return body
   end
-  return render_statement(label, kind, title, body, is_html and d.fold, note)
+  local copy = explorers[label] and copied(body)
+  local box = render_statement(label, kind, title, body, is_html and d.fold, note)
+  if copy then return { box, explorer_block(label, copy, note) } end
+  return box
 end
 
 -- The review build: the brick as the site shows it, with a bar (label, number, choice of
@@ -969,7 +1118,14 @@ local function render_review(div, label, kind)
     end
   end
   local out = pandoc.List({ html('<div class="ocots-rv-bar">' .. head .. "</div>") })
-  local site = render_site(div, label, kind, true)
+  local target = moved_to_explorer(label, kind)
+  local site
+  if target then
+    site = pandoc.Para({ pandoc.Emph((S["in-explorer"]:gsub("{(%w+)}",
+      { explorer = S.explorer, statement = entries[target].name .. " " .. entries[target].number }))) })
+  else
+    site = render_site(div, label, kind, true)
+  end
   if site.t then site = { site } end  -- one block, or a list of blocks
   if d.omit then
     out:insert(pandoc.Div(site, { class = "ocots-rv-omitted" }))
@@ -1015,6 +1171,7 @@ local function Div(div)
     return nil
   end
   if review then return render_review(div, label, kind) end
+  if moved_to_explorer(label, kind) then return {} end
   return render_site(div, label, kind, false)
 end
 
@@ -1647,6 +1804,7 @@ local function Pandoc(doc)
   poly_chapters = in_poly and ((meta["top-level-division"] ~= nil
                   and pandoc.utils.stringify(meta["top-level-division"]) == "chapter")
                   or PANDOC_WRITER_OPTIONS.top_level_division == "top-level-chapter")
+  if is_html and view == "site" then collect_explorers(doc.blocks) end
   doc = doc:walk({ Div = Div, Header = Header })
   if is_html and view == "site" then langs_beside_title(doc.blocks) end
 

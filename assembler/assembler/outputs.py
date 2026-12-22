@@ -57,7 +57,10 @@ def write_assembly(out: Path, tree: Tree, views: dict[str, View],
         "bricks": {b.label: {k: v for k, v in (("kind", b.kind), ("variants", b.variants),
                                                ("target", b.target), ("page", b.page),
                                                ("title", b.title), ("figure", b.figure),
-                                               ("lean", lean_links.get(b.label)))
+                                               ("lean", lean_links.get(b.label)),
+                                               ("of", b.of), ("drops", b.drops),
+                                               ("place", b.place),
+                                               ("hypotheses", b.hypotheses or None))
                                   if v is not None}
                    for b in tree.bricks},
         "files": tree.files,
@@ -353,7 +356,8 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
             ("notations", "notations", shared.notations),
             ("bibliographie", "references",
              "::: {#refs}\n:::\n" if shared.references.numbers else ""),
-            ("index-notions", "index", shared.index)):
+            ("index-notions", "index", shared.index),
+            ("formalisation", "lean-page", shared.formalisation)):
         if text:
             pages.append(f"{name}.qmd")
             resources_menu.append(f"          - href: {name}.qmd\n"
