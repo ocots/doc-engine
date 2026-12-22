@@ -52,14 +52,30 @@ The sequence $u_n = n$ is increasing, but it is not bounded: it diverges.
 - `place="prose"` (default): an ordinary example of the text, also in the block "Explorer" of its statement. `place="collection"`: in this block and on the page "Formalisation" only, without a number.
 - `lean` is optional: the declaration must be a named theorem, not an `example`. Whether it says the same thing as the text is for the review.
 
+### What a reader can redo
+
+`publish.py` puts in the public repository the Lean library, a page `REPRODUCE.md`, a script `./reproduce` that runs its commands, and issue forms ([open documents](https://github.com/ocots/agent-rules/blob/main/open-documents.md), rules `RPR` and `CTB`). All of it is computed, except what the last full run took:
+
+```toml
+[reproduce.lean]            # content/metadata.toml; also [reproduce.code], for the practical works
+date = 2026-12-22           # every key is optional
+machine = "a laptop, 16 GB"
+time = "2 min"
+download = "500 MB"
+disk = "7 GB"
+```
+
+The message that invites the readers to contribute is generated as soon as `content/metadata.toml` has a `repository`.
+
 ## Layout
 
 | Here | What it is |
 |---|---|
-| `build.py`, `settings.py`, `assembler/`, `console.py`, `check_numbering.py`, `search_index.py`, `publish.py`, `tikz2svg.sh` | the commands and the assembler |
+| `build.py`, `settings.py`, `assembler/`, `console.py`, `check_numbering.py`, `search_index.py`, `publish.py`, `reproduce.py`, `tikz2svg.sh` | the commands and the assembler |
 | `render/` | the pandoc filter, the LaTeX templates, the scripts of the pages |
 | `lean/query.lean` | the status of the declarations of a Lean library, for `./build lean` |
 | `views/` | the default views |
+| `publication/` | what the public repository receives as it is: the script `reproduce`, the issue forms |
 | `docs/numbering.md` | the format of `numbering.json`, read by the filter, the search and the checks |
 | `example/` | a minimal host repository |
 | `tests/`, `assembler/tests/` | the tests, with a small course |

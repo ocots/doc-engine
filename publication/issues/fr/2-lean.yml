@@ -1,0 +1,24 @@
+name: Un énoncé Lean qui ne dit pas la même chose que le texte
+description: Une hypothèse en trop ou en moins, une définition différente, une conclusion plus faible.
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Celle qui est affichée sur la page d'accueil du site et au début du PDF.
+    validations:
+      required: true
+  - type: input
+    id: place
+    attributes:
+      label: Où
+      description: Le numéro de l'énoncé ou le nom de la déclaration Lean (page « Formalisation »).
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: La différence
+      description: Ce que dit le texte, et ce que dit Lean. Un doute suffit.
+    validations:
+      required: true

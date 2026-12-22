@@ -25,6 +25,7 @@ import shutil
 from dataclasses import asdict
 from pathlib import Path
 
+from . import contribute
 from .resources import Resources, index_entries
 from .status import Status
 from .tree import AssemblyError, Tree
@@ -385,7 +386,8 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
         _page(render / "apropos.qmd",
               {"title": strings["about"], "ocots-view": "site",
                "ocots-page": "apropos.html"}, [],
-              tail=page_markdown(about, language))
+              tail=page_markdown(about, language, meta.get("original-language", language),
+                                 strings["lean-page"]))
     sidebar += [f"      - section: {_yaml_str(strings['resources'])}", "        contents:",
                 *resources_menu]
     if style:
@@ -413,6 +415,7 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
                     [f"[{text}]({href})" for text, href in _td_links(f, documents, strings)])
               for f in tds]
     cards += [_card(f"{names['tp']} {f['number']}", f.get("title", ""), page(f)) for f in tps]
+    invitation = contribute.message(meta.get("repository", ""), language)
     (render / "index.qmd").write_text(
         "---\n"
         f"title: {_yaml_str(title)}\nsubtitle: {_yaml_str(site_subtitle)}\n"
@@ -420,7 +423,8 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
         "ocots-view: site\nocots-page: index.html\n---\n\n"
         f"{HTML_NOTE}\n\n{status_div}{abstract}\n\n"
         "::: {.ocots-actions}\n" + "\n".join(buttons) + "\n:::\n\n" + slides_pdf
-        + "::: {.grid .ocots-cards}\n" + "\n".join(cards) + ":::\n")
+        + "::: {.grid .ocots-cards}\n" + "\n".join(cards) + ":::\n"
+        + (f"\n::: {{.ocots-contribute}}\n{invitation}\n:::\n" if invitation else ""))
 
     notice_text = ""
     if about is not None and about.notice_command:

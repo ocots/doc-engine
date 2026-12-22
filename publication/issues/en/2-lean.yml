@@ -1,0 +1,24 @@
+name: A Lean statement that does not say the same as the text
+description: One hypothesis too many or missing, another definition, a weaker conclusion.
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The one shown on the home page of the site and at the start of the PDF.
+    validations:
+      required: true
+  - type: input
+    id: place
+    attributes:
+      label: Where
+      description: The number of the statement or the name of the Lean declaration (page "Formalisation").
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: The difference
+      description: What the text says, and what Lean says. A doubt is enough.
+    validations:
+      required: true
