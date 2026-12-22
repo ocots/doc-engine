@@ -19,7 +19,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .tree import Brick, Warning_
+from .resources import markdown_text
+from .tree import STATEMENTS, Brick, Tree, Warning_
 
 # The axioms of Lean's standard foundations: every other axiom is an error.
 ADMITTED = ["propext", "Classical.choice", "Quot.sound"]
@@ -77,6 +78,42 @@ def unlinked_modules(bricks: list[Brick], status: dict | None) -> list[str]:
     modules = sorted({d["module"] for d in status["declarations"].values()})
     return [Warning_(f"Lean: no statement links to the module {m}") for m in modules
             if m not in used]
+
+
+def page_markdown(tree: Tree, links: dict[str, dict], status: dict | None, strings: dict,
+                  shown: dict | None = None) -> str:
+    """The page "Formalisation" of the site: per chapter, the statements linked to Lean, their
+    declarations and their state. Empty (no page) without any; `shown` is what the site shows."""
+    if not links:
+        return ""
+    # what can be linked: the statements and the definitions, not the examples or the remarks
+    statements = [b for b in tree.bricks if b.kind in STATEMENTS
+                  and not (shown and shown[b.label].omit)]
+    out = [strings["lean-page-intro"].format(
+        lean=status["toolchain"].split(":")[-1], mathlib=status["mathlib"],
+        axioms=", ".join(f"`{a}`" for a in ADMITTED)), ""]
+    for f in tree.files:
+        bricks = [b for b in statements if b.file == f["file"]]
+        rows = [b for b in bricks if b.label in links]
+        if not rows:
+            continue
+        name = " ".join(x for x in (f.get("number", ""), f.get("title", "")) if x)
+        out += [f"## {markdown_text(name)}", "",
+                strings["lean-page-count"].format(n=len(rows), total=len(bricks)), "",
+                "::: {.ocots-formalisation}",
+                "| " + " | ".join(strings[f"lean-page-{c}"] for c in ("statement", "lean", "state"))
+                + " |", "|:---|:---|:---|"]
+        for b in rows:
+            title = f" ({_cell(b.title)})" if b.title else ""
+            code = ", ".join(f"`{d['name']}`" for d in links[b.label]["declarations"])
+            state = strings["lean-page-note" if links[b.label]["note"] else "lean-page-same"]
+            out.append(f"| [@{b.label}]{title} | {code} | {state} |")
+        out += [":::", ""]
+    return "\n".join(out)
+
+
+def _cell(text: str) -> str:
+    return markdown_text(text).replace("|", "\\|")
 
 
 def summary(status: dict | None) -> dict:

@@ -353,7 +353,8 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
             ("notations", "notations", shared.notations),
             ("bibliographie", "references",
              "::: {#refs}\n:::\n" if shared.references.numbers else ""),
-            ("index-notions", "index", shared.index)):
+            ("index-notions", "index", shared.index),
+            ("formalisation", "lean-page", shared.formalisation)):
         if text:
             pages.append(f"{name}.qmd")
             resources_menu.append(f"          - href: {name}.qmd\n"

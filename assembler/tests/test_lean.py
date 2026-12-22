@@ -5,7 +5,9 @@ import unittest
 from pathlib import Path
 
 from assembler import lean
+from assembler.lang import words
 from assembler.tree import AssemblyError, build_tree
+from assembler.views import Decision
 
 STATUS = {
     "toolchain": "leanprover/lean4:v4.35.0", "mathlib": "v4.35.0",
@@ -30,7 +32,7 @@ The formal statement assumes more.
 """
 
 
-class TestLean(unittest.TestCase):
+class Case(unittest.TestCase):
     def setUp(self):
         self._tmpdir = tempfile.TemporaryDirectory()
         self.n = 0
@@ -49,6 +51,8 @@ class TestLean(unittest.TestCase):
                                             "status": "published"}]}]}
         return build_tree(root, structure, "dev")
 
+
+class TestLean(Case):
     def test_a_statement_links_to_its_declarations_with_a_note(self):
         tree = self.build(STATEMENT)
         (brick,) = tree.bricks
@@ -116,6 +120,48 @@ class TestLean(unittest.TestCase):
         text = "# S {#sec:s}\n\n::: {#thm:a}\nThe statement.\n:::: {variant=\"x\"}\nC.\n::::\n:::\n"
         with self.assertRaisesRegex(AssemblyError, "preceded by a blank line"):
             self.build(text)
+
+
+class TestPage(Case):
+    """The page "Formalisation" of the site."""
+
+    TEXT = STATEMENT + """
+::: {#prop:b lean="M.good M.other"}
+### With a | bar
+:::
+
+::: {#def:c}
+Not linked.
+:::
+
+::: {#rem:d}
+Not a statement.
+:::
+"""
+
+    def page(self, text, status=STATUS, shown=None):
+        tree = self.build(text)
+        links, errors = lean.link(tree.bricks, status)
+        self.assertEqual(errors, [])
+        return lean.page_markdown(tree, links, status, words("en")["strings"], shown)
+
+    def test_a_row_per_linked_statement(self):
+        page = self.page(self.TEXT)
+        self.assertIn("Lean v4.35.0 with Mathlib v4.35.0", page)
+        self.assertIn("Statements formalised: 2 of 3.", page)
+        self.assertIn("| [@thm:a] (Title) | `M.good` | Checked, with a difference |", page)
+        self.assertIn("| [@prop:b] (With a \\| bar) | `M.good`, `M.other` | Checked |", page)
+        self.assertNotIn("def:c", page)
+
+    def test_only_what_the_site_shows(self):
+        shown = {label: Decision([], omit=label == "prop:b")
+                 for label in ("thm:a", "prop:b", "def:c", "rem:d")}
+        page = self.page(self.TEXT, shown=shown)
+        self.assertNotIn("prop:b", page)
+        self.assertIn("1 of 2", page)
+
+    def test_no_link_no_page(self):
+        self.assertEqual(self.page("# S {#sec:s}\n\n::: {#thm:a}\nx\n:::\n"), "")
 
 
 if __name__ == "__main__":

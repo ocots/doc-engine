@@ -11,6 +11,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 - `lean/query.lean`: the status of the declarations of a Lean library, which `./build lean` ran but the engine did not have. It also gives where the statement of a theorem ends, read by Lean's own parser: `numbering.json` has the `statement` and the `proof` of each theorem. For ocourses/demo-course.dev#45 and ocourses/demo-course.dev#46.
 - The colours of the Lean code on the site (`render/assets/lean4.xml`), loaded only by a repository whose statements are linked to Lean.
 - `./build test` checks that `render/_quarto.yml` and `render/_slides.yml` load the filter and the scripts of the engine, and every style sheet of the repository.
+- The page "Formalisation" of the site: per chapter, the statements linked to Lean, their declarations and their state. For ocourses/demo-course.dev#45.
 
 ### Changed
 
