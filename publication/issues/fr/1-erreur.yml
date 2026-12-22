@@ -1,0 +1,24 @@
+name: Une erreur dans les mathématiques
+description: Un énoncé, une démonstration ou un corrigé qui semble faux ou incomplet.
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Celle qui est affichée sur la page d'accueil du site et au début du PDF.
+    validations:
+      required: true
+  - type: input
+    id: place
+    attributes:
+      label: Où
+      description: La page ou le numéro (par exemple « Théorème 1.3.2 », ou la page du PDF).
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Ce qui vous semble faux
+      description: Un doute suffit. Il n'est pas nécessaire de proposer une correction.
+    validations:
+      required: true

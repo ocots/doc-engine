@@ -21,7 +21,7 @@ from pathlib import Path
 
 ENGINE = Path(__file__).resolve().parents[1]
 STYLE = ENGINE / "example/render/ocots-style"
-FOLDERS = ["assembler", "docs", "lean", "render", "tests", "views"]
+FOLDERS = ["assembler", "docs", "lean", "publication", "render", "tests", "views"]
 NOT_COPIED = shutil.ignore_patterns(".git", "__pycache__", ".DS_Store")
 
 

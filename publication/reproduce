@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# Runs again what this work claims: the commands of REPRODUCE.md, one part or all of them, then
+# a summary. Written by ocots/doc-engine (publication/reproduce); reproduction/parts.txt says
+# which parts there are.
+#
+#   ./reproduce            everything
+#   ./reproduce lean       the proofs in Lean
+#   ./reproduce code       the computations (the notebooks of the practical works)
+#
+#   --yes      accept the downloads without being asked
+#   --strict   a part that is skipped is a failure (for a continuous integration)
+#
+# Nothing is installed on the machine: a tool that is missing is named, and its part skipped.
+# Exit code: 0 when nothing differs, 1 when a part fails, 2 for a wrong command.
+
+set -uo pipefail
+cd "$(dirname "$0")" || exit 2
+PARTS=reproduction/parts.txt
+TAB="$(printf '\t')"
+export GKSwstype="${GKSwstype:-100}"  # the plots of Julia, without a screen
+
+case "${LC_ALL:-${LANG:-}}" in fr*) FR=1 ;; *) FR=0 ;; esac
+say() { if [ "$FR" = 1 ]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi; }
+
+usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; }
+
+yes=0 strict=0 want=""
+for arg in "$@"; do
+  case "$arg" in
+    --yes) yes=1 ;;
+    --strict) strict=1 ;;
+    -h|--help) usage; exit 0 ;;
+    lean|code) want="$want $arg" ;;
+    *) say "Unknown: $arg (lean, code, --yes, --strict)" "Inconnu : $arg (lean, code, --yes, --strict)" >&2; exit 2 ;;
+  esac
+done
+
+summary="" failed=0 skipped=0 found=0
+# record <what> <state: ok, differs, skipped> <seconds> <why>
+record() {
+  local state="$2"
+  case "$state" in
+    ok) state=$(say "reproduced" "reproduit") ;;
+    differs) state=$(say "DIFFERS" "DIFFÈRE"); failed=1 ;;
+    skipped) state=$(say "skipped" "non fait"); skipped=1 ;;
+  esac
+  summary="$summary$(printf '  %-22s %-12s %5s s   %s' "$1" "$state" "$3" "$4")
+"
+}
+
+run() { printf '\n$ %s\n' "$*"; "$@"; }
+
+# accept <what it downloads>: asked once per part, before anything starts
+accept() {
+  [ -z "$1" ] && return 0
+  say "Download: $1" "Téléchargement : $1"
+  [ "$yes" = 1 ] && return 0
+  if [ ! -t 0 ]; then return 1; fi
+  if [ "$FR" = 1 ]; then printf 'Continuer ? [o/N] '; else printf 'Continue? [y/N] '; fi
+  read -r answer || return 1
+  case "$answer" in [oOyY]*) return 0 ;; *) return 1 ;; esac
+}
+refused() { say "download not accepted (--yes accepts it)" "téléchargement non accepté (--yes l'accepte)"; }
+
+# lean <uses Mathlib: mathlib or -> <download>
+lean() {
+  local start=$SECONDS
+  if ! command -v lake >/dev/null 2>&1; then
+    record lean skipped 0 "$(say "Lean is not installed: https://github.com/leanprover/elan" "Lean n'est pas installé : https://github.com/leanprover/elan")"
+    return
+  fi
+  local compiled=lean/.lake/packages/mathlib/.lake/build
+  if [ "$1" = mathlib ] && [ ! -d "$compiled" ]; then
+    accept "$2" || { record lean skipped 0 "$(refused)"; return; }
+  fi
+  if ( cd lean || exit 1
+       if [ "$1" = mathlib ]; then run lake exe cache get || exit 1; fi
+       run lake build && run lake env lean ../reproduction/check.lean ); then
+    record lean ok $((SECONDS - start)) ""
+  else
+    record lean differs $((SECONDS - start)) "$(say "see the messages above" "voir les messages ci-dessus")"
+  fi
+}
+
+# the Julia to use for a channel of juliaup (1.10.11), in the array JULIA; none: status 1.
+# `julia +<channel>` alone could install it: it is used only when juliaup already has it.
+find_julia() {
+  local minor="${1%.*}"
+  case "$1" in *.*.*) ;; *) minor="$1" ;; esac
+  if command -v juliaup >/dev/null 2>&1 && juliaup status 2>/dev/null | awk '{for (i = 1; i <= NF; i++) print $i}' | grep -qxF "$1"; then
+    JULIA=(julia "+$1"); return 0
+  fi
+  command -v julia >/dev/null 2>&1 || return 1
+  case "$(julia --version 2>/dev/null)" in "julia version $minor."*) JULIA=(julia); return 0 ;; esac
+  return 1
+}
+
+# notebook <language> <name> <version>
+notebook() {
+  local start=$SECONDS
+  if [ "$1" = julia ]; then
+    if ! find_julia "$3"; then
+      record "$2" skipped 0 "$(say "Julia $3 is not installed: https://julialang.org/install" "Julia $3 n'est pas installé : https://julialang.org/install")"
+      return
+    fi
+    run "${JULIA[@]}" "--project=tp/$2" -e 'using Pkg; Pkg.instantiate()' \
+      && run "${JULIA[@]}" "--project=tp/$2" "reproduction/$2.jl"
+  else
+    if ! python3 -c "import sys; sys.exit(sys.version_info < tuple(map(int, '$3'.split('.'))))" 2>/dev/null; then
+      record "$2" skipped 0 "$(say "Python $3 or later is not installed" "Python $3 ou plus récent n'est pas installé")"
+      return
+    fi
+    local env="reproduction/.venv/$2"
+    run python3 -m venv "$env" \
+      && if [ -f "tp/$2/requirements.txt" ]; then run "$env/bin/python" -m pip install --quiet --disable-pip-version-check -r "tp/$2/requirements.txt"; fi \
+      && run "$env/bin/python" "reproduction/$2.py"
+  fi
+  # shellcheck disable=SC2181  # the status of one of the two chains above
+  if [ $? = 0 ]; then record "$2" ok $((SECONDS - start)) ""
+  else record "$2" differs $((SECONDS - start)) "$(say "see the messages above" "voir les messages ci-dessus")"; fi
+}
+
+wanted() { [ -z "$want" ] || case "$want " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+
+accepted=""
+while IFS="$TAB" read -r part a b c <&3; do
+  case "$part" in ""|"#"*) continue ;; esac
+  wanted "$part" || continue
+  found=1
+  printf '\n== %s\n' "$part ${b:+$([ "$part" = code ] && echo "$b")}"
+  case "$part" in
+    lean) lean "$a" "$b" ;;
+    code)
+      if [ -z "$accepted" ]; then
+        if accept "$(say "the packages of the practical works" "les paquets des travaux pratiques")"; then accepted=yes; else accepted=no; fi
+      fi
+      if [ "$accepted" = yes ]; then notebook "$a" "$b" "$c"; else record "$b" skipped 0 "$(refused)"; fi ;;
+  esac
+done 3<"$PARTS"
+
+if [ "$found" = 0 ]; then
+  say "This work has no part:$want" "Ce travail n'a pas la partie :$want" >&2; exit 2
+fi
+echo; say "Summary" "Bilan"
+printf '%s' "$summary"
+[ "$failed" = 1 ] && exit 1
+[ "$strict" = 1 ] && [ "$skipped" = 1 ] && exit 1
+exit 0

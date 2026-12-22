@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import console  # noqa: E402
 from assembler import activities, engine, lean  # noqa: E402
 from assembler import status as work_status  # noqa: E402
+from assembler.contribute import Means  # noqa: E402
 from assembler.figures import unused_files  # noqa: E402
 from assembler.lang import NATIVE, words  # noqa: E402
 from assembler.license import load as load_license  # noqa: E402
@@ -150,6 +151,8 @@ def main(argv=None) -> int:
     warnings += warns
     lean_status = lean.load_status(args.lean)
     lean_links, errs = lean.link(tree.bricks, lean_status)
+    about.means = Means(lean=bool(lean_links), models=any(b.of for b in tree.bricks),
+                        code=any(f["kind"] == "tp" for f in tree.files))
     errors += errs + (lean.check_library(lean_status) if lean_status else [])
     if args.edition == "dev":  # the rules of the writing conventions, for the review build
         from assembler.conventions import check as conventions
@@ -190,7 +193,9 @@ def main(argv=None) -> int:
         shared.activities = activities.markdown(
             games, tree, lang["names"], lang["strings"], meta.get("division", "section"))
         shared.formalisation = lean.page_markdown(tree, lean_links, lean_status, lang["strings"],
-                                                  decisions.get("site"))
+                                                  decisions.get("site"),
+                                                  meta.get("repository", ""),
+                                                  meta["language"], meta["original-language"])
     for w in warnings:
         console.warning(f"{w}")
     for e in errors:

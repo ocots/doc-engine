@@ -13,6 +13,20 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## v0.3.0 — 2026-12-22
+
+### Added
+
+- The publication gives a reader what is needed to redo the work (`reproduce.py`, for ocots/agent-rules#13): the sources of the Lean library (`lean/`), the page `REPRODUCE.md` (one per language), the script `./reproduce`, and a workflow that runs it on every publication, from a fresh clone. What the last full run took is written in `content/metadata.toml`, `[reproduce.lean]` and `[reproduce.code]`; without it, the page says that it was not measured.
+- Issue forms in the public repository, in the language of the work: an error, a Lean statement that differs from the text, a result not reproduced, a question or a suggestion.
+- **Visible change**: the message to the readers, with a direct link to the issue forms of the public repository, is generated: home page, pages "Formalisation" and "How this course is made", title page of the PDF, README. A repository that wrote it in `about` (`content/metadata.toml`) removes it there.
+
+### Fixed
+
+- **Visible change**: the page "How this course is made" said that the sources of the course are public. It now says what the public repository holds, and that the sources of the text are not in it.
+
+---
+
 ## v0.2.0 — 2026-12-22
 
 ### Added

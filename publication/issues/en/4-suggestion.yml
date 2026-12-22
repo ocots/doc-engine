@@ -1,0 +1,19 @@
+name: A question or a suggestion
+description: An unclear passage, another proof, a model, a counter-model.
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The one shown on the home page of the site and at the start of the PDF.
+  - type: input
+    id: place
+    attributes:
+      label: Where
+      description: The page or the number, if it is about a passage.
+  - type: textarea
+    id: what
+    attributes:
+      label: Your question or your idea
+    validations:
+      required: true
