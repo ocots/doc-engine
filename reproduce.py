@@ -23,7 +23,8 @@ be computed is what the last full run took, in content/metadata.toml, each key o
     download = "500 MB"
     disk = "7 GB"
 
-A part without it says that it was not measured.
+A part without it says that it was not measured. Those of Lean are taken with Lean itself
+already installed, and the page says so.
 """
 
 from __future__ import annotations
@@ -85,6 +86,8 @@ WORDS = {
         "machine-unknown": "machine not stated", "date-unknown": "an unknown date",
         "time": "{} in all", "download": "{} to download", "disk": "{} on the disk",
         "not-measured": "Not measured yet.",
+        "lean-itself": " Lean itself was already installed: elan downloads it the first time, "
+                       "in addition.",
         "limits": "What cannot be reproduced",
         "limits-text": "The PDF and the site themselves: the sources of the text are not published. "
                        "The text is whole in both.",
@@ -133,6 +136,8 @@ WORDS = {
         "machine-unknown": "machine non précisée", "date-unknown": "date inconnue",
         "time": "{} en tout", "download": "{} à télécharger", "disk": "{} sur le disque",
         "not-measured": "Pas encore mesuré.",
+        "lean-itself": " Lean lui-même était déjà installé : elan le télécharge la première fois, "
+                       "en plus.",
         "limits": "Ce qu'on ne peut pas reproduire",
         "limits-text": "Le PDF et le site eux-mêmes : les sources du texte ne sont pas publiées. Le "
                        "texte est en entier dans les deux.",
@@ -353,7 +358,7 @@ def lean_part(tree: Path, statements: list[dict], measured: dict | None, w: dict
                        "lake env lean ../reproduction/check.lean"]),
             f"**{w['expect']}.** " + w["lean-expect"].format(
                 axioms=", ".join(f"`{a}`" for a in ADMITTED)), "",
-            f"**{w['cost']}.** {cost(measured, w)}", ""]
+            f"**{w['cost']}.** {cost(measured, w)}" + (w["lean-itself"] if measured else ""), ""]
 
 
 def code_part(tree: Path, notebooks: list[dict], measured: dict | None, w: dict) -> list[str]:

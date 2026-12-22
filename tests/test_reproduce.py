@@ -103,7 +103,8 @@ class TestTree(Tree):
 
     def test_the_cost_is_measured_or_said_not_to_be(self):
         page = (self.tree / "REPRODUCE.md").read_text()
-        self.assertIn("Measured on 2026-01-01 (a laptop): 2 min in all, 500 MB to download.", page)
+        self.assertIn("Measured on 2026-01-01 (a laptop): 2 min in all, 500 MB to download. "
+                      "Lean itself was already installed", page)
         self.assertIn("Not measured yet.", page)  # the computations
 
     def test_the_page_has_every_command_of_the_script(self):
