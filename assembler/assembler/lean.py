@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from . import contribute
 from .models import models_of, role
 from .resources import markdown_text, table_cell
 from .tree import STATEMENTS, Brick, Tree, Warning_
@@ -82,16 +83,22 @@ def unlinked_modules(bricks: list[Brick], status: dict | None) -> list[str]:
 
 
 def page_markdown(tree: Tree, links: dict[str, dict], status: dict | None, strings: dict,
-                  shown: dict | None = None) -> str:
+                  shown: dict | None = None, repository: str = "",
+                  language: str = "en", original: str | None = None) -> str:
     """The page "Formalisation" of the site: per chapter, the statements linked to Lean and the
     models (models.py), their declarations and their state; then, per hypothesis named, the
-    counter-models. Empty (no page) without any; `shown` is what the site shows."""
+    counter-models. Empty (no page) without any; `shown` is what the site shows. With a public
+    repository, it says how to compile the proofs again and how to contribute (contribute.py)."""
     bricks = [b for b in tree.bricks if not (shown and shown[b.label].omit)]
     if not (links or any(b.of for b in bricks)):
         return ""
     out = [strings["lean-page-intro"].format(
         lean=status["toolchain"].split(":")[-1], mathlib=status["mathlib"],
         axioms=", ".join(f"`{a}`" for a in ADMITTED)), ""] if links else []
+    if links:
+        out += [contribute.words(language)["caveat"], ""]
+        if repository:
+            out += [contribute.reproduce_link(repository, language, original or language), ""]
     for f in tree.files:
         # what can be linked: the statements and the definitions, not the other bricks
         statements = [b for b in bricks if b.file == f["file"] and b.kind in STATEMENTS]
@@ -114,7 +121,7 @@ def page_markdown(tree: Tree, links: dict[str, dict], status: dict | None, strin
             out += [strings["lean-page-hypotheses"], "",
                     *_table([strings[f"lean-page-{c}"]
                              for c in ("statement", "hypothesis", "counter-model")], rows)]
-    return "\n".join(out)
+    return "\n".join([*out, contribute.message(repository, language)])
 
 
 def _table(head: list[str], rows: list[list[str]]) -> list[str]:

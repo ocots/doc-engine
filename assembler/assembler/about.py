@@ -8,6 +8,7 @@ porte que ce qui est propre au cours, calculé depuis les sources et non recopi�
 - les versions épinglées, lues dans les pointeurs des sous-modules conventions/ et
   template/ (un tag vX.Y.Z quand le pointeur est dessus, le commit sinon) ;
 - le dépôt public, déjà déclaré dans content/metadata.toml (repository) ;
+- ce qu'un lecteur peut vérifier et comment contribuer (contribute.py) ;
 - un court texte libre, facultatif (metadata.toml : about, traduisible comme le titre).
 
 Le poly n'a pas d'avant-propos : une ligne de notice au bas de sa page de titre
@@ -24,6 +25,9 @@ import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+
+from . import contribute
+from .contribute import Means
 
 TAG = re.compile(r"^v\d+\.\d+\.\d+$")
 COMMON_PAGE = "comment-cest-fait.md"
@@ -48,9 +52,9 @@ WORDS = {
                     "et chaque modification est relue et validée par l'auteur — les "
                     "pull requests du dépôt en gardent la trace.",
         "repo": "Le dépôt",
-        "repo-text": "Les sources de ce cours sont publiques : [{repo}]({url}). C'est "
-                     "là qu'ouvrir une issue pour signaler une erreur, en précisant si "
-                     "possible la page et la section concernées.",
+        "repo-text": "Le dépôt public [{repo}]({url}) contient de quoi lire, vérifier et "
+                     "refaire ce travail. Les sources du texte n'y sont pas : le texte est en "
+                     "entier dans le PDF et sur le site.",
         "notice": "Comment ce cours est fait : rédaction assistée d'un agent, relue par "
                   "l'auteur — <{url}>",
     },
@@ -69,9 +73,9 @@ WORDS = {
                     "and validated by the author — the pull requests of the repository "
                     "keep track of it.",
         "repo": "The repository",
-        "repo-text": "The sources of this course are public: [{repo}]({url}). This is "
-                     "where to open an issue to report a mistake, with the page and "
-                     "section concerned if possible.",
+        "repo-text": "The public repository [{repo}]({url}) holds what you need to read, "
+                     "check and redo this work. The sources of the text are not there: the "
+                     "text is whole in the PDF and on the site.",
         "notice": "How this course is made: written with the assistance of an agent, "
                   "proofread by the author — <{url}>",
     },
@@ -97,6 +101,7 @@ class About:
     site: str                # the published site, "" when undeclared
     free: str                # the free text of the course (metadata.toml: about), if any
     td_notice: bool = False  # the pinned template knows \notice in a tutorial (#127)
+    means: Means = Means()   # what a reader can check (set once the tree is read)
 
 
 def _git(cwd: Path, *args: str) -> str | None:
@@ -129,8 +134,10 @@ def common_link(about: About) -> str:
     return CONVENTIONS_REPO
 
 
-def page_markdown(about: About, language: str) -> str:
-    """The body of the page (its title is in the front matter), in one language."""
+def page_markdown(about: About, language: str, original: str | None = None,
+                  lean_page: str = "Formalisation") -> str:
+    """The body of the page (its title is in the front matter), in one language. `original` is
+    the language of the course (by default, this one)."""
     w = _words(language)
     out = []
     if about.conventions or about.template:
@@ -147,7 +154,9 @@ def page_markdown(about: About, language: str) -> str:
     if about.repository:
         out += [f"## {w['repo']}", "",
                 w["repo-text"].format(repo=about.repository,
-                                      url=f"https://github.com/{about.repository}"), ""]
+                                      url=f"https://github.com/{about.repository}"), "",
+                contribute.section(about.repository, language, original or language, about.means,
+                                   lean_page)]
     if about.free.strip():
         out += [about.free.strip(), ""]
     return "\n".join(out).rstrip() + "\n"
@@ -163,7 +172,9 @@ def notice(about: About, language: str, original: str) -> str:
         return ""
     if about.site and language != original:
         base = f"{base}/{language}"
-    return w["notice"].format(url=f"{base}/apropos.html" if about.site else base)
+    line = w["notice"].format(url=f"{base}/apropos.html" if about.site else base)
+    invitation = contribute.notice(about.repository, language)
+    return f"{line}. {invitation}" if invitation else line
 
 
 def knows_notice(root: Path, carrier: str) -> bool:

@@ -42,7 +42,9 @@ class TestPageMarkdown(unittest.TestCase):
     def test_le_depot_et_le_signalement(self):
         page = page_markdown(about(), "fr")
         self.assertIn("[org/cours](https://github.com/org/cours)", page)
-        self.assertIn("signaler une erreur", page)
+        self.assertIn("[Ouvrez une issue](https://github.com/org/cours/issues/new/choose)", page)
+        # regression: the page said that the sources of the text are public (OPN5)
+        self.assertNotIn("sources de ce cours sont publiques", page)
 
     def test_le_texte_libre_du_cours(self):
         self.assertIn("texte libre", page_markdown(about(free="un texte libre"), "fr"))
@@ -52,7 +54,7 @@ class TestPageMarkdown(unittest.TestCase):
         page = page_markdown(about(), "en")
         self.assertIn("How it is written", page)
         self.assertIn("proofread", page)
-        self.assertIn("report a mistake", page)
+        self.assertIn("[Open an issue](https://github.com/org/cours/issues/new/choose)", page)
 
     def test_la_ponctuation_de_chaque_langue(self):
         # l'espace avant les deux-points est française : pas dans la page anglaise
