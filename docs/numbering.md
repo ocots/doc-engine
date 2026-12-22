@@ -112,7 +112,7 @@ Dans l'ordre du cours : les parties et leurs chapitres, puis les TD et les TP.
 | `lang.alternates[].name` | texte | son nom, dans cette langue |
 | `lang.alternates[].prefix` | texte | le chemin d'une page vers la même page dans cette langue |
 
-## `lean`, `index`, `citations` : facultatifs
+## `lean`, `index`, `citations`, `activities` : facultatifs
 
 | Champ | Type | Sens |
 |---|---|---|
@@ -127,6 +127,16 @@ Dans l'ordre du cours : les parties et leurs chapitres, puis les TD et les TP.
 | `index[].definition` | booléen | la notion y est définie |
 | `index[].words` | liste | d'autres mots pour la recherche : les synonymes et les clés de tri |
 | `citations` | objet, facultatif | clé d'une référence citée -> son numéro ; le texte des références est dans `references.json` |
+| `activities` | liste, facultatif | les activités qui ont un titre dans cette langue (`assembler/activities.py`) |
+| `activities[].name` | texte | son nom, celui de ses fichiers |
+| `activities[].about` | texte | le label de l'énoncé qu'elle fait travailler |
+| `activities[].type` | texte | `manipulate`, `play` ou `quiz` |
+| `activities[].minutes` | entier | sa durée |
+| `activities[].title` | texte | son titre |
+| `activities[].summary` | texte | son résumé |
+| `activities[].page` | texte | sa page du site |
+| `activities[].image` | texte | sa vignette |
+| `activities[].url` | texte, facultatif | son adresse complète, pour le PDF ; absente si `metadata.toml` n'a pas `site` |
 
 ## Changer le format
 

@@ -97,6 +97,20 @@ Une phrase avant l'exercice.""")
     write("content/figures/essai.ojs", 'FileAttachment("essai.csv")\n')
     write("data/essai.csv", "x,y\n0,0\n")
     write("code/experiments/essai.jl", "# écrit data/essai.csv\n")
+    # une activité ; la page et la vignette existent, le chapitre la place
+    change("content/metadata.toml", 'pdf = "poly"', 'pdf = "poly"\nsite = "https://exemple.org/cours"')
+    write("content/activities.toml", """[[activity]]
+name = "atelier"
+about = "def:objet"
+type = "manipulate"
+minutes = 5
+title = { fr = "L'atelier", en = "The workshop" }
+summary = { fr = "On règle.", en = "Try it." }
+""")
+    write("render/activites/atelier.html", "")
+    write("render/activites/atelier.svg", "")
+    change("content/1-chap/chap.qmd", "Une phrase avant le théorème,",
+           '::: {activity="atelier"}\nOn peut essayer.\n:::\n\nUne phrase avant le théorème,')
     write("out/internal/lean/status.json", json.dumps(LEAN))
 
 

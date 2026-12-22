@@ -67,6 +67,7 @@ CATEGORY = {k: "statement" for k in STATEMENTS} | {
 DOCUMENTS = ("td", "tp")
 # The attribute of a div of a tutorial that includes an exercise of the course.
 INCLUDE = "exercise"
+ACTIVITY = "activity"
 # A brick that belongs to another one: its attribute, its kind.
 ATTACHED = {"proof-of": "proof", "solution-of": "solution"}
 # The class of the divs of an exercise that answer it: its solution.
@@ -149,6 +150,7 @@ class Tree:
     # file -> the sequence of its blocks, for the rules of the conventions (conventions.py):
     # ("brick", label), ("text", ""), ("header", label), ("ignore", "P5 reason")
     flow: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
+    activities: dict[str, str] = field(default_factory=dict)  # placed in the text -> file
 
 
 # ---------------------------------------------------------------- pandoc AST
@@ -207,6 +209,14 @@ def walk(node, visit):
 
 def is_answer(node) -> bool:
     return isinstance(node, dict) and node.get("t") == "Div" and ANSWER in attr(node)[1]
+
+
+def activities_in(fragment) -> list[str]:
+    """The activities placed in a fragment (assembler/activities.py), in order."""
+    found: list[str] = []
+    walk(fragment, lambda n: found.append(attr(n)[2][ACTIVITY])
+         if n.get("t") == "Div" and ACTIVITY in attr(n)[2] else None)
+    return found
 
 
 def answers_in(fragment) -> list:
@@ -467,6 +477,7 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
     bricks: list[Brick] = []
     loose_refs: dict[str, set[str]] = {}
     flows: dict[str, list[tuple[str, str]]] = {}
+    placed: dict[str, str] = {}
 
     def add(entry: Entry):
         if entry.label in entries:
@@ -512,7 +523,8 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
             elif b["t"] == "RawBlock" and IGNORE_RE.search(b["c"][1]):
                 m = IGNORE_RE.search(b["c"][1])
                 flow.append(("ignore", f"{m.group(1)} {m.group(2)}".strip()))
-            elif brick_kind(b)[0] is None and b["t"] != "RawBlock":
+            elif (brick_kind(b)[0] is None and b["t"] != "RawBlock"
+                  and not activities_in(b)):  # an activity is on the site only: no text
                 flow.append(("text", ""))
             if b["t"] == "Header" and is_td:
                 ident, _, _ = attr(b)
@@ -562,6 +574,15 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
                     raise AssemblyError(f"{f['file']}: the part header must be {f['label']}")
                 continue
 
+            for name in activities_in(b):
+                if b["t"] != "Div" or attr(b)[2].get(ACTIVITY) != name:
+                    raise AssemblyError(f"{f['file']}: activity {name}: placed between the "
+                                        "blocks of a chapter, not inside one")
+                if not b["c"][1]:
+                    raise AssemblyError(f"{f['file']}: activity {name}: a sentence must bring it")
+                if name in placed:
+                    raise AssemblyError(f"{f['file']}: activity {name}: placed twice")
+                placed[name] = f["file"]
             kind, label = brick_kind(b)
             if kind is None and b["t"] == "Div" and INCLUDE in attr(b)[2]:
                 target = attr(b)[2][INCLUDE]
@@ -689,7 +710,7 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
             c.update(counts)
 
     models.check(bricks)
-    return Tree(bricks, entries, files, loose_refs, flows)
+    return Tree(bricks, entries, files, loose_refs, flows, placed)
 
 
 def _labels_of_drafts(root: Path, structure: dict, asts: dict) -> set[str]:

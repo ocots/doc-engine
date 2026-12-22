@@ -298,6 +298,19 @@
    }
   ]
  },
+ "activities": [
+  {
+   "name": "atelier",
+   "about": "def:objet",
+   "type": "manipulate",
+   "minutes": 5,
+   "title": "L'atelier",
+   "summary": "On règle.",
+   "page": "activites/atelier.html",
+   "image": "activites/atelier.svg",
+   "url": "https://exemple.org/cours/activites/atelier.html"
+  }
+ ],
  "index": [
   {
    "entry": "Objet",

@@ -32,6 +32,10 @@ A statement linked to Lean (its declarations were checked by the build) gets a b
 on the site, a block "Explorer" with its declarations, the lean-note of the brick, its proof
 and its models (examples with of="..."); in the PDF, what its view says (lean): nothing, a mark in its title, or this mark and an entry of
 the appendix "Formalisation in Lean".
+
+An activity placed in a chapter (::: {activity="name"}, assembler/activities.py) is its
+sentence and its card on the site, a footnote in a PDF, and a note on the first slide of the
+statement it is about.
 ]]
 
 local is_latex = quarto.doc.is_format("latex")
@@ -80,6 +84,7 @@ local in_poly = false        -- the poly (LaTeX): the solutions at the end
 local poly_chapters = false  -- the poly is divided in chapters: a table of contents under each
 local solutions_printed = false
 local course_files = {}
+local activities = pandoc.List()  -- numbering.json: the activities of this language
 local index_used = false     -- at least one .idx/.idxdef entry in the poly
 local citations = {}         -- key of a reference -> its number in the course
 local references = nil       -- the blocks of the bibliography (references.json)
@@ -1642,6 +1647,12 @@ local function beamer_inner(blocks)
     elseif b.t == "Div" and b.classes:includes("ocots-opening") then
       out:extend(wrap(latexb("\\vfill\\begin{center}\\large"), beamer_inner(b.content),
                       latexb("\\end{center}\\vfill")))
+    elseif b.t == "Div" and b.classes:includes("ocots-activities") then
+      -- a footnote without a mark: it is about the slide
+      local note = pandoc.List({ latex("{\\renewcommand{\\thefootnote}{}\\footnotetext{") })
+      note:extend(b.content[1].content)
+      note:insert(latex("}}"))
+      out:insert(pandoc.Plain(note))
     elseif b.t == "Div" and b.classes:includes("ocots-proof-poly") then
       out:insert(pandoc.Para({ pandoc.Emph(pandoc.utils.stringify(b)) }))
     elseif b.t == "Div" and b.classes:includes("ocots-slide-brick") then
@@ -1690,7 +1701,9 @@ local function beamer_blocks(blocks)
       local crumb, title = "", pandoc.List()
       for _, x in ipairs(b.content) do
         if x.t == "Span" and x.classes:includes("ocots-slide-crumb") then
-          crumb = inlines_to_latex(x.content)
+          crumb = inlines_to_latex(x.content) .. crumb
+        elseif x.t == "Span" and x.classes:includes("ocots-slide-activities") then
+          crumb = crumb .. (crumb ~= "" and "\\quad " or "") .. inlines_to_latex(x.content)
         elseif x.t == "Span" and x.classes:includes("ocots-bonus") then
           title:insert(latex("\\hfill{\\normalsize\\emphB{" .. inlines_to_latex(x.content) .. "}}"))
         else
@@ -1706,6 +1719,131 @@ local function beamer_blocks(blocks)
       end
       out:extend(beamer_inner({ b }))
     end
+  end
+  close()
+  return out
+end
+
+---------------------------------------------------------------- activities
+
+local function escape_html(s)
+  return (s:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;"))
+end
+
+local function activity_card(a)
+  return html('<a class="activite dans-le-cours" href="' .. a.page .. '"><img src="' .. a.image
+    .. '" alt=""><span class="activite-corps"><span class="activite-type"><b>'
+    .. escape_html(S["activity-" .. a.type]) .. "</b> · " .. string.format("%d", a.minutes) .. " min</span>"
+    .. '<span class="activite-titre">' .. escape_html(a.title) .. "</span>"
+    .. '<span class="activite-resume">' .. escape_html(a.summary) .. "</span></span></a>")
+end
+
+-- A title is plain text (« Atelier ε–N »); pdflatex has no Greek letter outside a formula.
+local GREEK = { ["α"] = "alpha", ["β"] = "beta", ["γ"] = "gamma", ["δ"] = "delta",
+  ["ε"] = "varepsilon", ["ζ"] = "zeta", ["η"] = "eta", ["θ"] = "theta", ["ι"] = "iota",
+  ["κ"] = "kappa", ["λ"] = "lambda", ["μ"] = "mu", ["ν"] = "nu", ["ξ"] = "xi", ["π"] = "pi",
+  ["ρ"] = "rho", ["σ"] = "sigma", ["τ"] = "tau", ["υ"] = "upsilon", ["φ"] = "varphi",
+  ["χ"] = "chi", ["ψ"] = "psi", ["ω"] = "omega", ["Γ"] = "Gamma", ["Δ"] = "Delta",
+  ["Θ"] = "Theta", ["Λ"] = "Lambda", ["Ξ"] = "Xi", ["Π"] = "Pi", ["Σ"] = "Sigma",
+  ["Φ"] = "Phi", ["Ψ"] = "Psi", ["Ω"] = "Omega" }
+
+local function title_inlines(title)
+  if is_html then return pandoc.List({ pandoc.Str(title) }) end
+  local out, text = pandoc.List(), ""
+  for _, code in utf8.codes(title) do
+    local c = utf8.char(code)
+    if GREEK[c] then
+      if text ~= "" then out:insert(pandoc.Str(text)) end
+      out:insert(pandoc.Math("InlineMath", "\\" .. GREEK[c]))
+      text = ""
+    else
+      text = text .. c
+    end
+  end
+  if text ~= "" then out:insert(pandoc.Str(text)) end
+  return out
+end
+
+-- « À faire sur le site : Atelier ε–N, https://… » ; on paper the address is printed, on a
+-- slide the title is the link.
+local function activity_note(list, printed)
+  local out = pandoc.List({ pandoc.Str(S["activity-note"]), pandoc.Space() })
+  for i, a in ipairs(list) do
+    if i > 1 then out:extend({ pandoc.Str(","), pandoc.Space() }) end
+    local title = title_inlines(a.title)
+    local address = is_html and a.page or a.url
+    if printed or not address then
+      out:extend(title)
+      if address then out:extend({ pandoc.Str(","), pandoc.Space(), pandoc.Link(address, address) }) end
+    else
+      out:insert(pandoc.Link(title, address, "", is_html and { target = "_blank" } or {}))
+    end
+  end
+  out:insert(pandoc.Str("."))
+  return out
+end
+
+-- Where a footnote goes: the paragraph before the activity, in its section, whatever the
+-- boxes between them; not a paragraph that ends with a displayed equation.
+local function paragraph_before(blocks)
+  for i = #blocks, 1, -1 do
+    local b = blocks[i]
+    if b.t == "Header" then return nil end
+    if b.t == "Para" then
+      local last = b.content[#b.content]
+      if last and last.t == "Math" and last.mathtype == "DisplayMath" then return nil end
+      return b
+    end
+  end
+end
+
+local function place_activities(blocks)
+  local out = pandoc.List()
+  for _, b in ipairs(blocks) do
+    local name = b.t == "Div" and b.attributes["activity"]
+    if not name then
+      out:insert(b)
+    else
+      local a = activities:find_if(function(x) return x.name == name end)
+      if a and is_html then
+        local content = pandoc.List(b.content)
+        content:insert(activity_card(a))
+        out:insert(pandoc.Div(content, { id = "activite-" .. name, class = "activite-bloc" }))
+      elseif a and is_latex then
+        local note, before = activity_note({ a }, true), paragraph_before(out)
+        if before then before.content:insert(pandoc.Note({ pandoc.Para(note) }))
+        else out:insert(pandoc.Para(note)) end
+      end  -- not in this language, or a notebook: nothing
+    end
+  end
+  return out
+end
+
+-- The slides: the note on the first slide that shows the statement, at its end in HTML.
+local function slides_with_activities(blocks)
+  local out, slide, noted = pandoc.List(), pandoc.List(), {}
+  local function close()
+    local here = pandoc.List()
+    pandoc.Div(slide):walk({ Div = function(d)
+      for _, a in ipairs(activities) do
+        if a.about == d.identifier and not noted[a.name] then
+          noted[a.name] = true
+          here:insert(a)
+        end
+      end
+    end })
+    out:extend(slide)
+    if #here > 0 and is_latex and slide[1].t == "Header" then
+      -- in PDF, on the line of the section, above the title: a full slide has no room below
+      slide[1].content:insert(pandoc.Span(activity_note(here), { class = "ocots-slide-activities" }))
+    elseif #here > 0 then
+      out:insert(pandoc.Div({ pandoc.Para(activity_note(here)) }, { class = "ocots-activities" }))
+    end
+    slide = pandoc.List()
+  end
+  for _, b in ipairs(blocks) do
+    if b.t == "Header" or b.t == "HorizontalRule" then close() end
+    slide:insert(b)
   end
   close()
   return out
@@ -1794,7 +1932,12 @@ local function Pandoc(doc)
     end
     doc.blocks = blocks
   end
-  if view == "slides" then doc.blocks = slide_blocks(doc.blocks) end
+  activities = pandoc.List(numbering.activities or {})
+  if view == "slides" then
+    doc.blocks = slides_with_activities(slide_blocks(doc.blocks))
+  else
+    doc.blocks = place_activities(doc.blocks)
+  end
   if view == "slides" and is_latex then doc.blocks = beamer_blocks(doc.blocks) end
   if is_ipynb and meta["ocots-macros"] then
     notebook_macros = read_macros(pandoc.utils.stringify(meta["ocots-macros"]))

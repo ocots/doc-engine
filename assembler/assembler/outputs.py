@@ -70,6 +70,8 @@ def write_assembly(out: Path, tree: Tree, views: dict[str, View],
         numbering["lean"] = lean_setting
     if lang:
         numbering["lang"] = lang
+    if resources and resources.activity_list:
+        numbering["activities"] = resources.activity_list
     if resources and resources.marks:  # the entries of the index, for the search of the site
         numbering["index"] = index_entries(resources.marks)
     if resources and resources.references.document:  # the number of each reference cited
@@ -354,6 +356,7 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
     # the notations, the bibliography and the index of the course (resources.py), in the order
     # of the PDF; a course without one of them has no page for it
     for name, key, text in (
+            ("activites", "activities", shared.activities),
             ("notations", "notations", shared.notations),
             ("bibliographie", "references",
              "::: {#refs}\n:::\n" if shared.references.numbers else ""),
@@ -366,6 +369,8 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
             front = {"title": strings[key], "ocots-view": "site", "ocots-page": f"{name}.html"}
             if key == "index":  # its entries are in the search one by one (search_index.py)
                 front["search"] = False
+            if key == "activities":  # the table of contents lists them, unfolded
+                front["toc-expand"] = True
             _page(render / f"{name}.qmd", front, [], tail=text + "\n")
     # the dev edition (the review build) adds the style guide, generated from the design
     # tokens by `ocots-style styleguide` (tools/build.py)
