@@ -70,6 +70,14 @@ class TestActivities(unittest.TestCase):
         self.assertNotIn("On peut essayer", tex)
         self.assertNotIn("activite-corps", tex)
 
+    def test_a_greek_letter_of_a_title_is_a_formula_in_the_pdf(self):
+        root = self.assembled(declared=DECLARED.replace("L’atelier & co", "Atelier ε–N"))
+        for page in ("poly.qmd", "slides.qmd"):  # pdflatex stops on a bare ε
+            tex = render(root, page, "latex")
+            self.assertIn(r"Atelier \(\varepsilon\)--N", tex)
+            self.assertNotIn("ε", tex)
+        self.assertIn("Atelier ε–N", render(root, "chap-un.qmd", "html"))
+
     def test_no_paragraph_before_a_sentence(self):
         # just after a heading, there is no paragraph to carry the note
         tex = render(self.assembled(before="Une phrase avant la définition."), "poly.qmd", "latex")

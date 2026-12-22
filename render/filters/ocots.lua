@@ -1736,13 +1736,39 @@ local function activity_card(a)
     .. '<span class="activite-resume">' .. escape_html(a.summary) .. "</span></span></a>")
 end
 
+-- A title is plain text (« Atelier ε–N »); pdflatex has no Greek letter outside a formula.
+local GREEK = { ["α"] = "alpha", ["β"] = "beta", ["γ"] = "gamma", ["δ"] = "delta",
+  ["ε"] = "varepsilon", ["ζ"] = "zeta", ["η"] = "eta", ["θ"] = "theta", ["ι"] = "iota",
+  ["κ"] = "kappa", ["λ"] = "lambda", ["μ"] = "mu", ["ν"] = "nu", ["ξ"] = "xi", ["π"] = "pi",
+  ["ρ"] = "rho", ["σ"] = "sigma", ["τ"] = "tau", ["υ"] = "upsilon", ["φ"] = "varphi",
+  ["χ"] = "chi", ["ψ"] = "psi", ["ω"] = "omega", ["Γ"] = "Gamma", ["Δ"] = "Delta",
+  ["Θ"] = "Theta", ["Λ"] = "Lambda", ["Ξ"] = "Xi", ["Π"] = "Pi", ["Σ"] = "Sigma",
+  ["Φ"] = "Phi", ["Ψ"] = "Psi", ["Ω"] = "Omega" }
+
+local function title_inlines(title)
+  if is_html then return pandoc.List({ pandoc.Str(title) }) end
+  local out, text = pandoc.List(), ""
+  for _, code in utf8.codes(title) do
+    local c = utf8.char(code)
+    if GREEK[c] then
+      if text ~= "" then out:insert(pandoc.Str(text)) end
+      out:insert(pandoc.Math("InlineMath", "\\" .. GREEK[c]))
+      text = ""
+    else
+      text = text .. c
+    end
+  end
+  if text ~= "" then out:insert(pandoc.Str(text)) end
+  return out
+end
+
 -- « À faire sur le site : Atelier ε–N, https://… » ; on paper the address is printed, on a
 -- slide the title is the link.
 local function activity_note(list, printed)
   local out = pandoc.List({ pandoc.Str(S["activity-note"]), pandoc.Space() })
   for i, a in ipairs(list) do
     if i > 1 then out:extend({ pandoc.Str(","), pandoc.Space() }) end
-    local title = pandoc.List({ pandoc.Str(a.title) })
+    local title = title_inlines(a.title)
     local address = is_html and a.page or a.url
     if printed or not address then
       out:extend(title)
