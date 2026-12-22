@@ -49,7 +49,7 @@ PREFIXES = {
     "cor": ("corollary", "Corollary", "theorem"),
     "lem": ("lemma", "Lemma", "theorem"),
     "rem": ("remark", "Remark", "remark"),
-    "ex": ("example", "Example", "example"),
+    "exa": ("example", "Example", "example"),
     "fig": ("figure", "Figure", "figure"),
     "exo": ("exercise", "Exercise", "exercise"),
     "p": ("prose", "", None),
@@ -111,6 +111,11 @@ class Brick:
     figure: dict | None = None  # for a figure: its files (see figures.py)
     lean: list[str] = field(default_factory=list)  # Lean declarations of a statement
     lean_note: bool = False     # a lean-note child div
+    # an example attached to a statement, and the hypotheses a statement names (models.py)
+    of: str | None = None
+    drops: str | None = None
+    place: str | None = None
+    hypotheses: dict[str, str] = field(default_factory=dict)
 
     @property
     def category(self) -> str:
@@ -118,7 +123,7 @@ class Brick:
 
     @property
     def numbered(self) -> bool:
-        return self.kind in NUMBERED
+        return self.kind in NUMBERED and self.place != "collection"
 
 
 @dataclass
@@ -266,6 +271,8 @@ def brick_kind(block: dict) -> tuple[str | None, str | None]:
     prefix = ident.split(":", 1)[0] if ":" in ident else None
     if prefix in PREFIXES:
         return PREFIXES[prefix][0], ident
+    if prefix == "ex":  # the prefix of an example until v0.1.0: not to be left out silently
+        raise AssemblyError(f"{ident}: an example is exa:..., an exercise exo:...")
     return None, None
 
 
@@ -323,8 +330,9 @@ def translated(file: str, language: str) -> str:
 
 
 def skeleton(blocks: list) -> list[str]:
-    """What a translation keeps: headers, bricks and their variants, labelled equations,
-    inclusions of exercises, in order."""
+    """What a translation keeps: headers, bricks with their variants, their Lean declarations and
+    their models, labelled equations, inclusions of exercises, in order."""
+    from . import models
     out: list[str] = []
     for b in blocks:
         if b["t"] == "Header":
@@ -334,7 +342,11 @@ def skeleton(blocks: list) -> list[str]:
         if kind:
             _, variants = split_brick(b, label)
             n = len(answers_in(b))
-            out.append(f"{label} ({', '.join(variants)})" + (f" answers={n}" if n else ""))
+            # what attaches the examples to the statements is the same in every language
+            keys = [f"{k}={attr(b)[2][k]}" for k in ("lean", *models.KEYS) if k in attr(b)[2]]
+            keys += [f"hyp={name}" for name in models.hypotheses(b, label)]
+            out.append(" ".join([f"{label} ({', '.join(variants)})",
+                                 *([f"answers={n}"] if n else []), *keys]))
         elif b["t"] == "Div" and INCLUDE in attr(b)[2]:
             out.append(f"{INCLUDE} {attr(b)[2][INCLUDE]}")
         out += [f"equation {e}" for e in equation_labels(b)]
@@ -367,6 +379,7 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
     "chapter" (a course: \\chapter in LaTeX, its headers ## are its sections). The files
     may be grouped in parts ([[part]]) or stand at the top level ([[section]]).
     """
+    from . import models
     from .lang import NAMES
     names = names or NAMES["en"]
     if division not in ("section", "chapter"):
@@ -593,7 +606,16 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
             if (kind == "solution" and not f.get("with_solutions", True)
                     and label.split(":", 1)[1] not in published_solutions):
                 continue  # not in this edition: the students' one
-            flow.append(("brick", label))
+            model = models.attachment(b, kind, label)
+            collected = model.get("place") == "collection"
+            hyps = models.hypotheses(b, label)
+            if hyps and kind not in STATEMENTS:
+                raise AssemblyError(f"{label}: only a statement names its hypotheses (.hyp)")
+            if collected and equation_labels(b):
+                raise AssemblyError(f"{label}: an example of the collection takes no number, nor "
+                                    "do its equations: no \\label in it")
+            if not collected:  # the collection is not in the text
+                flow.append(("brick", label))
             title, variants = split_brick(b, label)
             for blocks_ in variants.values():
                 if any(brick_kind(x)[0] for x in blocks_):
@@ -617,8 +639,9 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
                 variants = dict.fromkeys(renderings)
             lean = attr(b)[2].get("lean", "").split()
             lean_note = LEAN_NOTE in variants
-            if (lean or lean_note) and kind not in STATEMENTS:
-                raise AssemblyError(f"{label}: only a statement can be linked to Lean")
+            if (lean or lean_note) and kind not in STATEMENTS and not model:
+                raise AssemblyError(f"{label}: only a statement, or a model of one (of=...), can "
+                                    "be linked to Lean")
             if lean_note and not lean:
                 raise AssemblyError(f"{label}: a {LEAN_NOTE} without lean declarations")
             for name in lean:
@@ -631,7 +654,8 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
                           title=stringify(title), refs=refs,
                           target=label.split(":", 1)[1] if kind in ("proof", "solution")
                           else None,
-                          figure=figure, lean=lean, lean_note=lean_note)
+                          figure=figure, lean=lean, lean_note=lean_note, of=model.get("of"),
+                          drops=model.get("drops"), place=model.get("place"), hypotheses=hyps)
             bricks.append(brick)
             # its answers: the brick of its solution, when this edition has it
             if answers and (f.get("with_solutions", True)
@@ -640,7 +664,7 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
                 bricks.append(Brick(f"solution:{label}", "solution", f["file"], page,
                                     section_label, ["full"],
                                     refs={"full": cited_labels(answers)}, target=label))
-            if kind in NUMBERED:
+            if brick.numbered:
                 kind_, _, counter = PREFIXES[label.split(":", 1)[0]]
                 name = names[kind_]
                 c[counter] += 1
@@ -664,6 +688,7 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
             c.update(saved)
             c.update(counts)
 
+    models.check(bricks)
     return Tree(bricks, entries, files, loose_refs, flows)
 
 

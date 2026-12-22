@@ -182,6 +182,8 @@ def main(argv=None) -> int:
         shared.index = course_resources.index_markdown(shared.marks, lang["strings"]["symbols"])
         shared.notations = course_resources.notations_markdown(
             entries, lang["strings"]["notations-intro"]) if entries else ""
+        shared.formalisation = lean.page_markdown(tree, lean_links, lean_status, lang["strings"],
+                                                  decisions.get("site"))
     for w in warnings:
         console.warning(f"{w}")
     for e in errors:

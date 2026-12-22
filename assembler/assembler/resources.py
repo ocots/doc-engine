@@ -41,6 +41,12 @@ def _table_math(text: str) -> str:
     return text.replace("\\|", "\\Vert ").replace("|", "\\vert ")
 
 
+def table_cell(text: str) -> str:
+    """Plain text, with its mathematics, in a cell of a pipe table."""
+    parts = markdown_text(text).split("$")
+    return "$".join(_table_math(p) if i % 2 else p for i, p in enumerate(parts))
+
+
 def notations_markdown(entries: list[dict], intro: str = "") -> str:
     """The page of notations: the groups of the PDF, in the same order, a table each."""
     groups: dict[str, list[dict]] = {}
@@ -50,9 +56,7 @@ def notations_markdown(entries: list[dict], intro: str = "") -> str:
     for group, rows in groups.items():
         out += [f"## {markdown_text(group)}", "", "::: {.ocots-notations}", "| | |", "|:---|:-------|"]
         for row in rows:
-            parts = markdown_text(row["description"]).split("$")
-            description = "$".join(_table_math(p) if i % 2 else p for i, p in enumerate(parts))
-            out.append(f"| ${_table_math(row['symbol'])}$ | {description} |")
+            out.append(f"| ${_table_math(row['symbol'])}$ | {table_cell(row['description'])} |")
         out += [":::", ""]
     return "\n".join(out)
 
@@ -245,3 +249,4 @@ class Resources:
     index: str = ""
     marks: list[Mark] = field(default_factory=list)
     notations: str = ""
+    formalisation: str = ""  # lean.py

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE language>
+<!-- A minimal Lean 4 syntax for the code drawers of the site (pandoc has none):
+     comments, doc comments, strings, keywords, tactics, and the sorts. -->
+<language name="Lean" version="1" kateversion="5.0" section="Sources" extensions="*.lean"
+          mimetype="text/x-lean" author="tools of this repository" license="MIT">
+  <highlighting>
+    <list name="keywords">
+      <item>theorem</item><item>lemma</item><item>def</item><item>abbrev</item>
+      <item>example</item><item>instance</item><item>structure</item><item>class</item>
+      <item>inductive</item><item>where</item><item>extends</item><item>deriving</item>
+      <item>namespace</item><item>section</item><item>end</item><item>open</item>
+      <item>variable</item><item>universe</item><item>noncomputable</item><item>private</item>
+      <item>protected</item><item>import</item><item>fun</item><item>let</item><item>have</item>
+      <item>show</item><item>from</item><item>by</item><item>match</item><item>with</item>
+      <item>if</item><item>then</item><item>else</item><item>do</item><item>in</item>
+      <item>at</item><item>calc</item><item>mutual</item><item>axiom</item><item>attribute</item>
+    </list>
+    <list name="tactics">
+      <item>exact</item><item>refine</item><item>apply</item><item>intro</item>
+      <item>intros</item><item>rintro</item><item>obtain</item><item>rcases</item>
+      <item>cases</item><item>induction</item><item>rw</item><item>rwa</item><item>simp</item>
+      <item>simpa</item><item>dsimp</item><item>ext</item><item>subst</item>
+      <item>constructor</item><item>use</item><item>exists</item><item>rfl</item>
+      <item>linarith</item><item>nlinarith</item><item>ring</item><item>field_simp</item>
+      <item>norm_num</item><item>positivity</item><item>gcongr</item><item>omega</item>
+      <item>congr</item><item>congrArg</item><item>funext</item><item>specialize</item>
+      <item>sorry</item><item>admit</item><item>trivial</item><item>aesop</item>
+      <item>filter_upwards</item><item>conv</item><item>change</item><item>unfold</item>
+    </list>
+    <contexts>
+      <context name="Normal" attribute="Normal Text" lineEndContext="#stay">
+        <StringDetect attribute="Doc" context="DocComment" String="/--"/>
+        <StringDetect attribute="Doc" context="DocComment" String="/-!"/>
+        <Detect2Chars attribute="Comment" context="BlockComment" char="/" char1="-"/>
+        <Detect2Chars attribute="Comment" context="LineComment" char="-" char1="-"/>
+        <DetectChar attribute="String" context="String" char="&quot;"/>
+        <keyword attribute="Keyword" context="#stay" String="keywords"/>
+        <keyword attribute="Function" context="#stay" String="tactics"/>
+        <RegExpr attribute="DataType" context="#stay" String="\b(Prop|Type|Sort)\b"/>
+        <RegExpr attribute="Constant" context="#stay" String="`[A-Za-z_][A-Za-z0-9_.']*"/>
+        <Int attribute="DecVal" context="#stay"/>
+      </context>
+      <context name="LineComment" attribute="Comment" lineEndContext="#pop"/>
+      <context name="BlockComment" attribute="Comment" lineEndContext="#stay">
+        <Detect2Chars attribute="Comment" context="#pop" char="-" char1="/"/>
+        <Detect2Chars attribute="Comment" context="BlockComment" char="/" char1="-"/>
+      </context>
+      <context name="DocComment" attribute="Doc" lineEndContext="#stay">
+        <Detect2Chars attribute="Doc" context="#pop" char="-" char1="/"/>
+      </context>
+      <context name="String" attribute="String" lineEndContext="#stay">
+        <Detect2Chars attribute="String" context="#stay" char="\" char1="&quot;"/>
+        <DetectChar attribute="String" context="#pop" char="&quot;"/>
+      </context>
+    </contexts>
+    <itemDatas>
+      <itemData name="Normal Text" defStyleNum="dsNormal"/>
+      <itemData name="Keyword" defStyleNum="dsKeyword"/>
+      <itemData name="Function" defStyleNum="dsFunction"/>
+      <itemData name="DataType" defStyleNum="dsDataType"/>
+      <itemData name="Constant" defStyleNum="dsConstant"/>
+      <itemData name="DecVal" defStyleNum="dsDecVal"/>
+      <itemData name="String" defStyleNum="dsString"/>
+      <itemData name="Comment" defStyleNum="dsComment"/>
+      <itemData name="Doc" defStyleNum="dsDocumentation"/>
+    </itemDatas>
+  </highlighting>
+  <general>
+    <comments>
+      <comment name="singleLine" start="--"/>
+      <comment name="multiLine" start="/-" end="-/"/>
+    </comments>
+    <keywords casesensitive="1" additionalDeliminator="'"/>
+  </general>
+</language>

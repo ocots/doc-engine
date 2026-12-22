@@ -28,8 +28,11 @@ class El {
 const panel = new El(), field = new El();
 class Fuse {
   constructor(docs) { this.docs = docs; }
+  add(doc) { this.docs.push(doc); }
   search(query, options) {
-    const found = this.docs.map((item) => ({ item }));
+    // « x » trouve tout ; sinon, le texte exact
+    const found = this.docs.filter((d) => query === "x" || d.text.includes(query))
+      .map((item) => ({ item }));
     return options.limit > 0 ? found.slice(0, options.limit) : found;
   }
 }
@@ -40,7 +43,19 @@ vm.runInNewContext(code, {
   document: { documentElement: { lang: "fr" }, body: {}, createElement: () => new El(),
               querySelector: (s) => (s === ".aa-Panel" ? panel : field) },
 });
-const engine = new Fuse(input.docs);
+const engine = new Fuse([]);
+input.docs.forEach((d) => engine.add(d));
+if (input.query) {
+  console.log(JSON.stringify(engine.search(input.query, { limit: 50 })
+    .map((r) => [r.item.id, r.item.text])));
+  process.exit();
+}
+if (input.words) {
+  const box = { window: {} };
+  vm.runInNewContext(code, box);
+  console.log(JSON.stringify(input.words.map((ws) => ws.map(box.ocotsSearch.root))));
+  process.exit();
+}
 const search = (e) => e.search("x", { limit: input.limit || 50 }).map((r) => r.item.id);
 const out = { first: search(engine) };
 const bar = panel.firstChild;
@@ -98,6 +113,46 @@ class TestRecherche(unittest.TestCase):
 
     def test_un_seul_support_pas_de_filtre(self):
         self.assertTrue(self.run_script(docs=[doc("a", "Cours"), doc("b")])["hidden"])
+
+    def query(self, query: str, *texts: str) -> list:
+        docs = [{**doc(str(i), "Cours"), "section": "", "text": t} for i, t in enumerate(texts)]
+        return self.run_script(docs=docs, query=query)
+
+    def test_les_formes_d_un_meme_mot(self):
+        families = [
+            ["converge", "convergente", "convergence", "Convergentes", "converger", "converging"],
+            ["croissante", "croissance", "croissant"], ["majorée", "majorant", "majorer"],
+            ["borne", "bornée", "bornés"], ["continue", "continuité", "continuous", "continuity"],
+            ["dérivée", "dérivable", "derivee", "derivative"], ["unique", "unicité"],
+            ["limite", "limites", "limit"], ["suite", "suites"], ["monotone", "monotonie"],
+            ["orthogonal", "orthogonaux"], ["bounded", "bound", "boundedness"],
+            ["increasing", "increase", "increases"], ["définie", "définition", "defined"]]
+        for words, roots in zip(families, self.run_script(words=families), strict=True):
+            self.assertEqual(len(set(roots)), 1, f"{words} -> {roots}")
+
+    def test_des_mots_differents_restent_differents(self):
+        pairs = [["norme", "normal"], ["croissante", "décroissante"], ["suite", "suivant"],
+                 ["converge", "converse"], ["variable", "variété"], ["limite", "linéaire"],
+                 ["minorée", "majorée"], ["point", "pointillé"]]
+        for words, (a, b) in zip(pairs, self.run_script(words=pairs), strict=True):
+            self.assertNotEqual(a, b, words)
+
+    def test_une_autre_forme_est_trouvee_et_marquee_apres_le_mot_exact(self):
+        self.assertEqual(self.query("convergente", "La suite converge.", "Une suite convergente."),
+                         [["1", "Une suite convergente."],
+                          ["0", "La suite <mark class='search-match'>converge</mark>."]])
+
+    def test_tous_les_mots_sont_demandes_sauf_les_petits(self):
+        texts = ("La suite converge.", "Une série converge.")
+        self.assertEqual([i for i, _ in self.query("convergence de la suite", *texts)], ["0"])
+        self.assertEqual(self.query("de la", "Rien ici."), [])
+
+    def test_l_extrait_d_un_long_texte_est_court(self):
+        text = "avant " * 100 + "elle converge " + "après " * 100
+        [[_, shown]] = self.query("convergence", text)
+        self.assertIn("<mark class='search-match'>converge</mark>", shown)
+        self.assertLess(len(shown), 330)
+        self.assertTrue(shown.endswith("…"))
 
 
 if __name__ == "__main__":

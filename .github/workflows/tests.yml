@@ -25,3 +25,22 @@ jobs:
           version: "1.6.36"
       - run: python3 -m unittest discover -s bin/tests
       - run: bin/test
+
+  # ./build lean on a small Lean project without Mathlib (tests/lean): the other job skips it
+  lean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: tests/lean
+          auto-config: false
+          build: true
+          use-mathlib-cache: false
+      - run: python3 -m unittest -v tests.test_lean_project
+        env:
+          OCOTS_NEED_LEAN: "1"

@@ -52,7 +52,12 @@ def entries(assembly: Path) -> list[dict]:
     files = {f.get("file"): f for f in numbering.get("files", [])}
     template = numbering.get("lang", {}).get("strings", {}).get("search-alias", "")
     out = []
-    for label, brick in numbering.get("bricks", {}).items():
+    bricks = numbering.get("bricks", {})
+    for label, brick in bricks.items():
+        if brick.get("place") == "collection":
+            out.append(_collected(label, brick, bricks[brick["of"]], labels[brick["of"]],
+                                  numbering["lang"]["strings"], files))
+            continue
         entry = labels.get(label)
         if brick.get("kind") not in BOXES or not entry or not entry.get("number"):
             continue
@@ -69,6 +74,24 @@ def entries(assembly: Path) -> list[dict]:
             "rank": STATEMENT,
         })
     return out + index_entries(numbering, out)
+
+
+def _collected(label: str, brick: dict, target: dict, entry: dict, strings: dict,
+               files: dict) -> dict:
+    """L'entrée d'un modèle ou contre-modèle de la collection : sans numéro, il a le nom de son
+    rôle et de son énoncé ; son ancre est dans le bloc « Explorer » de celui-ci."""
+    drops = brick.get("drops")
+    name = (strings["counter-model"].format(hypothesis=target["hypotheses"][drops]) if drops
+            else strings["model"])
+    title = brick.get("title") or ""
+    return {
+        "objectID": OBJECT_PREFIX + label,
+        "href": f"{brick['page']}#{label}",
+        "title": files.get(entry.get("file"), {}).get("title") or brick["page"],
+        "section": f"{name} ({entry['name']} {entry['number']})" + (f" — {title}" if title else ""),
+        "text": html.escape(title or name, quote=False),
+        "rank": STATEMENT,
+    }
 
 
 def index_entries(numbering: dict, statements: list[dict]) -> list[dict]:

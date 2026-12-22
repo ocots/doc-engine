@@ -79,6 +79,9 @@ def read_slides(root: Path, tree: Tree) -> tuple[dict[str, dict[str, str | None]
                     if b_ is None or b_.kind in ("proof", "solution"):
                         errors.append(f"{name}: {target} is not a brick of this edition "
                                       "(a proof comes with its statement: proof=...)")
+                    elif b_.place == "collection":
+                        errors.append(f"{name}: {target} is in the collection, on the site only "
+                                      '(place="prose" puts it in the text)')
                     elif target in included:
                         errors.append(f"{name}: {target} is included twice")
                     elif b["c"][1]:

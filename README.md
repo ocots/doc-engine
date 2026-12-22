@@ -33,12 +33,32 @@ personal-data = true    # ./build test and the publication refuse personal data
 
 Every key is required: a check is off because the file says so, never because a line was forgotten. The Julia of the notebooks is not a step: a practical work declares its languages.
 
+### Models and counter-models
+
+A statement names the hypotheses that a counter-model may drop; an example says what it is for the statement:
+
+```markdown
+::: {#thm:monotone lean="Suites.monotone_bornee_converge"}
+Every [increasing]{.hyp name="increasing"} and [bounded]{.hyp name="bounded"} sequence converges.
+:::
+
+::: {#exa:integers of="thm:monotone" drops="bounded" place="collection" lean="Suites.integers"}
+### The integers
+The sequence $u_n = n$ is increasing, but it is not bounded: it diverges.
+:::
+```
+
+- `of` alone is a model; with `drops`, a counter-model, without that hypothesis. The build checks that both exist, in the same file.
+- `place="prose"` (default): an ordinary example of the text, also in the block "Explorer" of its statement. `place="collection"`: in this block and on the page "Formalisation" only, without a number.
+- `lean` is optional: the declaration must be a named theorem, not an `example`. Whether it says the same thing as the text is for the review.
+
 ## Layout
 
 | Here | What it is |
 |---|---|
 | `build.py`, `settings.py`, `assembler/`, `console.py`, `check_numbering.py`, `search_index.py`, `publish.py`, `tikz2svg.sh` | the commands and the assembler |
 | `render/` | the pandoc filter, the LaTeX templates, the scripts of the pages |
+| `lean/query.lean` | the status of the declarations of a Lean library, for `./build lean` |
 | `views/` | the default views |
 | `docs/numbering.md` | the format of `numbering.json`, read by the filter, the search and the checks |
 | `example/` | a minimal host repository |
@@ -53,7 +73,9 @@ git submodule update --init
 bin/test
 ```
 
-It needs Python 3.11 or later and Quarto; tests that need a missing tool (node) are skipped. `bin/test --keep` leaves the host repository, to look at it or run its `./build`.
+It needs Python 3.11 or later and Quarto; tests that need a missing tool (node, the Lean toolchain of `tests/lean`) are skipped, and nothing is installed. `bin/test --keep` leaves the host repository, to look at it or run its `./build`.
+
+These tests are not run again by the repositories that use the engine: `./build test` checks there what depends on the repository (its style sheets and Quarto files, its personal data, its languages, its computations and proofs).
 
 ## License
 
