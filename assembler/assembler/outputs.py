@@ -230,11 +230,15 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
     if language == meta.get("original-language", language) or not journal.exists():
         journal = root / "content/journal.md"
     untranslated = f"::: {{.callout-note .ocots-untranslated}}\n{strings['untranslated']}\n:::"
-    pdf_status = poly_status = ""
+    pdf_status = poly_status = td_notice = ""
     if status and hasattr(status, "year"):  # a course
         site_url = meta.get("site", "").rstrip("/")
         journal_url = f"{site_url}/journal.html" if site_url else ""
-        pdf_status = status.markdown(journal_url)
+        # a tutorial has it in the foot of its first page (\notice of latex-template), and
+        # not under its title, when the pinned template can (#127)
+        if journal_url and about is not None and about.td_notice:
+            td_notice = status.journal(journal_url)
+        pdf_status = status.markdown("" if td_notice else journal_url)
         # the poly prints it on its title page, under the year: its date (\version of
         # latex-template, v1.21.0)
         poly_status = status.markdown(journal_url, year=False)
@@ -452,7 +456,7 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
         elif d["view"] == "slides":
             _slides_document(render, d, meta, title, authors)
         else:
-            _td_document(render, d, meta, names, pdf_status)
+            _td_document(render, d, meta, names, pdf_status, td_notice)
     assembly.mkdir(parents=True, exist_ok=True)
     (assembly / "documents.json").write_text(json.dumps(
         [{k: v for k, v in d.items() if k != "td"} for d in documents], indent=1))
@@ -597,8 +601,10 @@ def _td_links(f: dict, documents: list[dict], strings: dict) -> list[tuple[str, 
     return links
 
 
-def _td_document(render: Path, d: dict, meta: dict, names: dict, status: str = ""):
-    """The PDF of a tutorial (class ocots-td): its statement, or with its solutions."""
+def _td_document(render: Path, d: dict, meta: dict, names: dict, status: str = "",
+                 notice: str = ""):
+    """The PDF of a tutorial (class ocots-td): its statement, or with its solutions. The
+    status is under its title, the notice in the foot of its first page."""
     f = d["td"]
     title = f"{names['td']} {f['number']} — {f.get('title', '')}"
     front = ["---", f"title: {_yaml_str(title)}",
@@ -609,6 +615,7 @@ def _td_document(render: Path, d: dict, meta: dict, names: dict, status: str = "
              *([f"institution: {meta['institution']}"] if meta.get("institution") else []),
              f"solutions: {'inline' if d['view'] == 'td-corrige' else 'none'}",
              *([f"work-status: {_yaml_str(status)}"] if status else []),
+             *([f"notice: {_yaml_str(notice)}"] if notice else []),
              f"ocots-view: {d['view']}",
              f"ocots-files: {json.dumps(d['files'])}",
              "format:", "  pdf:", "    template: templates/td.latex",

@@ -70,8 +70,12 @@ class CourseStatus:
         if self.year and year:
             parts.append(f"{w['year']} {self.year}")
         if journal_link:
-            parts.append(f"[{w['journal']}]({journal_link})")
+            parts.append(self.journal(journal_link))
         return " · ".join(parts)
+
+    def journal(self, link: str) -> str:
+        """The link to the changelog, on its own: the foot of the first page of a tutorial."""
+        return f"[{WORDS[self.language]['journal']}]({link})"
 
 
 def compute(meta: dict, version: str | None, after: str | None,

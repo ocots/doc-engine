@@ -169,6 +169,48 @@ class TestTd(unittest.TestCase):
         self.assertIn("\\begin{exercise}[label=exo:premier, note={Exercice 1.1.1 du poly}]", tex)
         self.assertNotIn("Réponse", tex)
 
+    def journal(self, known: bool, page: str) -> str:
+        """L'en-tête d'un TD d'un cours qui a un site, avec un template qui connaît ou non
+        la notice des TD."""
+        def change(content):
+            meta = content / "metadata.toml"
+            meta.write_text('site = "https://org.github.io/cours"\n' + meta.read_text())
+            if known:
+                carrier = content.parent / "template/tex/carrier/ocots-carrier-article.sty"
+                carrier.parent.mkdir(parents=True)
+                carrier.write_text("\\newcommand{\\notice}[1]{}\n")
+        root = assemble("dev", change)
+        try:
+            return (root / "render" / page).read_text().split("\n---\n")[0]
+        finally:
+            shutil.rmtree(root)
+
+    def test_le_journal_dans_le_pied_de_page(self):
+        # #127 : le lien quitte la ligne sous le titre, dans l'énoncé et dans le corrigé
+        link = "[journal des versions](https://org.github.io/cours/journal.html)"
+        for page in ("td-1-enonce.qmd", "td-1-corrige.qmd"):
+            front = self.journal(True, page)
+            self.assertIn(f'\nnotice: "{link}"', front)
+            status = next(l for l in front.splitlines() if l.startswith("work-status:"))
+            self.assertNotIn("journal", status)
+            self.assertIn("2026-2027", status)
+
+    def test_le_journal_reste_sous_le_titre_sans_notice(self):
+        front = self.journal(False, "td-1-enonce.qmd")
+        self.assertNotIn("\nnotice:", front)
+        self.assertRegex(front, r"work-status: .*journal des versions")
+
+    def test_le_gabarit_pose_la_notice_avant_le_titre(self):
+        tpl = Path(__file__).parents[2] / "render/templates/td.latex"
+
+        def run(*meta):
+            return subprocess.run(["quarto", "pandoc", "-f", "markdown", "-t", "latex", "-s",
+                                   "--template", str(tpl), "-M", "title=T", *meta],
+                                  input="x", capture_output=True, text=True, check=True).stdout
+        self.assertIn("\\notice{NOTICECHECK}\n", run("-M", "notice=NOTICECHECK")
+                      .partition("\\maketitle")[0])
+        self.assertNotIn("\\notice", run())
+
     def test_le_corrige_apres_chaque_question(self):
         tex = render(Cours.root("dev"), "td-1-corrige.qmd", "latex")
         self.assertRegex(tex, r"(?s)Montrer que \\\(\\abs\{x\} \\ge x\\\)\.\s*\\end\{question\}"

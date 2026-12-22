@@ -27,6 +27,13 @@ class TestVersion(unittest.TestCase):
         self.assertEqual(status.markdown("j.html", year=False),
                          "**Version 0.1.0** · [journal des versions](j.html)")
 
+    def test_le_journal_seul(self):
+        # le pied de la première page d'un TD (#127)
+        status, _, _ = compute(META, "0.1.0", "v0.1.0", JOURNAL)
+        self.assertEqual(status.journal("j.html"), "[journal des versions](j.html)")
+        status, _, _ = compute(META | {"language": "en"}, "0.1.0", "v0.1.0", JOURNAL)
+        self.assertEqual(status.journal("j.html"), "[changelog](j.html)")
+
     def test_la_version_en_pastille(self):
         # l'accueil du site : la version dans une pastille, la suite après (revue de style)
         status, _, _ = compute(META, "0.1.0", "v0.1.0", JOURNAL)

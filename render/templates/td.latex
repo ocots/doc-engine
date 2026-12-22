@@ -66,6 +66,10 @@ $if(year)$
 \date{$year$}
 $endif$
 \discipline{$discipline$}
+$if(notice)$
+% le lien vers le journal des versions, dans le pied de la première page
+\notice{$notice$}
+$endif$
 
 \begin{document}
 \maketitle

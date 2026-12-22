@@ -530,27 +530,109 @@ def python_version(python: str) -> str:
     return r.stdout.strip()
 
 
+# A practical work with a pyproject.toml has the exact versions of its packages, indirect ones
+# included, in uv.lock (#125), as Manifest.toml does for Julia. Its environment is made from
+# the lock by uv; a requirements.txt alone is still accepted (above).
+PYTHON_LOCK = ("pyproject.toml", "uv.lock")
+# the environment files of each language, that the archives of the other one do not hold
+PYTHON_FILES = {*PYTHON_LOCK, "requirements.txt"}
+JULIA_FILES = {"Project.toml", "Manifest.toml"}
+_checked_locks: set[Path] = set()  # checked once per run
+
+
+def python_locked(folder: Path) -> bool:
+    """Whether a practical work locks its packages; two sources of them are refused."""
+    if not (folder / "pyproject.toml").exists():
+        return False
+    if (folder / "requirements.txt").exists():
+        raise BuildError(f"{folder.relative_to(ROOT)}: pyproject.toml and requirements.txt: keep "
+                         "pyproject.toml (the archive gets a requirements.txt made from uv.lock)")
+    return True
+
+
+def need_uv(folder: Path) -> None:
+    """No fallback without uv: pip would not install the versions of the lock."""
+    if shutil.which("uv") is None:
+        raise BuildError(f"{folder.relative_to(ROOT)} has a uv.lock and uv is not installed: "
+                         "curl -LsSf https://astral.sh/uv/install.sh | sh (or: brew install uv)")
+
+
+def check_python_lock(folder: Path) -> None:
+    """The lock exists, follows pyproject.toml, and has what Quarto needs."""
+    if folder in _checked_locks:
+        return
+    need_uv(folder)
+    where = folder.relative_to(ROOT)
+    lock = folder / "uv.lock"
+    if not lock.exists():
+        raise BuildError(f"{where}: no uv.lock: ./build lock")
+    try:
+        run(["uv", "lock", "--check", "-q", "--project", str(folder)])
+    except BuildError as e:
+        raise BuildError(f"{where}: uv.lock does not follow pyproject.toml (or uv cannot check "
+                         f"it, see above): ./build lock ({e})") from e
+    names = {p["name"] for p in tomllib.loads(lock.read_text()).get("package", [])}
+    missing = [p for p in PYTHON_BASE if p not in names]
+    if missing:
+        raise BuildError(f"{where}: pyproject.toml has no {', '.join(missing)}, which Quarto needs: "
+                         f"uv add --dev --project {where} {' '.join(missing)}")
+    _checked_locks.add(folder)
+
+
+def lock_python(upgrade: bool = False) -> None:
+    """./build lock: write the uv.lock of every practical work that has a pyproject.toml. The
+    versions already locked stay, unless --upgrade."""
+    folders = [f.parent for f in sorted((ROOT / "content").rglob("pyproject.toml"))
+               if ".venv" not in f.parts]
+    if not folders:
+        say("lock: no practical work with a pyproject.toml")
+    for folder in folders:
+        need_uv(folder)
+        run(["uv", "lock", "-q", *(["--upgrade"] if upgrade else []), "--project", str(folder)])
+        step(f"lock: {(folder / 'uv.lock').relative_to(ROOT)}")
+
+
+def export_requirements(folder: Path, target: Path) -> None:
+    """The requirements.txt of the archive, for those who do not have uv: the versions of the
+    lock, without the tools of the author (the group dev: Jupyter)."""
+    r = subprocess.run(["uv", "export", "-q", "--frozen", "--no-dev", "--no-emit-project",
+                        "--no-hashes", "--no-annotate", "--no-header", "--project", str(folder)],
+                       env=ENV, capture_output=True, text=True, check=False)
+    if r.returncode != 0:
+        raise BuildError(f"{folder.relative_to(ROOT)}: uv export failed: {r.stderr.strip()}")
+    target.write_text("# Généré depuis uv.lock : ne pas modifier.\n" + r.stdout)
+
+
 def python_env(folder: Path) -> str:
     """The Python of the environment of a practical work (Jupyter, ipykernel and its
     requirements.txt), created in the store on the first use and shared afterwards.
 
     Nothing is installed in the Python of the machine (it may be managed by the system,
-    PEP 668). The tool is uv when it is there, `python -m venv` otherwise. The folder's
+    PEP 668). With a uv.lock, uv installs exactly its versions; otherwise the tool is uv
+    when it is there, `python -m venv` if not. The folder's
     .used is touched at every build: `./build prune` removes what is not used any more.
     """
     base = ENV.get("OCOTS_PYTHON", ENV.get("QUARTO_PYTHON", sys.executable))
-    requirements = python_requirements(folder)
+    locked = python_locked(folder)
+    if locked:
+        check_python_lock(folder)
+        requirements = ["uv.lock", (folder / "uv.lock").read_text()]
+    else:
+        requirements = python_requirements(folder)
     env = PYTHON_STORE / python_env_key(requirements, python_version(base))
     python = env / "bin" / "python"
     if not (env / ".ready").exists():
         shutil.rmtree(env, ignore_errors=True)  # an installation that did not end
         env.parent.mkdir(parents=True, exist_ok=True)
-        step(f"python: creating the environment {env.name}"
-             f" ({', '.join([*PYTHON_BASE, *requirements])})")
-        packages = [*PYTHON_BASE, *requirements]
+        packages = [f"{folder.relative_to(ROOT)}/uv.lock"] if locked \
+            else [*PYTHON_BASE, *requirements]
+        step(f"python: creating the environment {env.name} ({', '.join(packages)})")
         reqfile = folder / "requirements.txt"
         try:
-            if shutil.which("uv"):
+            if locked:
+                run(["uv", "sync", "-q", "--frozen", "--no-install-project", "--python", base,
+                     "--project", str(folder)], env={"UV_PROJECT_ENVIRONMENT": str(env)})
+            elif shutil.which("uv"):
                 run(["uv", "venv", "-q", "--python", base, str(env)])
                 run(["uv", "pip", "install", "-q", "--python", str(python), *PYTHON_BASE,
                      *(["-r", str(reqfile)] if requirements else [])])
@@ -561,7 +643,8 @@ def python_env(folder: Path) -> str:
         except BuildError as e:
             shutil.rmtree(env, ignore_errors=True)
             raise BuildError(f"python: the environment of {folder.relative_to(ROOT)} cannot be "
-                             f"created, check its requirements.txt ({e})") from e
+                             f"created, check its {'uv.lock' if locked else 'requirements.txt'} "
+                             f"({e})") from e
         (env / ".ready").write_text("\n".join(packages) + "\n")
     (env / ".used").touch()
     return str(python)
@@ -642,14 +725,17 @@ def build_tp(drafts: bool = False, language: str | None = None) -> None:
         rendered.unlink()
         source = ROOT / "content" / doc["folder"]
         # the environment of the other languages is not in the archive (#47): the Julia
-        # project for a Python notebook, the requirements for a Julia one
-        other = {"Project.toml", "Manifest.toml"} if doc.get("proglang") == "python" \
-            else {"requirements.txt"} if doc.get("proglang") == "julia" else set()
+        # project for a Python notebook, the Python files for a Julia one
+        python = doc.get("proglang") == "python"
+        other = JULIA_FILES if python else PYTHON_FILES if doc.get("proglang") == "julia" else set()
         for f in sorted(source.rglob("*")):
-            if f.is_file() and f.suffix != ".qmd" and f.name not in other:
+            if (f.is_file() and f.suffix != ".qmd" and f.name not in other
+                    and ".venv" not in f.relative_to(source).parts):
                 target = folder / f.relative_to(source)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(f, target)
+        if python and python_locked(source):
+            export_requirements(source, folder / "requirements.txt")
         archive = shutil.make_archive(str(out / notebook), "zip", out, notebook)
         step(f"tp ({edition} edition): {folder.relative_to(ROOT)}/{notebook}.ipynb, "
             f"{Path(archive).relative_to(ROOT)} ({time.time() - t:.0f} s)")
@@ -1068,6 +1154,11 @@ computations (Julia, code/) and the Lean library (no sorry, standard axioms only
      """lake build, then the status of every declaration of the Lean library (module,
 lines, axioms) -> out/internal/lean/status.json. Every build does it when lean/ changed;
 this command forces it. Only for a course with a lean/ folder."""),
+    ("Maintain", "lock", "lock the packages of the Python practical works -> uv.lock",
+     """Writes the uv.lock of every practical work that has a pyproject.toml (content/tp/*/): the
+exact versions of its packages, indirect ones included, for the students, the CI and this
+machine. Run it after a change of pyproject.toml; a build stops when the lock does not follow
+it. The versions already locked stay; --upgrade moves them to the latest allowed ones."""),
     ("Maintain", "clean", "remove everything that is built",
      """Remove out/, the built sites (render/_site*, render/_review*) and the generated
 pages. The compiled Lean packages are not touched: see prune."""),
@@ -1079,7 +1170,7 @@ TOML). A build never runs them: the data are versioned. Takes a few minutes.""")
 that asks for the same versions, in ~/.cache/ocots/lean (OCOTS_LEAN_STORE changes it); the
 Python environments of the practical works, in ~/.cache/ocots/python (OCOTS_PYTHON_STORE).
 Prune removes the versions that no build has used for --days days (60 by default), the old
-ones left by a bump of Mathlib or a change of requirements.txt; a later build downloads or
+ones left by a bump of Mathlib or a change of Python packages; a later build downloads or
 creates them again if needed. --dry-run only lists them."""),
 ]
 
@@ -1140,6 +1231,8 @@ def main(argv=None) -> int:
     for name in ("serve", "open", "pdf", "tp", "site", "review", "slides", "all"):
         parsers[name].add_argument("--lang", help="only this language (default: the language "
                                    "of the course and its translations)")
+    parsers["lock"].add_argument("--upgrade", action="store_true",
+                                 help="move to the latest versions that pyproject.toml allows")
     parsers["prune"].add_argument("--days", type=int, default=60, help="default 60")
     parsers["prune"].add_argument("--dry-run", action="store_true", help="only list")
 
@@ -1186,6 +1279,8 @@ def main(argv=None) -> int:
             open_document(args.name, args.drafts, args.lang)
         elif args.command == "lean":
             lean_status(force=True)
+        elif args.command == "lock":
+            lock_python(args.upgrade)
         elif args.command == "test":
             test()
         elif args.command == "data":
