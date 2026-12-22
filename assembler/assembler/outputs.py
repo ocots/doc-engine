@@ -362,6 +362,8 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
             front = {"title": strings[key], "ocots-view": "site", "ocots-page": f"{name}.html"}
             if key == "index":  # its entries are in the search one by one (search_index.py)
                 front["search"] = False
+            if key == "activities":  # the table of contents lists them, unfolded
+                front["toc-expand"] = True
             _page(render / f"{name}.qmd", front, [], tail=text + "\n")
     # the dev edition (the review build) adds the style guide, generated from the design
     # tokens by `ocots-style styleguide` (tools/build.py)
