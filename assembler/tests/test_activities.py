@@ -60,10 +60,11 @@ class TestActivities(unittest.TestCase):
 
     def test_by_chapter_in_the_order_of_the_statements(self):
         text = self.page(load(self.course(TWO), "fr"))
-        self.assertIn("## Chapitre 1. Suites {.unnumbered}", text)
+        self.assertIn("## Chapitre 1. Suites {.unnumbered .activites-grille}", text)
         self.assertNotIn("Séries", text)  # a chapter without an activity has no section
         self.assertLess(text.index("L’atelier"), text.index("Le jeu"))
         self.assertIn("### [Le jeu](activites/game.html)", text)
+        self.assertNotIn(":::", text)  # a heading in a div is not in the table of contents
         self.assertIn("**Jouer** · 10 min · @def:b", text)
 
     def test_only_what_is_written_in_the_language(self):

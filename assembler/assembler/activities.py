@@ -72,8 +72,8 @@ def unknown(activities: list[dict], tree) -> list[str]:
 
 def markdown(activities: list[dict], tree, names: dict, strings: dict,
              division: str = "section") -> str:
-    """The body of the page: a section per chapter, a card per activity. The title of a card
-    is a heading, so that the table of contents of the page lists the activities."""
+    """The body of the page: a section per chapter, a card per activity. A card is a
+    section, not a div: Pandoc leaves the headings of a div out of the table of contents."""
     out = []
     for f in tree.files:
         here = [a for a in activities
@@ -84,15 +84,13 @@ def markdown(activities: list[dict], tree, names: dict, strings: dict,
         order = {label: i for i, label in enumerate(tree.entries)}
         here.sort(key=lambda a: order[a["about"]])
         number = f"{names[division]} {f['number']}. " if f.get("number") else ""
-        out += [f"## {number}{f.get('title', '')} {{.unnumbered}}", "", ":::: {.activites-grille}"]
+        out += [f"## {number}{f.get('title', '')} {{.unnumbered .activites-grille}}", ""]
         for a in here:
             href = f"{FOLDER}/{a['name']}"
-            out += ["", "::: {.activite-carte}",
-                    f"### [{a['title']}]({href}.html){{.activite-lien}} "
-                    f"{{#activite-{a['name']} .unnumbered}}", "",
+            out += [f"### [{a['title']}]({href}.html){{.activite-lien}} "
+                    f"{{#activite-{a['name']} .unnumbered .activite-carte}}", "",
                     f"![]({href}.svg){{.activite-vignette .nolightbox}}", "",
                     f"[**{strings['activity-' + a['type']]}** · {a['minutes']} min · "
                     f"@{a['about']}]{{.activite-type}}", "",
-                    f"[{a['summary']}]{{.activite-resume}}", ":::"]
-        out += ["", "::::", ""]
+                    f"[{a['summary']}]{{.activite-resume}}", ""]
     return "\n".join([strings["activities-intro"], "", *out]) if out else ""
