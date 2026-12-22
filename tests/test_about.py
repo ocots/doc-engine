@@ -143,14 +143,29 @@ class TestLoad(unittest.TestCase):
         self.assertFalse(a.notice_command)
         self.assertTrue(any("notice" in w for w in warnings))
 
-    def test_un_template_avec_notice_ne_rien_dit(self):
+    def _template(self, book: bool, article: bool):
         self._sous_module_git("template")
         carrier = self.root / "template/tex/carrier"
         carrier.mkdir(parents=True)
-        (carrier / "ocots-carrier-book.sty").write_text("\\newcommand{\\notice}[1]{}\n")
+        for name, known in (("book", book), ("article", article)):
+            (carrier / f"ocots-carrier-{name}.sty").write_text(
+                "\\newcommand{\\notice}[1]{}\n" if known else "% sans notice\n")
+
+    def test_un_template_avec_notice_ne_rien_dit(self):
+        self._template(book=True, article=True)
         a, warnings = load(self.root, {})
         self.assertTrue(a.notice_command)
+        self.assertTrue(a.td_notice)
         self.assertEqual(warnings, [])
+
+    def test_un_template_sans_notice_de_td_avertit(self):
+        # latex-template avant la notice des TD (#127) : le lien reste sous le titre
+        self._template(book=True, article=False)
+        a, warnings = load(self.root, {})
+        self.assertTrue(a.notice_command)
+        self.assertFalse(a.td_notice)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("in the tutorials", warnings[0])
 
     def tearDown(self):
         import shutil

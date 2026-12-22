@@ -81,6 +81,10 @@ jobs:
         uses: actions/deploy-pages@v4
 """
 
+# une version exacte dans un requirements.txt : « numpy==2.1.0 ; python_version < "3.13" »
+PIN = re.compile(r"^(?P<name>[\w.-]+)==(?P<version>[^\s;]+)\s*(?:;\s*(?P<marker>.*))?$")
+
+
 class PublishError(Exception):
     pass
 
@@ -134,14 +138,24 @@ def binder_project(tps: list[Path]) -> str:
 
 
 def binder_requirements(tps: list[Path]) -> str:
-    """Les requirements de tous les TP Python, dédupliqués, pour Binder (repo2docker)."""
+    """Les requirements de tous les TP Python, dédupliqués, pour Binder (repo2docker), qui
+    n'a qu'un environnement : deux TP qui verrouillent deux versions d'un paquet sont refusés."""
     lines: list[str] = []
+    pins: dict[tuple[str, str], tuple[str, str]] = {}  # (paquet, condition) : version, TP
     for folder in tps:
         reqs = folder / "requirements.txt"
         if not reqs.exists():
             continue
         for line in reqs.read_text().splitlines():
             line = line.strip()
+            pin = PIN.match(line)
+            if pin:
+                key = (pin["name"].lower(), pin["marker"] or "")
+                version, tp = pins.setdefault(key, (pin["version"], folder.name))
+                if version != pin["version"]:
+                    raise PublishError(f"Binder : {pin['name']} {version} ({tp}) et "
+                                       f"{pin['version']} ({folder.name}) : verrouiller la même "
+                                       "version dans les deux TP")
             if line and not line.startswith("#") and line not in lines:
                 lines.append(line)
     return "\n".join(sorted(lines)) + "\n"

@@ -514,6 +514,15 @@ class TestFeuillesLocales(unittest.TestCase):
     """Les feuilles de style (render/*.scss) et les scripts (render/assets/*.html) propres
     au cours, après le style partagé."""
 
+    def test_seul_le_titre_des_tp_est_cache(self):
+        # régression : une règle sans condition cachait aussi le titre de l'accueil, du journal
+        # et de la page « Comment ce cours est fait ». Quarto met la classe `default` à l'en-tête
+        # d'une page, sauf avec title-block-style: none (les TP, qui écrivent leur titre).
+        css = "\n".join(p.read_text() for p in (ROOT / "render").glob("*.scss"))
+        rules = [r for r in css.splitlines()
+                 if r.startswith("#title-block-header") and "display: none" in r]
+        self.assertEqual(rules, ["#title-block-header:not(.default) h1.title { display: none; }"])
+
     def test_chacune_est_chargee_par_un_theme(self):
         themes = "\n".join((ROOT / "render" / f).read_text()
                            for f in ("_quarto.yml", "_slides.yml"))

@@ -30,6 +30,7 @@ COMMON_PAGE = "comment-cest-fait.md"
 CONVENTIONS_REPO = "https://github.com/ocourses/conventions"
 TEMPLATE_REPO = "https://github.com/ocots/latex-template"
 CARRIER = "tex/carrier/ocots-carrier-book.sty"
+TD_CARRIER = "tex/carrier/ocots-carrier-article.sty"  # the tutorials and the exams
 
 WORDS = {
     "fr": {
@@ -95,6 +96,7 @@ class About:
     repository: str          # "org/repo" from metadata.toml, "" when undeclared
     site: str                # the published site, "" when undeclared
     free: str                # the free text of the course (metadata.toml: about), if any
+    td_notice: bool = False  # the pinned template knows \notice in a tutorial (#127)
 
 
 def _git(cwd: Path, *args: str) -> str | None:
@@ -164,6 +166,12 @@ def notice(about: About, language: str, original: str) -> str:
     return w["notice"].format(url=f"{base}/apropos.html" if about.site else base)
 
 
+def knows_notice(root: Path, carrier: str) -> bool:
+    """Whether the pinned template defines \\notice in this carrier."""
+    file = root / "template" / carrier
+    return file.is_file() and "\\newcommand{\\notice}" in file.read_text()
+
+
 def load(root: Path, meta: dict) -> tuple[About, list[str]]:
     """The pins read in the submodules and the metadata, and the warnings. A submodule
     present but too old for the page or the notice is a warning ; absent, nothing (the
@@ -171,14 +179,16 @@ def load(root: Path, meta: dict) -> tuple[About, list[str]]:
     warnings: list[str] = []
     conv, tmpl = pin(root, "conventions"), pin(root, "template")
     common = (root / "conventions" / COMMON_PAGE).is_file()
-    carrier = root / "template" / CARRIER
-    has_notice = carrier.is_file() and "\\notice" in carrier.read_text()
+    has_notice, td_notice = knows_notice(root, CARRIER), knows_notice(root, TD_CARRIER)
     if conv and not common:
         warnings.append(f"conventions {conv.display}: pinned before {COMMON_PAGE}: the "
                         "about page links the repository, not the page — update the pin")
     if tmpl and not has_notice:
         warnings.append(f"template {tmpl.display}: pinned before \\notice: the poly has no "
                         "notice on its title page — update the pin")
+    if tmpl and not td_notice:
+        warnings.append(f"template {tmpl.display}: pinned before \\notice in the tutorials: "
+                        "their link to the changelog stays under the title — update the pin")
     free = meta.get("about", "")
     return About(conv, tmpl, common, has_notice,
-                 meta.get("repository", ""), meta.get("site", ""), free), warnings
+                 meta.get("repository", ""), meta.get("site", ""), free, td_notice), warnings

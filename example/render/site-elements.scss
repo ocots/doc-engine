@@ -48,8 +48,9 @@
 // logos on the line of the title, on its right. The logos are transparent SVG on a pill that
 // follows the theme: the language of the page in colour, the other one greyed until hovered.
 // the title of a practical work is stated in its front matter (so that Quarto's Jupyter engine
-// takes none from the text) but written by the page, in two steps: Quarto's block is hidden
-#title-block-header h1.title { display: none; }
+// takes none from the text) but written by the page, in two steps: Quarto's block is hidden,
+// there only (elsewhere it has the class default)
+#title-block-header:not(.default) h1.title { display: none; }
 .ocots-title-row { display: flex; align-items: flex-end; justify-content: space-between;
   gap: 1rem; flex-wrap: wrap; margin: 1rem 0 1.2rem; }
 // the kicker of the other pages has this margin above it, which a flex item does not merge
