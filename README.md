@@ -2,20 +2,47 @@
 
 The build engine shared by the author's documents, courses and articles: one source in `content/`, assembled into a site, PDFs, slides, tutorials and notebooks.
 
-**State: imported, not used by any repository yet.** The code is that of `ocourses/demo-course.dev`, unchanged. Next: a file `build.toml` per repository, then the migration of a first one (ocourses/demo-course.dev#53).
+**State: not used by any repository yet.** The code comes from `ocourses/demo-course.dev`; its migration is the next step (ocourses/demo-course.dev#53).
+
+## In a repository that uses it
+
+This repository is the submodule `tools/`: the engine finds its host from its own place, and does not run from a clone of its own. The host writes:
+
+| File | What it is |
+|---|---|
+| `build.toml` | the steps and checks that are on (below) |
+| `build` | the launcher, as in [`example/build`](example/build) |
+| `content/` | the document; `content/metadata.toml` says what it is (title, language, main PDF) |
+| `render/_quarto.yml`, `_quarto-review.yml`, `_slides.yml`, `*.scss` | its Quarto project and its own style sheets, as in [`example/render`](example/render); `render/ocots-style` is the submodule design-tokens |
+| `views/<name>.toml` | optional: replaces the view of the engine of that name, or adds one |
+
+The filter, the LaTeX templates and the scripts of the pages are installed by the assembler in `render/engine/`, which git ignores: `_quarto.yml` names them there (`engine/filters/ocots.lua`).
+
+### `build.toml`
+
+```toml
+schema = 1
+
+[steps]
+lean = false            # lean/: proofs checked by every build
+julia = false           # code/: its tests in ./build test, its experiments in ./build data
+
+[checks]
+personal-data = true    # ./build test and the publication refuse personal data
+```
+
+Every key is required: a check is off because the file says so, never because a line was forgotten. The Julia of the notebooks is not a step: a practical work declares its languages.
 
 ## Layout
 
-| Here | What it is | In a repository that uses it |
-|---|---|---|
-| `build.py`, `assembler/`, `console.py`, `check_numbering.py`, `search_index.py`, `publish.py`, `tikz2svg.sh` | the commands and the assembler | `tools/` (this repository, as a submodule) |
-| `render/` | the pandoc filter, the LaTeX templates, the scripts of the pages | `render/`, copied for now |
-| `views/` | the default views | `views/`, copied for now |
-| `docs/numbering.md` | the format of `numbering.json`, read by the filter, the search and the checks | |
-| `example/` | a minimal host repository: launcher, Quarto files, style | what the repository writes itself |
-| `tests/`, `assembler/tests/` | the tests, with a small course | |
-
-The engine finds its host from its own place: it is the folder `tools/` of the repository. It does not run from a clone of its own.
+| Here | What it is |
+|---|---|
+| `build.py`, `settings.py`, `assembler/`, `console.py`, `check_numbering.py`, `search_index.py`, `publish.py`, `tikz2svg.sh` | the commands and the assembler |
+| `render/` | the pandoc filter, the LaTeX templates, the scripts of the pages |
+| `views/` | the default views |
+| `docs/numbering.md` | the format of `numbering.json`, read by the filter, the search and the checks |
+| `example/` | a minimal host repository |
+| `tests/`, `assembler/tests/` | the tests, with a small course |
 
 `donnees_personnelles.py` (no personal data of students in git) is here only until it moves to `ocourses/lint`, and the sending part of `publish.py` until it moves to `ocots/publish-tool`.
 

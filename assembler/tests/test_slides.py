@@ -13,7 +13,7 @@ from assembler.tree import AssemblyError, build_tree
 from assembler.views import decide_all, load_view
 
 FIXTURE = Path(__file__).parent / "fixture"
-VIEW = load_view(Path(__file__).resolve().parents[3] / "views/slides.toml")
+VIEW = load_view(Path(__file__).resolve().parents[2] / "views/slides.toml")
 
 
 def structure(slides_file):
@@ -92,7 +92,7 @@ class TestPdf(unittest.TestCase):
                  "aspectratio": "43"}
             _slides_document(Path(tmp), d, {"language": "fr", "year": "2026"}, "Cours", ["A"])
             text = (Path(tmp) / "transparents-4x3.qmd").read_text()
-        self.assertIn("template: templates/slides.latex", text)
+        self.assertIn("template: engine/templates/slides.latex", text)
         self.assertIn("\naspectratio: 43\n", text)
         self.assertIn("ocots-view: slides", text)
         self.assertIn('ocots-files: ["s/good.slides.qmd"]', text)
@@ -164,8 +164,8 @@ class TestTpPage(unittest.TestCase):
     def test_the_selector_is_logos_that_select_each_other(self):
         _, head = self.page("julia")
         self.assertIn("::: {.ocots-tp-langs}", head)
-        self.assertIn("![](assets/langs/julia.svg){.ocots-proglang-logo}", head)
-        self.assertIn("![](assets/langs/python.svg){.ocots-proglang-logo}", head)
+        self.assertIn("![](engine/assets/langs/julia.svg){.ocots-proglang-logo}", head)
+        self.assertIn("![](engine/assets/langs/python.svg){.ocots-proglang-logo}", head)
         self.assertIn("](tp-1-python.html){.ocots-proglang", head)
         # the current language is marked, and is not a link to itself
         self.assertIn('.ocots-proglang-current data-proglang="julia" aria-current="page"', head)

@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 COURSE = Path(__file__).parent / "course"
-FILTER = ROOT / "render/filters/ocots.lua"
+FILTER = ROOT / "tools/render/filters/ocots.lua"
 FAKE_QUARTO = Path(__file__).parent / "quarto.lua"
 INCLUDE = re.compile(r"\{\{< include \.\./(\S+) >\}\}")
 
@@ -31,7 +31,6 @@ def assemble_run(edition: str, change=None):
     shutil.copytree(COURSE / "content", root / "content")
     if change:
         change(root / "content")
-    shutil.copytree(ROOT / "views", root / "views")
     (root / "render").mkdir()
     shutil.copyfile(ROOT / "render/_slides.yml", root / "render/_slides.yml")
     r = subprocess.run([sys.executable, str(ROOT / "tools/assembler/assemble.py"),
@@ -201,7 +200,7 @@ class TestTd(unittest.TestCase):
         self.assertRegex(front, r"work-status: .*journal des versions")
 
     def test_le_gabarit_pose_la_notice_avant_le_titre(self):
-        tpl = Path(__file__).parents[2] / "render/templates/td.latex"
+        tpl = Path(__file__).parents[2] / "tools/render/templates/td.latex"
 
         def run(*meta):
             return subprocess.run(["quarto", "pandoc", "-f", "markdown", "-t", "latex", "-s",
@@ -972,7 +971,7 @@ class TestAccueil(unittest.TestCase):
                       "{.ocots-card-links}", index)
 
     def test_le_gabarit_prend_le_format(self):
-        tpl = Path(__file__).parents[2] / "render/templates/slides.latex"
+        tpl = Path(__file__).parents[2] / "tools/render/templates/slides.latex"
         for meta, line in ((["-M", "aspectratio=169"], "\\documentclass[9pt,t,aspectratio=169]{beamer}"),
                            ([], "\\documentclass[9pt,t]{beamer}")):
             r = subprocess.run(["quarto", "pandoc", "-f", "markdown", "-t", "latex", "-s",
@@ -983,7 +982,7 @@ class TestAccueil(unittest.TestCase):
     def test_la_version_sur_la_page_de_titre_du_poly(self):
         # \version de latex-template : sous la date, et non plus seule en haut de la
         # page ii (#42)
-        tpl = Path(__file__).parents[2] / "render/templates/poly.latex"
+        tpl = Path(__file__).parents[2] / "tools/render/templates/poly.latex"
         r = subprocess.run(["quarto", "pandoc", "-f", "markdown", "-t", "latex", "-s",
                             "--template", str(tpl), "-M", "title=T", "-M", "year=2026-2027",
                             "-M", "work-status=VERSIONCHECK"],
@@ -995,7 +994,7 @@ class TestAccueil(unittest.TestCase):
 
     def test_la_table_des_matieres_du_poly_est_cliquable_en_entier(self):
         # #73 : tout le titre est un lien, et \dominitoc prépare les tables des chapitres
-        tpl = Path(__file__).parents[2] / "render/templates/poly.latex"
+        tpl = Path(__file__).parents[2] / "tools/render/templates/poly.latex"
         r = subprocess.run(["quarto", "pandoc", "-f", "markdown", "-t", "latex", "-s",
                             "--template", str(tpl), "-M", "title=T"],
                            input="x", capture_output=True, text=True, check=True)
@@ -1006,7 +1005,7 @@ class TestAccueil(unittest.TestCase):
 
     def test_le_gabarit_prepare_notations_et_index(self):
         # #74 : la page de notations est incluse avant le corps du livre ; makeindex est armé
-        tpl = Path(__file__).parents[2] / "render/templates/poly.latex"
+        tpl = Path(__file__).parents[2] / "tools/render/templates/poly.latex"
         r = subprocess.run(["quarto", "pandoc", "-f", "markdown", "-t", "latex", "-s",
                             "--template", str(tpl), "-M", "title=T"],
                            input="x", capture_output=True, text=True, check=True)
@@ -1020,14 +1019,14 @@ class TestAccueil(unittest.TestCase):
 
 class TestGabaritsPdf(unittest.TestCase):
     def test_le_poly_cree_des_destinations_nommees(self):
-        text = (Path(__file__).parents[2] / "render/templates/poly.latex").read_text()
+        text = (Path(__file__).parents[2] / "tools/render/templates/poly.latex").read_text()
         option = "\\PassOptionsToPackage{destlabel}{hyperref}"
         self.assertIn(option, text)
         self.assertLess(text.index("\\documentclass"), text.index(option))
         self.assertLess(text.index(option), text.index("]{ocots}"))
 
     def test_les_preuves_sont_redefinies_sans_filet(self):
-        root = Path(__file__).parents[2] / "render/templates"
+        root = Path(__file__).parents[2] / "tools/render/templates"
         style = (root / "proof-elements.tex").read_text()
         self.assertIn("\\ocotssetboxstyle{proof}", style)
         self.assertNotIn("borderline", style)
@@ -1186,9 +1185,10 @@ class TestLean(unittest.TestCase):
 
     def poly(self, choice: str | None) -> str:
         """Le poly, avec `lean = choice` dans sa vue."""
-        view = (ROOT / "views/poly.toml").read_text()
+        view = (ROOT / "tools/views/poly.toml").read_text()
         if choice:
             view = view.replace("[view]\n", f'[view]\nlean = "{choice}"\n')
+        (self.root / "views").mkdir(exist_ok=True)
         (self.root / "views/poly.toml").write_text(view)
         subprocess.run([sys.executable, str(ROOT / "tools/assembler/assemble.py"), "--root",
                         str(self.root), "--edition", "public"], check=True, capture_output=True)

@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tests.test_filtre import assemble, render  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "render/assets/tp-language.html"
+SCRIPT = ROOT / "tools/render/assets/tp-language.html"
 
 DRIVER = r"""
 const vm = require("vm");

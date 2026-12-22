@@ -176,7 +176,7 @@ class TestLicence(unittest.TestCase):
         self.assertIn("Copyright (c)", self.text)  # la notice que la licence MIT demande
 
     def test_les_fichiers_de_tiers_sont_nommes(self):
-        logos = {f.stem for f in (publish.ROOT / "render/assets/langs").glob("*.svg")}
+        logos = {f.stem for f in (publish.ROOT / "tools/render/assets/langs").glob("*.svg")}
         self.assertTrue(logos)
         for name in logos:
             self.assertIn(name.capitalize(), self.text)

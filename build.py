@@ -25,6 +25,7 @@ from pathlib import Path
 
 import console
 import search_index
+import settings
 
 ROOT = Path(__file__).resolve().parents[1]
 RENDER = ROOT / "render"
@@ -44,7 +45,7 @@ PYTHON_STORE = Path(os.environ.get("OCOTS_PYTHON_STORE", "~/.cache/ocots/python"
 PYTHON_BASE = ["jupyter", "ipykernel"]
 
 ENV = dict(os.environ, TEXINPUTS=":".join(
-    [".", f"{ROOT}/content//", f"{ROOT}/data//", f"{ROOT}/render/templates//",
+    [".", f"{ROOT}/content//", f"{ROOT}/data//", f"{ROOT}/tools/render/templates//",
      f"{ROOT}/render/ocots-style/latex//",
      f"{ROOT}/template/tex//", f"{ROOT}/template/assets//", ""]))
 
@@ -96,13 +97,13 @@ LOCAL_STYLES = sorted(p.relative_to(ROOT).as_posix() for p in RENDER.glob("*.scs
 # Inputs of every page of a site (besides its own page and the content it includes).
 GLOBAL_INPUTS = ["render/_quarto.yml", *LOCAL_STYLES,
                  "render/_quarto-generated.yml", "render/_quarto-review.yml",
-                 "render/filters", "render/ocots-style", "render/assets",
+                 "tools/render", "render/ocots-style", "render/assets",
                  "content/macros.tex", "content/references.bib"]
 # What `serve` watches.
-WATCHED = ["content", "views", "data", "code/experiments", "render/_quarto.yml", "render/_slides.yml",
+WATCHED = ["build.toml", "content", "views", "tools/views", "data", "code/experiments", "render/_quarto.yml", "render/_slides.yml",
            *LOCAL_STYLES,
-           "render/_quarto-review.yml", "render/filters", "render/ocots-style", "render/style.toml",
-           "render/assets", "render/templates", "tools/assembler", "tools/tikz2svg.sh", "tools/lean", "lean",
+           "render/_quarto-review.yml", "tools/render", "render/ocots-style", "render/style.toml",
+           "render/assets", "tools/assembler", "tools/tikz2svg.sh", "tools/lean", "lean",
            "conventions"]
 
 
@@ -206,6 +207,14 @@ def assembly_dir(edition: str, language: str | None) -> Path:
     return ASSEMBLIES / edition / language_code(language)
 
 
+def build_settings() -> settings.Settings:
+    """The steps and checks of this repository (build.toml)."""
+    try:
+        return settings.load(ROOT)
+    except settings.SettingsError as e:
+        raise BuildError(str(e)) from e
+
+
 def say(msg: str):
     console.info(msg)
 
@@ -243,9 +252,10 @@ STYLE_MODEL = RENDER / "_build/model.toml"
 # the files of this repository that the style linter checks (besides ocots-style's own)
 STYLE_LINT = ["--web", "render/*.scss",
               "--web", "render/assets/*.html", "--web", "render/assets/*.js",
-              "--web", "render/filters/*.lua", "--web", "content/figures/*.ojs",
+              "--web", "tools/render/assets/*.html",
+              "--web", "tools/render/filters/*.lua", "--web", "content/figures/*.ojs",
               "--tex", "content/figures/*.tex"]
-# render/templates/poly.latex is not linted: the linter of design-tokens v0.2.0 takes the
+# tools/render/templates/poly.latex is not linted: the linter of design-tokens v0.2.0 takes the
 # class ocots-book for a colour (it knows only ocots-paper); see docs/pilote.md.
 
 
@@ -377,7 +387,9 @@ def lean_status(force: bool = False) -> None:
 
     Done again only when a Lean source changed. The assembler checks the links and the axioms.
     """
-    if not LEAN.exists():
+    if not build_settings().lean:
+        if force:
+            say("lean: off in build.toml ([steps] lean)")
         return
     share_lean_packages()
     fp = fingerprint(lean_sources())
@@ -1048,25 +1060,31 @@ def serve(review: bool, port: int, open_browser: bool, language: str | None = No
 # ---------------------------------------------------------------- other commands
 
 def test() -> None:
-    lean_status(force=True)
+    on = build_settings()
+    if on.lean:
+        lean_status(force=True)
     run([sys.executable, "-m", "unittest", "discover", "-q", "-s", "tools/assembler/tests",
          "-t", "tools/assembler"], quiet=False)
     run([sys.executable, "-m", "unittest", "discover", "-q", "-s", "tests", "-t", "."],
         cwd=STYLE, quiet=False)
     run([sys.executable, "-m", "unittest", "discover", "-q", "-s", "tools/tests", "-t", "tools"],
         quiet=False)
-    run([sys.executable, "tools/donnees_personnelles.py"], quiet=False)
-    if (ROOT / "code").exists():
+    if on.personal_data:
+        run([sys.executable, "tools/donnees_personnelles.py"], quiet=False)
+    if on.julia:
         run(["julia", "--project=.", "-e", "using Pkg; Pkg.test()"], cwd=ROOT / "code")
     for language in build_languages()[:-1]:  # the skeleton of every translation
         assemble("dev", language)
     assemble("dev")  # the links of the statements and the axioms of the Lean library
-    done = ["assembler", "style", "personal data"] + (["Julia"] if (ROOT / "code").exists() else []) \
-        + (["Lean"] if LEAN.exists() else [])
+    done = ["assembler", "style", *(["personal data"] if on.personal_data else []),
+            *(["Julia"] if on.julia else []), *(["Lean"] if on.lean else [])]
     say_ok(f"tests: {', '.join(done)}, all passed")
 
 
 def data() -> None:
+    if not build_settings().julia:
+        say("data: Julia is off in build.toml ([steps] julia)")
+        return
     exp = ROOT / "code/experiments"
     if not exp.exists():
         say("data: no experiments (code/experiments)")
@@ -1085,7 +1103,8 @@ GENERATED = ["render/_quarto-generated.yml", "render/index.qmd", "render/poly.qm
 
 def clean() -> None:
     stop()  # their state is in out/
-    for d in [OUT, RENDER / ".quarto", RENDER / "generated", RENDER / "site_libs",
+    for d in [OUT, RENDER / ".quarto", RENDER / "generated", RENDER / "engine",
+              RENDER / "site_libs",
               *RENDER.glob("_site*"), *RENDER.glob("_review*"), RENDER / SCRATCH]:
         shutil.rmtree(d, ignore_errors=True)
     for pattern in GENERATED:
@@ -1153,7 +1172,7 @@ computations (Julia, code/) and the Lean library (no sorry, standard axioms only
     ("Check", "lean", "check the Lean proofs -> out/internal/lean/status.json",
      """lake build, then the status of every declaration of the Lean library (module,
 lines, axioms) -> out/internal/lean/status.json. Every build does it when lean/ changed;
-this command forces it. Only for a course with a lean/ folder."""),
+this command forces it. Only when build.toml turns it on ([steps] lean)."""),
     ("Maintain", "lock", "lock the packages of the Python practical works -> uv.lock",
      """Writes the uv.lock of every practical work that has a pyproject.toml (content/tp/*/): the
 exact versions of its packages, indirect ones included, for the students, the CI and this
