@@ -1837,7 +1837,7 @@ local function slides_with_activities(blocks)
       -- in PDF, on the line of the section, above the title: a full slide has no room below
       slide[1].content:insert(pandoc.Span(activity_note(here), { class = "ocots-slide-activities" }))
     elseif #here > 0 then
-      out:insert(pandoc.Div({ pandoc.Para(activity_note(here)) }, { class = "aside ocots-activities" }))
+      out:insert(pandoc.Div({ pandoc.Para(activity_note(here)) }, { class = "ocots-activities" }))
     end
     slide = pandoc.List()
   end
