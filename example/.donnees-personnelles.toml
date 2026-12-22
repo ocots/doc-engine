@@ -1,0 +1,22 @@
+# Le contrôle des données personnelles (tools/donnees_personnelles.py).
+#
+# autorises : des chemins (motifs) qui ne sont pas des données personnelles, chacun avec la
+# raison en commentaire. Un ajout ici se relit comme du code.
+# domaines : les domaines des adresses électroniques qui peuvent apparaître (enseignants,
+# exemples) ; une adresse d'un autre domaine est refusée.
+
+autorises = [
+  # le linter et ses tests : ils écrivent les motifs qu'ils cherchent
+  "tools/donnees_personnelles.py",
+  "tools/tests/test_donnees_personnelles.py",
+  # le .gitignore nomme les dossiers des données de l'année pour les exclure
+  ".gitignore",
+  # le plugin « notes de l'orateur » de reveal.js, dans le site publié
+  "*site_libs/revealjs/plugin/notes/*",
+]
+
+domaines = [
+  "example.org",
+  "example.com",
+  "anthropic.com",
+]

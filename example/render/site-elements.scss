@@ -1,0 +1,74 @@
+/*-- scss:rules --*/
+// The elements of the site written on their own: to move into ocots-style
+// (design-tokens) once settled.
+
+// the search results written by Quarto. On a computer, the list is twice as wide as Quarto's 400px, and the rest of the
+// page is dimmed while it is open. The pseudo-element is transparent and only
+// filters its backdrop, so the dimming follows the light and dark themes without
+// a colour of its own. It does not intercept the click that closes the search.
+@media (min-width: 992px) {
+  #quarto-search-results .aa-Panel { width: 800px; max-width: calc(100vw - 2rem); }
+  #quarto-search-results .aa-SourceNoResults { width: auto; }
+
+  body:has(#quarto-search-results .aa-Panel)::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 1500;
+    pointer-events: none;
+    background: transparent;
+    -webkit-backdrop-filter: brightness(.6);
+    backdrop-filter: brightness(.6);
+  }
+}
+
+// The filter of the search results, above the list: Tout, Cours, TD, TP, each with its count
+// (assets/search-groups.html).
+.ocots-search-filter { display: flex; flex-wrap: wrap; gap: .4rem; padding: .6rem .8rem .2rem; }
+.ocots-search-filter[hidden] { display: none; }
+.ocots-search-filter button { border: 1px solid var(--ocots-button-border); border-radius: 999px;
+  background: none; color: var(--ocots-text-muted); padding: .15rem .7rem; font-size: .85rem; }
+.ocots-search-filter button:hover, .ocots-search-filter button:focus-visible {
+  color: var(--ocots-c-text-1); border-color: var(--ocots-link); }
+.ocots-search-filter button[aria-pressed="true"] { color: var(--ocots-link);
+  border-color: var(--ocots-link); font-weight: 600; }
+
+// The page of notations: the same columns in the table of every group.
+.ocots-notations td:first-child { width: 30%; }
+
+// A phone in landscape is wider than 576px, where Algolia's modal is centred
+// 100px below the top. With so little height, keep it at the top as in portrait.
+@media (max-height: 500px) and (orientation: landscape) {
+  .aa-DetachedContainer--modal { top: 0; width: 100%; max-width: none; margin: 0;
+    border: 0; border-radius: 0; }
+}
+
+
+// The title of a practical work and the selector of its programming languages (#47): the
+// logos on the line of the title, on its right. The logos are transparent SVG on a pill that
+// follows the theme: the language of the page in colour, the other one greyed until hovered.
+// the title of a practical work is stated in its front matter (so that Quarto's Jupyter engine
+// takes none from the text) but written by the page, in two steps: Quarto's block is hidden
+#title-block-header h1.title { display: none; }
+.ocots-title-row { display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 1rem; flex-wrap: wrap; margin: 1rem 0 1.2rem; }
+// the kicker of the other pages has this margin above it, which a flex item does not merge
+.ocots-title-row .ocots-kicker { margin-top: 0; }
+// the space under the title moves to the row, so that the logos stand level with the title
+.ocots-title-row h1.ocots-page-title { margin-bottom: 0; }
+.ocots-title-row .ocots-title-text { flex: 1 1 auto; min-width: 0; }
+.ocots-tp-langs { display: inline-flex; gap: .25rem; padding: .25rem; border-radius: 999px;
+  background: var(--ocots-c-neutral-soft); }
+.ocots-tp-langs p { display: contents; margin: 0; }
+.ocots-tp-langs a.ocots-proglang { display: inline-flex; align-items: center; gap: .4rem;
+  padding: .25rem .75rem .25rem .5rem; border-radius: 999px; text-decoration: none;
+  color: var(--ocots-text-muted); font-size: .9rem; font-weight: 500; }
+.ocots-tp-langs a.ocots-proglang img.ocots-proglang-logo { height: 1.5rem; width: auto; margin: 0;
+  filter: grayscale(1); opacity: .55; transition: filter .15s, opacity .15s; }
+.ocots-tp-langs a.ocots-proglang:hover, .ocots-tp-langs a.ocots-proglang:focus-visible {
+  color: var(--ocots-c-text-1); }
+.ocots-tp-langs a.ocots-proglang:hover img.ocots-proglang-logo,
+.ocots-tp-langs a.ocots-proglang:focus-visible img.ocots-proglang-logo { filter: none; opacity: 1; }
+.ocots-tp-langs a.ocots-proglang-current { background: var(--ocots-c-bg); color: var(--ocots-c-text-1);
+  box-shadow: var(--ocots-shadow); cursor: default; }
+.ocots-tp-langs a.ocots-proglang-current img.ocots-proglang-logo { filter: none; opacity: 1; }

@@ -1,0 +1,31 @@
+/*-- scss:rules --*/
+// The recurring elements of the slides written on their own (assembler/slides.py,
+// render/filters/ocots.lua): to move into ocots-style (design-tokens) once settled.
+
+// the opening of a chapter: a sentence and a formula, in the middle of the slide
+.reveal .ocots-opening { font-size: 1.25em; margin-top: 28vh; text-align: center; }
+.reveal .ocots-opening p { text-align: center; }
+
+// a time to work (SL10): the prompt, centred and large, to mark the stop
+.reveal .ocots-invite-prompt p { text-align: center; font-size: 1.4em; font-weight: 700;
+  color: var(--ocots-c-accent); margin: .8em 0; }
+
+// a quick question (SL15): framed, its answer after a pause
+.reveal .ocots-flash { border: 2px dashed var(--ocots-c-accent); border-radius: var(--ocots-radius-block);
+  padding: .3em .8em; margin-top: .8em; }
+
+// the answer of an invite or a flash question
+.reveal .ocots-answer { margin-top: .6em; }
+
+// the idea of a proof (SL5), and the link to the proof in the poly
+.reveal .ocots-idea, .reveal .ocots-proof-poly { color: var(--ocots-text-soft); }
+
+// a simpler statement: of which statement of the course it is a special case
+.reveal .ocots-special-case { font-weight: 400; font-size: .85em; }
+
+// beyond what is expected (SL16): a badge after the title
+.reveal h2 .ocots-bonus { font-size: .5em; font-weight: 600; padding: .1em .6em; border-radius: 999px;
+  border: 1px solid var(--ocots-c-accent); color: var(--ocots-c-accent); align-self: center; }
+
+// what you should be able to do (SL14): the gestures, spaced
+.reveal .ocots-skills li { margin-bottom: .5em; }

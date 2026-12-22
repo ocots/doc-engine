@@ -1,0 +1,20 @@
+# The format of the slides, copied by the assembler into render/slides.qmd: reveal.js in
+# the style of the site (ocots-style/quarto/ocots-slides.scss).
+format:
+  revealjs:
+    theme: [default, ocots-style/quarto/ocots-slides.scss, ocots-style/quarto/ocots.scss, slides-elements.scss, proof-elements.scss]
+    include-in-header: ocots-style/assets/slides-scheme.html
+    html-math-method: mathjax
+    # the size of the slides of the LaTeX template: 24px for 720px (ocots-slides.scss)
+    width: 1280
+    height: 720
+    scrollable: true
+    # le numéro seul : « 9 / 18 » ne tenait pas dans le rond (ocots-slides.scss)
+    slide-number: c
+    history: true
+    hash-type: title
+    progress: true
+    controls: true
+    # en bas à droite, hors du texte (au milieu des bords, elles le recouvraient)
+    controls-layout: bottom-right
+    preview-links: auto

@@ -1,0 +1,17 @@
+# The metadata of the example: those of tests/course, plus what a real repository has.
+title = "Cours d'essai"
+subtitle = "pour les tests"
+short-title = "Essai"
+language = "fr"
+pdf = "poly"
+division = "chapter"
+year = "2026-2027"
+repository = "ocots/doc-engine"
+
+
+[[author]]
+name = "Auteur"
+
+[license]
+name = "CC BY 4.0"
+url = "https://creativecommons.org/licenses/by/4.0/"

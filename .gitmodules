@@ -1,0 +1,6 @@
+[submodule "example/render/ocots-style"]
+	path = example/render/ocots-style
+	url = https://github.com/ocots/design-tokens
+[submodule "rules"]
+	path = rules
+	url = https://github.com/ocots/agent-rules

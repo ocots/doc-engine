@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Run the tests of the engine in a host repository made for them.
+
+Usage: bin/test [--keep]
+
+The engine finds its host from its own place: it is the folder tools/ of a repository that
+has content/, render/ and views/. So the tests do not run here but in a temporary host:
+the engine copied into tools/, its render/, views/ and docs/ copied beside, example/ on
+top, and the small course of tests/course as content. --keep leaves the host and prints
+its path.
+"""
+
+from __future__ import annotations
+
+import argparse
+import shutil
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ENGINE = Path(__file__).resolve().parents[1]
+STYLE = ENGINE / "example/render/ocots-style"
+# what the host has at its own root, not in tools/
+BESIDE = ["render", "views", "docs"]
+NOT_COPIED = shutil.ignore_patterns(".git", "__pycache__", ".DS_Store")
+
+
+def make_host(host: Path) -> None:
+    """Write the host repository: a git repository, as the personal data check asks git."""
+    tools = host / "tools"
+    tools.mkdir(parents=True)
+    for item in sorted(ENGINE.iterdir()):
+        if item.name in {"assembler", "tests"}:
+            shutil.copytree(item, tools / item.name, ignore=NOT_COPIED)
+        elif item.suffix in {".py", ".sh"}:
+            shutil.copy(item, tools / item.name)
+    for name in BESIDE:
+        shutil.copytree(ENGINE / name, host / name, ignore=NOT_COPIED)
+    shutil.copytree(ENGINE / "tests/course/content", host / "content")
+    shutil.copytree(ENGINE / "example", host, ignore=NOT_COPIED, dirs_exist_ok=True)
+    subprocess.run(["git", "init", "-q"], cwd=host, check=True)
+    subprocess.run(["git", "add", "."], cwd=host, check=True)
+
+
+def python(host: Path, *args: str) -> tuple[int, str]:
+    r = subprocess.run([sys.executable, *args], cwd=host, text=True, check=False,
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    return r.returncode, r.stdout
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n", maxsplit=1)[0])
+    parser.add_argument("--keep", action="store_true", help="leave the host repository")
+    keep = parser.parse_args().keep
+    if not (STYLE / "bin/ocots-style").exists():
+        print("example/render/ocots-style is missing: git submodule update --init", file=sys.stderr)
+        return 1
+    tmp = Path(tempfile.mkdtemp(prefix="doc-engine-"))
+    host = tmp / "host"
+    failed = []
+
+    def report(name: str, result: tuple[int, str]) -> None:
+        print(f"== {name}\n{result[1].rstrip()}", flush=True)
+        if result[0] != 0:
+            failed.append(name)
+
+    try:
+        make_host(host)
+        # one process per test module, side by side: they write only in folders of their own
+        modules = [(top, f.stem) for top in ("tools/assembler", "tools")
+                   for f in sorted((host / top / "tests").glob("test_*.py"))]
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            runs = [(f"{top}/tests/{name}", pool.submit(
+                python, host / top, "-m", "unittest", "-q", f"tests.{name}"))
+                for top, name in modules]
+            for name, run in runs:
+                report(name, run.result())
+        report("personal data", python(host, "tools/donnees_personnelles.py"))
+        # last: it writes the generated pages of the host
+        report("assembly of the example", python(
+            host, "-c", "import sys; sys.path.insert(0, 'tools'); import build; "
+                        "build.assemble('dev')"))
+    finally:
+        if keep:
+            print(f"host: {host}")
+        else:
+            shutil.rmtree(tmp)
+    print(f"FAILED: {', '.join(failed)}" if failed else "all passed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
