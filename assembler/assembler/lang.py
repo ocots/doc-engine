@@ -66,14 +66,31 @@ STRINGS = {
         "elsewhere-td": "This tutorial elsewhere", "elsewhere-tp": "This practical work elsewhere",
         "tp-in": "Do this practical work in {language}",
         # Lean; Markdown, for the site and the PDF
+        "explorer": "Explore", "explorer-statement": "Statement",
+        "models": "Models", "counter-models": "Counter-models", "model": "Model",
+        "counter-model": "Counter-model, without “{hypothesis}”",
+        "without": "without “{hypothesis}”",
+        "in-explorer": "Shown in the block “{explorer}”: {statement}.",
         "lean-badge": "Formalised in Lean",
-        "lean-badge-note": "Formalised in Lean, with the differences given in the drawer",
+        "lean-badge-note": "Formalised in Lean, with the differences given in the block “Explore”",
         "lean-difference": "How the formal statement differs.",
         "lean-lines": "{file}, lines {first}–{last}",
         "lean-checked": "Checked at this build: no `sorry`, no axiom other than {axioms}; "
                         "Lean {lean}, Mathlib {mathlib}.",
         "lean-review": "declarations checked: {n}", "lean-review-note": "with a note",
         "lean-appendix": "Formalisation in Lean",
+        "lean-page": "Formalisation",
+        "lean-page-intro": "The statements below are formalised in Lean: each has a formal version, "
+                           "whose proof was checked by Lean {lean} with Mathlib {mathlib} when "
+                           "this site was built. No proof is left unfinished, and the only axioms "
+                           "are those of Lean: {axioms}.",
+        "lean-page-count": "Statements formalised: {n} of {total}.",
+        "lean-page-statement": "Statement", "lean-page-lean": "Lean", "lean-page-state": "State",
+        "lean-page-same": "Checked", "lean-page-note": "Checked, with a difference",
+        "lean-page-none": "Not formalised",
+        "lean-page-of": "{role}: {statement}",
+        "lean-page-hypotheses": "For each hypothesis, the counter-model that shows that it cannot be removed.",
+        "lean-page-hypothesis": "Hypothesis", "lean-page-counter-model": "Counter-model",
         "lean-intro": "The statements below are formalised in Lean ({lean}) with Mathlib "
                       "({mathlib}), in the directory {directory} of the repository of this "
                       "text; they are marked{mark} in the text. At the build of this document, "
@@ -127,14 +144,31 @@ STRINGS = {
         "elsewhere-chapter": "Ce chapitre ailleurs", "elsewhere-section": "Cette section ailleurs",
         "elsewhere-td": "Ce TD ailleurs", "elsewhere-tp": "Ce TP ailleurs",
         "tp-in": "Faire ce TP en {language}",
+        "explorer": "Explorer", "explorer-statement": "Énoncé",
+        "models": "Modèles", "counter-models": "Contre-modèles", "model": "Modèle",
+        "counter-model": "Contre-modèle, sans « {hypothesis} »",
+        "without": "sans « {hypothesis} »",
+        "in-explorer": "Montré dans le bloc « {explorer} » : {statement}.",
         "lean-badge": "Formalisé en Lean",
-        "lean-badge-note": "Formalisé en Lean, avec les différences données dans le tiroir",
+        "lean-badge-note": "Formalisé en Lean, avec les différences données dans le bloc « Explorer »",
         "lean-difference": "Ce qui change dans l'énoncé formel.",
         "lean-lines": "{file}, lignes {first} à {last}",
         "lean-checked": "Vérifié à cette compilation : aucun `sorry`, aucun axiome autre que "
                         "{axioms} ; Lean {lean}, Mathlib {mathlib}.",
         "lean-review": "déclarations vérifiées : {n}", "lean-review-note": "avec une note",
         "lean-appendix": "Formalisation en Lean",
+        "lean-page": "Formalisation",
+        "lean-page-intro": "Les énoncés ci-dessous sont formalisés en Lean : chacun a une version "
+                           "formelle, dont la preuve a été vérifiée par Lean {lean} avec Mathlib "
+                           "{mathlib} à la construction de ce site. Aucune preuve n'est laissée "
+                           "inachevée, et les seuls axiomes sont ceux de Lean : {axioms}.",
+        "lean-page-count": "Énoncés formalisés : {n} sur {total}.",
+        "lean-page-statement": "Énoncé", "lean-page-lean": "Lean", "lean-page-state": "État",
+        "lean-page-same": "Vérifié", "lean-page-note": "Vérifié, avec une différence",
+        "lean-page-none": "Pas formalisé",
+        "lean-page-of": "{role} : {statement}",
+        "lean-page-hypotheses": "Pour chaque hypothèse, le contre-modèle qui montre qu'elle ne se retire pas.",
+        "lean-page-hypothesis": "Hypothèse", "lean-page-counter-model": "Contre-modèle",
         "lean-intro": "Les énoncés ci-dessous sont formalisés en Lean ({lean}) avec Mathlib "
                       "({mathlib}), dans le dossier {directory} du dépôt de ce texte ; ils sont "
                       "marqués{mark} dans le texte. À la compilation de ce document, chaque "

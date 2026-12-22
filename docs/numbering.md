@@ -55,6 +55,10 @@ La clé est le label ; `proof:<label>` pour une preuve, `solution:<label>` pour 
 | `bricks.*.figure.ojs` | texte, facultatif | son tracé interactif |
 | `bricks.*.figure.data` | liste | les données qu'elle lit ; vide si elle trace des formules |
 | `bricks.*.figure.scripts` | liste | les scripts qui les ont produites |
+| `bricks.*.hypotheses` | objet, facultatif | nom d'une hypothèse de l'énoncé -> ses mots (`.hyp`, `assembler/models.py`) |
+| `bricks.*.of` | texte, facultatif | pour un exemple, l'énoncé dont il est un modèle ou un contre-modèle |
+| `bricks.*.drops` | texte, facultatif | pour un contre-modèle, l'hypothèse qu'il ne vérifie pas |
+| `bricks.*.place` | texte, facultatif | avec `of` : `prose`, ou `collection` (sans numéro ni élément dans `entries`) |
 | `bricks.*.lean` | objet, facultatif | les déclarations Lean d'un énoncé (`assembler/lean.py`) |
 | `bricks.*.lean.note` | booléen | l'énoncé a une `lean-note` |
 | `bricks.*.lean.declarations` | liste | une déclaration par nom donné dans `lean="..."` |
@@ -66,6 +70,8 @@ La clé est le label ; `proof:<label>` pour une preuve, `solution:<label>` pour 
 | `bricks.*.lean.declarations[].last` | entier | sa dernière ligne |
 | `bricks.*.lean.declarations[].axioms` | liste | les axiomes dont elle dépend |
 | `bricks.*.lean.declarations[].code` | texte | son code |
+| `bricks.*.lean.declarations[].statement` | texte, facultatif | pour un théorème, son énoncé (le code jusqu'au `:=`) |
+| `bricks.*.lean.declarations[].proof` | texte, facultatif | pour un théorème, sa preuve (la suite du code) |
 
 ## `files` : les fichiers du cours
 

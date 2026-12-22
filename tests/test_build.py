@@ -12,6 +12,7 @@ import json
 import os
 import pty
 import select
+import shutil
 import socket
 import subprocess
 import sys
@@ -684,6 +685,7 @@ class TestSettings(unittest.TestCase):
         for name, value in (("ROOT", self.root), ("LEAN", self.root / "lean"),
                             ("run", lambda cmd, **kw: self.ran.append(" ".join(cmd))),
                             ("assemble", lambda *a, **kw: None),
+                            ("check_quarto", lambda: None),
                             ("build_languages", lambda: [None])):
             p = mock.patch.object(build, name, value)
             p.start()
@@ -732,6 +734,55 @@ class TestSettings(unittest.TestCase):
         self.write(julia="true")
         build.data()
         self.assertIn("julia --project=. a.jl", self.ran)
+
+
+class TestSourceOf(unittest.TestCase):
+    LINES = ["/-- Un énoncé. -/", "theorem a (n : Nat) :", "    n = n := by", "  rfl", ""]
+
+    def test_a_theorem_is_cut(self):
+        d = build.source_of(self.LINES, 1, 4, [3, 10])
+        self.assertEqual(d["statement"], "/-- Un énoncé. -/\ntheorem a (n : Nat) :\n    n = n")
+        self.assertEqual(d["proof"], " := by\n  rfl")
+        self.assertEqual(d["statement"] + d["proof"], d["code"])
+
+    def test_without_a_place_only_the_code(self):
+        self.assertEqual(build.source_of(self.LINES, 2, 4, None),
+                         {"code": "theorem a (n : Nat) :\n    n = n := by\n  rfl"})
+
+
+class TestCheckQuarto(unittest.TestCase):
+    """What render/_quarto.yml of a repository must load."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.render = Path(tmp.name)
+        for name in ("_quarto.yml", "_slides.yml", *(p.name for p in (ROOT / "render").glob("*.scss"))):
+            shutil.copy(ROOT / "render" / name, self.render / name)
+        p = mock.patch.object(build, "RENDER", self.render)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_the_example(self):
+        build.check_quarto()
+
+    def test_what_is_missing(self):
+        yml = self.render / "_quarto.yml"
+        text = yml.read_text()
+        for name in ("engine/filters/ocots.lua", "engine/assets/search-groups.html"):
+            yml.write_text(text.replace(name, "x"))
+            with self.assertRaisesRegex(build.BuildError, name):
+                build.check_quarto()
+        yml.write_text(text)
+        style = self.render / "ocots-style/assets"
+        style.mkdir(parents=True)
+        (style / "new.html").write_text("")
+        with mock.patch.object(build, "STYLE", style.parent), \
+                self.assertRaisesRegex(build.BuildError, "ocots-style/assets/new.html"):
+            build.check_quarto()
+        (self.render / "forgotten.scss").write_text("")
+        with self.assertRaisesRegex(build.BuildError, "forgotten.scss"):
+            build.check_quarto()
 
 
 class TestCommande(unittest.TestCase):

@@ -187,6 +187,8 @@ def main(argv=None) -> int:
             entries, lang["strings"]["notations-intro"]) if entries else ""
         shared.activities = activities.markdown(
             games, tree, lang["names"], lang["strings"], meta.get("division", "section"))
+        shared.formalisation = lean.page_markdown(tree, lean_links, lean_status, lang["strings"],
+                                                  decisions.get("site"))
     for w in warnings:
         console.warning(f"{w}")
     for e in errors:

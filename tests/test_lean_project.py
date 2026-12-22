@@ -1,0 +1,95 @@
+"""./build lean on a real Lean project (tests/lean, without Mathlib): what lean/query.lean reads.
+
+It needs the toolchain of tests/lean/lean-toolchain, already installed: it is skipped otherwise,
+and never downloads one. The CI has a job for it, which refuses to skip (OCOTS_NEED_LEAN).
+"""
+
+import contextlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import build  # noqa: E402
+
+PROJECT = Path(__file__).parent / "lean"
+
+
+def toolchain_installed() -> bool:
+    if os.environ.get("OCOTS_NEED_LEAN"):
+        return True
+    if not (shutil.which("lake") and shutil.which("elan")):
+        return False
+    installed = subprocess.run(["elan", "toolchain", "list"], capture_output=True, text=True,
+                               check=False).stdout
+    return (PROJECT / "lean-toolchain").read_text().strip() in installed
+
+
+@unittest.skipUnless(toolchain_installed(), "the Lean toolchain of tests/lean is not installed")
+class TestLeanProject(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.root = Path(tempfile.mkdtemp(prefix="ocots-lean-")).resolve()
+        cls.addClassCleanup(shutil.rmtree, cls.root, ignore_errors=True)
+        shutil.copytree(PROJECT, cls.root / "lean")
+        shutil.copytree(build.ENGINE / "lean", cls.root / "tools/lean")
+        (cls.root / "build.toml").write_text(
+            "schema = 1\n[steps]\nlean = true\njulia = false\n[checks]\npersonal-data = true\n")
+        cls.status_file = cls.root / "out/status.json"
+        for name, value in (("ROOT", cls.root), ("LEAN", cls.root / "lean"),
+                            ("LEAN_STATUS", cls.status_file), ("LEAN_STORE", cls.root / "store")):
+            p = mock.patch.object(build, name, value)
+            p.start()
+            cls.addClassCleanup(p.stop)
+        with contextlib.redirect_stdout(io.StringIO()):
+            build.lean_status()
+        cls.status = json.loads(cls.status_file.read_text())
+
+    def parts(self, name):
+        d = self.status["declarations"][f"Hard.{name}"]
+        self.assertEqual(d["statement"] + d["proof"], d["code"])
+        return d["statement"], d["proof"]
+
+    def test_the_declarations(self):
+        self.assertEqual({n.removeprefix("Hard.") for n in self.status["declarations"]},
+                         {"double", "default_value", "local_notation", "by_cases_on", "in_open",
+                          "unicodé"})
+        self.assertEqual(self.status["mathlib"], "")
+
+    def test_a_definition_is_not_cut(self):
+        d = self.status["declarations"]["Hard.double"]
+        self.assertEqual(d["kind"], "def")
+        self.assertIn("n + n", d["code"])
+        self.assertNotIn("statement", d)
+
+    def test_the_first_sign_is_not_always_the_right_one(self):
+        statement, proof = self.parts("default_value")
+        self.assertTrue(statement.endswith("(h : let m := n; m = 1) : n = 1"), statement)
+        self.assertEqual(proof, " := by\n  exact h")
+
+    def test_a_local_notation(self):
+        self.assertTrue(self.parts("local_notation")[0].endswith(": three = 3"))
+
+    def test_equations(self):
+        self.assertTrue(self.parts("by_cases_on")[1].lstrip().startswith("| 0 =>"))
+
+    def test_open_in_and_characters_outside_the_basic_plane(self):
+        self.assertTrue(self.parts("in_open")[0].endswith("succ 0 = 1"))
+        self.assertEqual(self.parts("unicodé"), ("theorem unicodé (𝓧 : Type) (x : 𝓧) : x = x",
+                                                 " := rfl"))
+
+    def test_it_is_done_again_only_when_a_source_changes(self):
+        with mock.patch.object(build, "run") as run:
+            build.lean_status()
+            run.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

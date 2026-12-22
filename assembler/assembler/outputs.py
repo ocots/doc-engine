@@ -57,7 +57,10 @@ def write_assembly(out: Path, tree: Tree, views: dict[str, View],
         "bricks": {b.label: {k: v for k, v in (("kind", b.kind), ("variants", b.variants),
                                                ("target", b.target), ("page", b.page),
                                                ("title", b.title), ("figure", b.figure),
-                                               ("lean", lean_links.get(b.label)))
+                                               ("lean", lean_links.get(b.label)),
+                                               ("of", b.of), ("drops", b.drops),
+                                               ("place", b.place),
+                                               ("hypotheses", b.hypotheses or None))
                                   if v is not None}
                    for b in tree.bricks},
         "files": tree.files,
@@ -354,7 +357,8 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
             ("notations", "notations", shared.notations),
             ("bibliographie", "references",
              "::: {#refs}\n:::\n" if shared.references.numbers else ""),
-            ("index-notions", "index", shared.index)):
+            ("index-notions", "index", shared.index),
+            ("formalisation", "lean-page", shared.formalisation)):
         if text:
             pages.append(f"{name}.qmd")
             resources_menu.append(f"          - href: {name}.qmd\n"
@@ -512,8 +516,7 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
         + (f"author-meta: {_yaml_str(', '.join(authors))}\n" if authors else "")
         # the license of the content in the head of every page (the footer of ocots-style reads
         # it): added to the include-in-header of render/_quarto.yml, which Quarto merges
-        + (f"format:\n  html:\n    include-in-header:\n      - text: {_yaml_str(license.link())}\n"
-           if license else "")
+        + _html_format(license, any(b.lean for b in tree.bricks))
         + f"website:\n  title: {_yaml_str(site_title + (' · ' + strings['review'] if review else ''))}\n"
         + (f"  navbar:\n    logo: {_yaml_str(logo)}\n" if logo else "")
         + "  sidebar:\n    style: docked\n    contents:\n" + "\n".join(sidebar) + "\n"
@@ -602,6 +605,17 @@ def _td_links(f: dict, documents: list[dict], strings: dict) -> list[tuple[str, 
             key = "solution-pdf" if d["view"] == "td-corrige" else "statement-pdf"
             links.append((f"{strings[key]} ({strings['pdf']})", f"{d['name']}.pdf"))
     return links
+
+
+def _html_format(license, lean: bool) -> str:
+    """What the assembly adds to the format of the site: the license, and the colours of the
+    Lean code, which pandoc does not know, when a statement has some."""
+    lines = []
+    if license:
+        lines += ["    include-in-header:", f"      - text: {_yaml_str(license.link())}"]
+    if lean:
+        lines += ["    syntax-definitions:", "      - engine/assets/lean4.xml"]
+    return "\n".join(["format:", "  html:", *lines]) + "\n" if lines else ""
 
 
 def _td_document(render: Path, d: dict, meta: dict, names: dict, status: str = "",

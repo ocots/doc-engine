@@ -3,11 +3,69 @@
 // entries, the statements and the text; grouped by support (Cours, TD, TP), with a filter.
 // The search is Quarto's: only the list that its engine (Fuse.js) returns is changed, from the
 // fields support and rank that the build writes in search.json (tools/search_index.py).
+// The entries that have another form of the words are added to it: "convergente" also finds
+// "converge" and "convergence", and "derivee" finds "dérivée".
 var ocotsSearch = (function () {
   var TEXT = 3, OTHER = 9;
   var order = function (r) { return r.item.support ? r.item.support.order : OTHER; };
+  // Endings of French and English, without accents, the longest first; what remains has at least
+  // `min` letters. Rough on purpose: a root is only compared with other roots, never shown.
+  // Forms too far apart (compact, compacité) are synonyms for the author to give in the index.
+  var ENDINGS = [
+    { min: 5, list: ["issements", "issement", "ations", "ation", "itions", "ition", "atives",
+      "ative", "edness", "ements", "ement", "ences", "ence", "ances", "ance", "antes", "ante",
+      "entes", "ente", "ables", "able", "ibles", "ible", "ants", "ant", "ents", "ent", "ingly",
+      "ings", "ing", "ions", "ion", "ives", "ive", "ous", "ies", "ie", "ir", "is", "it"] },
+    { min: 4, list: ["ites", "ite", "ities", "ity", "ees", "ee", "ed", "er", "ez", "es", "ly",
+      "e", "s", "y"] },
+  ];
+  var plain = function (word) {
+    return word.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  };
+  var root = function (word) {
+    var w = plain(word).replace(/aux$/, "al");
+    for (var i = 0; i < ENDINGS.length; i += 1) {
+      var end = ENDINGS[i].list.find(function (e) {
+        return w.endsWith(e) && w.length - e.length >= ENDINGS[i].min;
+      });
+      if (end) { w = w.slice(0, -end.length); break; }
+    }
+    return w.replace(/qu$/, "c");  // unique, unicité
+  };
+  var WORD = /[\p{L}\p{N}]+/gu;
+  var roots = function (text) { return (text || "").match(WORD)?.map(root) || []; };
+  var known = new WeakMap();  // entry -> its roots, computed once
+  var rootsOf = function (doc) {
+    if (!known.has(doc)) known.set(doc, new Set(roots(doc.section + " " + doc.text)));
+    return known.get(doc);
+  };
+  // the text around the first word of these roots, marked as Quarto marks the exact word
+  var excerpt = function (text, wanted) {
+    var m = Array.from((text || "").matchAll(WORD)).find(function (x) {
+      return wanted.includes(root(x[0]));
+    });
+    var at = m ? m.index : 0, end = m ? at + m[0].length : 0;
+    var from = at > 50 ? text.lastIndexOf(" ", at - 50) + 1 : 0;
+    var to = (text || "").indexOf(" ", end + 200);
+    return (text || "").slice(from, at)
+      + (m ? "<mark class='search-match'>" + m[0] + "</mark>" : "")
+      + (text || "").slice(end, to < 0 ? undefined : to) + (to < 0 ? "" : "…");
+  };
   var rank = function (r) { return r.item.rank === undefined ? TEXT : r.item.rank; };
   return {
+    root: root,
+    // the entries of docs, not found yet, that have a form of every word of the query
+    forms: function (query, docs, found) {
+      var all = roots(query);
+      var wanted = all.filter(function (r) { return r.length > 3; });  // not "de", "la", "the"
+      if (!wanted.length) return [];
+      var seen = new Set(found.map(function (r) { return r.item; }));
+      return docs.filter(function (d) {
+        return !seen.has(d) && wanted.every(function (r) { return rootsOf(d).has(r); });
+      }).map(function (d) {
+        return { item: Object.assign({}, d, { text: excerpt(d.text, wanted) }) };
+      });
+    },
     // by support, then by rank; the order of the engine is kept otherwise
     arrange: function (results) {
       return results.map(function (r, i) { return { r: r, i: i }; }).sort(function (a, b) {
@@ -37,12 +95,19 @@ var ocotsSearch = (function () {
 (function () {
   if (typeof window === "undefined" || !window.Fuse) return;
   var chosen = "", supports = [], total = 0, engine = null;
-  var search = window.Fuse.prototype.search;
+  var search = window.Fuse.prototype.search, add = window.Fuse.prototype.add;
+  var docs = new WeakMap();  // engine -> its entries, that Quarto adds one by one
+  window.Fuse.prototype.add = function (doc) {
+    if (!docs.has(this)) docs.set(this, []);
+    docs.get(this).push(doc);
+    return add.call(this, doc);
+  };
   window.Fuse.prototype.search = function (query, options) {
     // Quarto searches a long query in the results of the previous one, that the filter may
     // have cut: always the whole index
     engine = engine || this;
     var all = search.call(engine, query, Object.assign({}, options, { limit: -1 }));
+    all = all.concat(ocotsSearch.forms(query, docs.get(engine) || [], all));
     supports = ocotsSearch.supports(all);
     total = all.length;
     var known = supports.some(function (s) { return s.label === chosen; });
