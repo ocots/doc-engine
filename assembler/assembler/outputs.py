@@ -350,6 +350,7 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
     # the notations, the bibliography and the index of the course (resources.py), in the order
     # of the PDF; a course without one of them has no page for it
     for name, key, text in (
+            ("activites", "activities", shared.activities),
             ("notations", "notations", shared.notations),
             ("bibliographie", "references",
              "::: {#refs}\n:::\n" if shared.references.numbers else ""),

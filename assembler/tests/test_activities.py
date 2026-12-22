@@ -1,0 +1,97 @@
+"""The page of activities, generated from content/activities.toml."""
+
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace as Obj
+
+from assembler.activities import ActivityError, load, markdown, unknown
+from assembler.lang import words
+
+ONE = '''
+[[activity]]
+name = "game"
+about = "def:b"
+type = "play"
+minutes = 10
+title.fr = "Le jeu"
+summary.fr = "On joue."
+'''
+TWO = ONE + '''
+[[activity]]
+name = "lab"
+about = "def:a"
+type = "explore"
+minutes = 5
+title = { fr = "L’atelier", en = "The lab" }
+summary = { fr = "On règle.", en = "Try it." }
+'''
+
+
+def tree():
+    page = {"def:a": "chap-1.html", "def:b": "chap-1.html", "def:c": "chap-2.html"}
+    return Obj(entries={k: Obj(page=v) for k, v in page.items()},
+               files=[{"page": "chap-1.html", "number": "1", "title": "Suites"},
+                      {"page": "chap-2.html", "number": "2", "title": "Séries"}])
+
+
+class TestActivities(unittest.TestCase):
+    def course(self, text: str | None, files=("game", "lab")) -> Path:
+        folder = tempfile.TemporaryDirectory(prefix="ocots-activities-")
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        (root / "content").mkdir()
+        (root / "render/activites").mkdir(parents=True)
+        for name in files:
+            for suffix in ("html", "svg"):
+                (root / f"render/activites/{name}.{suffix}").touch()
+        if text is not None:
+            (root / "content/activities.toml").write_text(text)
+        return root
+
+    def page(self, activities, language="fr"):
+        w = words(language)
+        return markdown(activities, tree(), w["names"], w["strings"], "chapter")
+
+    def test_no_file_no_page(self):
+        activities = load(self.course(None), "fr")
+        self.assertEqual(activities, [])
+        self.assertEqual(self.page(activities), "")
+
+    def test_by_chapter_in_the_order_of_the_statements(self):
+        text = self.page(load(self.course(TWO), "fr"))
+        self.assertIn("## Chapitre 1. Suites {.unnumbered}", text)
+        self.assertNotIn("Séries", text)  # a chapter without an activity has no section
+        self.assertLess(text.index("L’atelier"), text.index("Le jeu"))
+        self.assertIn("### [Le jeu](activites/game.html)", text)
+        self.assertIn("**Jouer** · 10 min · @def:b", text)
+
+    def test_only_what_is_written_in_the_language(self):
+        self.assertEqual([a["title"] for a in load(self.course(TWO), "en")], ["The lab"])
+        self.assertEqual(self.page(load(self.course(ONE), "en"), "en"), "")
+
+    def test_refused(self):
+        for bad, message in [
+            (ONE.replace('"play"', '"dance"'), "type"),
+            (ONE.replace("10", "0"), "minutes"),
+            (ONE.replace('summary.fr = "On joue."', ""), "same languages"),
+            (ONE.replace('about = "def:b"', ""), "about"),
+            (ONE + ONE, "twice"),
+            (ONE.replace("[[activity]]", "[[activity"), "invalid TOML"),
+        ]:
+            with self.subTest(message), self.assertRaisesRegex(ActivityError, message):
+                load(self.course(bad), "fr")
+
+    def test_a_missing_page_is_refused(self):
+        with self.assertRaisesRegex(ActivityError, "no file render/activites/game.html"):
+            load(self.course(ONE, files=()), "fr")
+
+    def test_unknown_statement(self):
+        activities = load(self.course(ONE.replace("def:b", "def:zzz")), "fr")
+        self.assertEqual(len(unknown(activities, tree())), 1)
+        self.assertEqual(self.page(activities), "")  # left out of the public edition
+        self.assertEqual(unknown(load(self.course(TWO), "fr"), tree()), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -245,3 +245,4 @@ class Resources:
     index: str = ""
     marks: list[Mark] = field(default_factory=list)
     notations: str = ""
+    activities: str = ""

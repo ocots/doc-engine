@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import console  # noqa: E402
-from assembler import engine, lean  # noqa: E402
+from assembler import activities, engine, lean  # noqa: E402
 from assembler import status as work_status  # noqa: E402
 from assembler.figures import unused_files  # noqa: E402
 from assembler.lang import NATIVE, words  # noqa: E402
@@ -114,6 +114,7 @@ def main(argv=None) -> int:
                          args.language)
         notations = root / "content/notations.toml"
         entries = load_notations(notations, meta["language"]) if notations.exists() else []
+        games = activities.load(root, meta["language"])
         license = load_license(root, meta)
         lang = words(meta["language"])
         lang["alternates"] = alternates(meta)
@@ -128,6 +129,8 @@ def main(argv=None) -> int:
         return 1
 
     errors = check_references(tree)
+    if args.edition == "dev":  # the public edition may leave out the statement of a draft
+        errors += activities.unknown(games, tree)
     warnings: list[str] = []
     # The status of the build: the stage of a research work (oresearchlab conventions, STA),
     # when it declares the conventions it follows; otherwise the version and the year of a
@@ -182,6 +185,8 @@ def main(argv=None) -> int:
         shared.index = course_resources.index_markdown(shared.marks, lang["strings"]["symbols"])
         shared.notations = course_resources.notations_markdown(
             entries, lang["strings"]["notations-intro"]) if entries else ""
+        shared.activities = activities.markdown(
+            games, tree, lang["names"], lang["strings"], meta.get("division", "section"))
     for w in warnings:
         console.warning(f"{w}")
     for e in errors:

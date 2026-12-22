@@ -4,6 +4,12 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- The page "Activities" of the site, in the group "Resources" of the menu: a card per activity of `content/activities.toml`, by chapter. A course without this file has no page. For ocourses/demo-course.dev#140.
+
 ## v0.1.0 — 2026-12-22
 
 ### Added
