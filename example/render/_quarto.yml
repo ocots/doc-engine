@@ -48,4 +48,4 @@ format:
     include-in-header: ocots-style/assets/color-scheme.html
     toc: true
     html-math-method: mathjax
-    include-after-body: [ocots-style/assets/fold.html, ocots-style/assets/color-switch.html, ocots-style/assets/ref-preview.html, ocots-style/assets/chrome.html, ocots-style/assets/toc-spy.html, engine/assets/search-elements.html, engine/assets/search-groups.html, engine/assets/tp-language.html]
+    include-after-body: [ocots-style/assets/fold.html, ocots-style/assets/color-switch.html, ocots-style/assets/ref-preview.html, ocots-style/assets/chrome.html, ocots-style/assets/toc-spy.html, ocots-style/assets/explorer.html, engine/assets/search-elements.html, engine/assets/search-groups.html, engine/assets/tp-language.html, ocots-style/assets/activities.html, ocots-style/assets/quiz.html]
