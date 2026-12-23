@@ -182,11 +182,14 @@ class TestContrat(unittest.TestCase):
         self.assertEqual(self.produced, self.example)
 
     def test_chaque_champ_est_documente(self):
-        # une traduction a trois champs de plus : le même cours, en anglais, dans son dossier
+        # une traduction a des champs de plus : le même cours, en anglais, dans son dossier ; et
+        # son activité n'a de titre qu'en anglais, donc le français n'a pas la page (missing)
         # (l'assemblage écrit aussi les pages de render/, que lisent les autres tests)
         root = Path(tempfile.mkdtemp(prefix="ocots-contrat-"))
         self.addCleanup(shutil.rmtree, root, ignore_errors=True)
         shutil.copytree(self.root, root, dirs_exist_ok=True)
+        toml = root / "content/activities.toml"
+        toml.write_text(toml.read_text().replace('fr = "L\'atelier", ', "").replace('fr = "On règle.", ', ""))
         r = subprocess.run([sys.executable, str(ROOT / "tools/assembler/assemble.py"), "--root",
                             str(root), "--edition", "public", "--language", "en",
                             "--assembly-dir", str(root / "en")],

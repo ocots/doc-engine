@@ -164,8 +164,8 @@ class TestTpPage(unittest.TestCase):
     def test_the_selector_is_logos_that_select_each_other(self):
         _, head = self.page("julia")
         self.assertIn("::: {.ocots-tp-langs}", head)
-        self.assertIn("![](engine/assets/langs/julia.svg){.ocots-proglang-logo}", head)
-        self.assertIn("![](engine/assets/langs/python.svg){.ocots-proglang-logo}", head)
+        self.assertIn("![](engine/assets/langs/julia.svg){.ocots-proglang-logo alt=\"\"}", head)
+        self.assertIn("![](engine/assets/langs/python.svg){.ocots-proglang-logo alt=\"\"}", head)
         self.assertIn("](tp-1-python.html){.ocots-proglang", head)
         # the current language is marked, and is not a link to itself
         self.assertIn('.ocots-proglang-current data-proglang="julia" aria-current="page"', head)

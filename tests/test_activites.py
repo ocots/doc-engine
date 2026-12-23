@@ -102,6 +102,17 @@ class TestActivities(unittest.TestCase):
         # on the line above the title: a footnote falls off a full slide
         self.assertRegex(tex, r"\\begin\{slide\}\{[^\n]*\\href\{" + URL + r"\}[^\n]*\{Le théorème")
 
+    def test_the_link_to_a_language_without_this_page_leads_to_its_home(self):
+        root = self.assembled()
+        path = assembly_dir(root) / "numbering.json"
+        data = json.loads(path.read_text())
+        data["lang"]["alternates"] = [{"language": "en", "name": "English", "prefix": "en/",
+                                       "missing": ["activites.html"]}]
+        path.write_text(json.dumps(data))
+        macros = "ocots-macros=../content/macros.tex"
+        self.assertIn('href="en/index.html" hreflang="en"', render(root, "activites.qmd", "html", macros))
+        self.assertIn('href="en/chap-un.html" hreflang="en"', render(root, "chap-un.qmd", "html", macros))
+
     def test_a_course_without_activities_is_unchanged(self):
         root = assemble("public")
         self.addCleanup(shutil.rmtree, root, ignore_errors=True)

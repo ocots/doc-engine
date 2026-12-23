@@ -219,6 +219,20 @@ class TestLangues(unittest.TestCase):
             build.build_languages("xx")
 
 
+class TestActivitesDUneTraduction(unittest.TestCase):
+    def test_seules_restent_les_pages_montrees_dans_la_langue(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d) / "activites"
+            folder.mkdir()
+            for name in ("jeu.html", "atelier.html", "outils.js"):
+                (folder / name).touch()
+            build.drop_activities(Path(d), {"activities": [{"name": "atelier"}]})
+            self.assertEqual({p.name for p in folder.iterdir()}, {"atelier.html", "outils.js"})
+            build.drop_activities(Path(d), {})
+            self.assertFalse(folder.exists())
+            build.drop_activities(Path(d), {})  # a course without activities
+
+
 class TestServeur(unittest.TestCase):
     def test_le_port_suivant_quand_il_est_pris(self):
         port = free_port()
