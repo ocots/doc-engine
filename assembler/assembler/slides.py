@@ -22,6 +22,8 @@ made from the chapter itself: one slide per brick the view slides shows.
                                         comes after a pause (SL10)
     ::: flash                           a quick question, with its choices; its answer
                                         after a pause (SL15)
+    ::: quiz                            the same, its choices written as in a chapter
+                                        (quiz.py): the ticks do not show on the slide
     ::: skills                          the closing slide "What you should be able to do",
                                         each item citing its exercises (SL14)
 
@@ -33,6 +35,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from . import quiz
 from .tree import (
     STATEMENTS,
     AssemblyError,
@@ -44,8 +47,8 @@ from .tree import (
 )
 from .views import Decision
 
-CLASSES = {"opening", "invite", "flash", "skills", "idea"}
-ANSWERED = {"invite", "flash"}  # the blocks that may hold an ::: answer
+CLASSES = {"opening", "invite", "flash", "quiz", "skills", "idea"}
+ANSWERED = {"invite", "flash", "quiz"}  # the blocks that may hold an ::: answer
 POLY = "poly"  # the proof of an included statement: a link to the poly
 
 
@@ -105,6 +108,14 @@ def read_slides(root: Path, tree: Tree) -> tuple[dict[str, dict[str, str | None]
                 if "answer" in classes and not inside & ANSWERED:
                     errors.append(f"{name}: an ::: answer outside an invite or a flash "
                                   "question")
+                if quiz.is_quiz(b):
+                    try:
+                        about = quiz.check(name, b)
+                    except AssemblyError as e:
+                        errors.append(str(e))
+                    else:
+                        if about and about not in known:
+                            errors.append(f"{name}: unknown reference {about}")
                 visit(b["c"][1], inside | (set(classes) & CLASSES))
 
         visit(blocks, set())

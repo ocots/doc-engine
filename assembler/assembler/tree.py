@@ -341,8 +341,8 @@ def translated(file: str, language: str) -> str:
 
 def skeleton(blocks: list) -> list[str]:
     """What a translation keeps: headers, bricks with their variants, their Lean declarations and
-    their models, labelled equations, inclusions of exercises, in order."""
-    from . import models
+    their models, labelled equations, inclusions of exercises, questions, in order."""
+    from . import models, quiz
     out: list[str] = []
     for b in blocks:
         if b["t"] == "Header":
@@ -359,6 +359,8 @@ def skeleton(blocks: list) -> list[str]:
                                  *([f"answers={n}"] if n else []), *keys]))
         elif b["t"] == "Div" and INCLUDE in attr(b)[2]:
             out.append(f"{INCLUDE} {attr(b)[2][INCLUDE]}")
+        elif quiz.is_quiz(b):
+            out.append(quiz.summary(b))
         out += [f"equation {e}" for e in equation_labels(b)]
     return out
 
@@ -389,7 +391,7 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
     "chapter" (a course: \\chapter in LaTeX, its headers ## are its sections). The files
     may be grouped in parts ([[part]]) or stand at the top level ([[section]]).
     """
-    from . import models
+    from . import models, quiz
     from .lang import NAMES
     names = names or NAMES["en"]
     if division not in ("section", "chapter"):
@@ -584,6 +586,17 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
                     raise AssemblyError(f"{f['file']}: activity {name}: placed twice")
                 placed[name] = f["file"]
             kind, label = brick_kind(b)
+            if quiz.quizzes_in(b):
+                if kind or not quiz.is_quiz(b):
+                    raise AssemblyError(f"{f['file']}: a quiz is placed between the blocks of a "
+                                        "chapter, not inside one")
+                if f["kind"] in DOCUMENTS:
+                    raise AssemblyError(f"{f['file']}: a quiz is in a chapter or its slides, not "
+                                        "in a tutorial or a practical work")
+                about = quiz.check(f["file"], b)
+                loose |= cited_labels(b) | ({about} if about else set())
+                number_equations(b)
+                continue
             if kind is None and b["t"] == "Div" and INCLUDE in attr(b)[2]:
                 target = attr(b)[2][INCLUDE]
                 if f["kind"] != "td":

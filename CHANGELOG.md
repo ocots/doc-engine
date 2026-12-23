@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- A question in a chapter, `::: {.quiz about="def:..."}`: its choices, the right ones ticked (`- [x]`), what explains each of them, and its answer (`assembler/quiz.py`). The site lets the reader answer (add `ocots-style/assets/quiz.html` to `include-after-body`), the poly prints the answers after the solutions, and the slides show it as a quick question. `::: flash` does not change. For ocourses/demo-course.dev#142.
+
+---
+
 ## v0.4.1 — 2026-12-23
 
 ### Fixed
