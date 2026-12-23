@@ -606,6 +606,19 @@ class TestEchecs(unittest.TestCase):
                 build.run([sys.executable, "-c", "print('sortie'); raise SystemExit(1)"])
         self.assertEqual(err.getvalue().splitlines(), ["---", "sortie", "---"])
 
+    def test_a_crash_of_quarto_does_not_stop_the_build(self):
+        # regression: Deno died at its start (139) and ./build pdf stopped
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "quarto"
+            fake.write_text(f'#!/bin/sh\n[ -e "{tmp}/seen" ] && exit 0\ntouch "{tmp}/seen"\nexit 139\n')
+            fake.chmod(0o755)
+            err = io.StringIO()
+            with (mock.patch.dict(os.environ, PATH=f"{tmp}:{os.environ['PATH']}"),
+                  mock.patch.dict(build.ENV, PATH=f"{tmp}:{os.environ['PATH']}"),
+                  contextlib.redirect_stderr(err), contextlib.redirect_stdout(err)):
+                build.run(["quarto", "render", "page.qmd"], cwd=Path(tmp))
+            self.assertIn("run again (2 of 3)", err.getvalue())
+
     def test_une_sous_commande_silencieuse_ne_produit_qu_une_erreur(self):
         def fails(*args, **kwargs):
             build.run([sys.executable, "-c", "raise SystemExit(1)"], quiet=False)

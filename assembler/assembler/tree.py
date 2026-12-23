@@ -39,7 +39,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
-from . import proglang
+from . import proglang, quarto
 
 # Kind of a brick, from the prefix of its label: kind, display name, counter.
 PREFIXES = {
@@ -169,7 +169,7 @@ def _pandoc_json(text: str) -> str:
     """Pandoc's JSON of a text, read once per run (the tree, the slides and the resources read
     the same files)."""
     return subprocess.run(
-        ["quarto", "pandoc", "-f", "markdown", "-t", "json"],
+        [*quarto.pandoc(), "-f", "markdown", "-t", "json"],
         input=text, check=True, capture_output=True, text=True,
     ).stdout
 

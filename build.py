@@ -26,6 +26,7 @@ from pathlib import Path
 import console
 import search_index
 import settings
+from assembler import quarto  # search_index puts the assembler on the path
 
 ENGINE = Path(__file__).resolve().parent
 ROOT = ENGINE.parent
@@ -229,10 +230,13 @@ def say_ok(msg: str):
 
 
 def run(cmd: list[str], cwd: Path = ROOT, quiet: bool = True, env: dict | None = None) -> None:
-    """Run a command; on failure, show the end of its output and stop."""
-    r = subprocess.run(cmd, cwd=cwd, env={**ENV, **(env or {})}, text=True,
-                       stdout=subprocess.PIPE if quiet else None,
-                       stderr=subprocess.STDOUT if quiet else None, check=False)
+    """Run a command; on failure, show the end of its output and stop. Quarto is run again when it
+    crashes (assembler/quarto.py)."""
+    def once() -> subprocess.CompletedProcess:
+        return subprocess.run(cmd, cwd=cwd, env={**ENV, **(env or {})}, text=True,
+                              stdout=subprocess.PIPE if quiet else None,
+                              stderr=subprocess.STDOUT if quiet else None, check=False)
+    r = quarto.again(once, console.warning) if cmd[0] == "quarto" else once()
     if r.returncode != 0:
         if quiet and r.stdout:
             tail = "\n".join(r.stdout.rstrip().splitlines()[-25:])

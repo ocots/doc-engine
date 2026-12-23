@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- A build no longer stops when Deno, which starts Quarto, crashes at its start ("Segmentation fault", code 139): the engine calls the pandoc of Quarto directly, which is also several times faster, and runs a rendering again after such a crash (`assembler/quarto.py`). For ocourses/demo-course.dev#197.
+
+---
+
 ## v0.7.0 — 2026-12-23
 
 ### Added
