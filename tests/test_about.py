@@ -21,10 +21,11 @@ from assembler.about import (About, Pin, common_link, load, notice,  # noqa: E40
 
 
 def about(conv=True, tmpl=True, common=True, has_notice=True, repo="org/cours",
-          site="https://org.github.io/cours", free=""):
+          site="https://org.github.io/cours", free="", translations=()):
     return About(Pin("v2.9.0", "v2.9.0") if conv else None,
                  Pin("v1.21.1", "v1.21.1") if tmpl else None,
-                 common, has_notice, repo, site, free)
+                 common, has_notice, repo, site, free,
+                 common_translations=frozenset(translations))
 
 
 class TestPageMarkdown(unittest.TestCase):
@@ -74,12 +75,39 @@ class TestLienCommun(unittest.TestCase):
 
     def test_epingle_avant_la_page_le_lien_est_le_depot(self):
         # un pin plus ancien que comment-cest-fait.md ne peut pas la lier : repli sur le dépôt
-        self.assertEqual(common_link(about(common=False)),
+        self.assertEqual(common_link(about(common=False), "fr"),
                          "https://github.com/ocourses/conventions")
 
     def test_un_pin_hors_tag_pointe_le_commit(self):
         a = About(Pin("v2.9.0-3-g1234567", "1234567abcdef"), None, True, False, "", "", "")
-        self.assertIn("blob/1234567abcdef/comment-cest-fait.md", common_link(a))
+        self.assertIn("blob/1234567abcdef/comment-cest-fait.md", common_link(a, "fr"))
+
+    PAGE = "https://github.com/ocourses/conventions/blob/v2.9.0/comment-cest-fait"
+
+    def test_the_page_in_the_language_of_the_site(self):
+        a = about(translations=["en"])
+        self.assertEqual(common_link(a, "fr"), f"{self.PAGE}.md")
+        self.assertEqual(common_link(a, "en"), f"{self.PAGE}.en.md")
+
+    def test_a_translated_page_is_cited_by_its_own_title(self):
+        page = page_markdown(about(translations=["en"]), "en")
+        self.assertIn(f'["How this course is made"]({self.PAGE}.en.md)', page)
+        self.assertNotIn("in French", page)
+
+    def test_without_the_translation_the_french_page_and_a_word_that_says_so(self):
+        # regression: the English page cited the French one under an English title
+        page = page_markdown(about(), "en")
+        self.assertIn(f"[« Comment ce cours est fait »]({self.PAGE}.md) (in French)", page)
+        self.assertNotIn("How this course is made", page)
+
+    def test_a_language_without_words_follows_the_english_page(self):
+        # the page of the site is then in English (_words): so is the common page
+        self.assertEqual(common_link(about(translations=["en"]), "de"), f"{self.PAGE}.en.md")
+        self.assertEqual(common_link(about(translations=["en", "de"]), "de"),
+                         f"{self.PAGE}.de.md")
+
+    def test_the_french_page_never_says_it_is_in_french(self):
+        self.assertNotIn("in French", page_markdown(about(), "fr"))
 
 
 class TestNotice(unittest.TestCase):
@@ -129,6 +157,15 @@ class TestLoad(unittest.TestCase):
         a, warnings = load(self.root, {})
         self.assertEqual(a.conventions.display, "v2.9.0")
         self.assertTrue(a.common_page)
+        self.assertEqual(a.common_translations, frozenset())
+        self.assertEqual(warnings, [])
+
+    def test_the_translations_of_the_common_page_are_read_in_the_pin(self):
+        self._sous_module_git("conventions", "v2.9.0")
+        for name in ("comment-cest-fait.md", "comment-cest-fait.en.md", "slides.en.md"):
+            (self.root / "conventions" / name).write_text("# x")
+        a, warnings = load(self.root, {})
+        self.assertEqual(a.common_translations, frozenset({"en"}))
         self.assertEqual(warnings, [])
 
     def test_un_pin_avant_la_page_commune_avertit(self):

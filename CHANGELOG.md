@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Changed
+
+- **Visible change**: the page "How this course is made" links to the common page of the conventions in the language of the site (`comment-cest-fait.<language>.md`), when the pinned conventions have it. Otherwise it cites the French page by its own title and says that it is in French. For ocourses/demo-course.dev#143.
+
+---
+
 ## v0.4.1 — 2026-12-23
 
 ### Fixed
