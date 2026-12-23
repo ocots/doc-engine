@@ -1,0 +1,6 @@
+# The solutions of an exam (class ocots-exam): each after its question, with its points.
+[view]
+format = "latex"
+
+[defaults.solution]
+variant = "full"

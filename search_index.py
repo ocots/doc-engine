@@ -7,7 +7,7 @@ son ancre. Elles remplacent exactement celles du build précédent (marquées pa
 
 Chaque entrée d'une page du cours reçoit aussi deux champs, que lit
 render/assets/search-groups.html pour classer, grouper et filtrer les résultats :
-- support : {"label": "TD", "order": 1}, pour Cours, TD et TP ;
+- support : {"label": "TD", "order": 1}, pour Cours, TD, TP et Examen ;
 - rank : 0, la définition d'une notion de l'index ; 1, un usage ; 2, un énoncé ; sans rang, le
   texte. Son titre dit aussi son support : « TD 1 — Suites réelles ».
 """
@@ -120,13 +120,13 @@ def index_entries(numbering: dict, statements: list[dict]) -> list[dict]:
 
 
 def supports(numbering: dict) -> dict[str, dict]:
-    """Page -> le support (Cours, TD, TP) et le titre que montrent ses résultats."""
+    """Page -> le support (Cours, TD, TP, Examen) et le titre que montrent ses résultats."""
     lang = numbering.get("lang", {})
     names, strings = lang.get("names", {}), lang.get("strings", {})
     out = {}
     for f in numbering.get("files", []):
         kind = f.get("kind")
-        order = {"td": 1, "tp": 2}.get(kind, 0)
+        order = {"td": 1, "tp": 2, "exam": 3}.get(kind, 0)
         label = names.get(kind, kind.upper()) if order else strings.get("course", "Course")
         # le nom du chapitre (« Chapitre 1 ») est celui de son entrée ; une partie, un TD, un TP aussi
         entry = numbering.get("entries", {}).get(f.get("label"), {})

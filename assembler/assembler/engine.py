@@ -36,10 +36,12 @@ def install(render: Path) -> None:
 
 def view_files(root: Path, pdf: str, kinds: set[str]) -> list[Path]:
     """The views of a repository, in the order of their file names: its own, and those of the engine for the documents
-    it has (its main PDF, the tutorials and practical works among the KINDS of its files)."""
+    it has (its main PDF, the tutorials, practical works and exams among the KINDS of its files)."""
     used = {"site", "slides", pdf}
     if "td" in kinds:
         used |= {"td", "td-corrige"}
+    if "exam" in kinds:
+        used |= {"exam", "exam-corrige"}
     if "tp" in kinds:
         used |= {"notebook", "notebook-corrige"}
     files = {f.stem: f for f in (ENGINE / "views").glob("*.toml") if f.stem in used}

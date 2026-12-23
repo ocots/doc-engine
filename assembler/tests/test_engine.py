@@ -62,6 +62,10 @@ class TestViews(unittest.TestCase):
         self.assertEqual(self.names(kinds=["tp"]),
                          ["notebook-corrige", "notebook", "poly", "site", "slides"])
 
+    def test_the_views_of_an_exam(self):
+        self.assertEqual(self.names(kinds=["exam"]),
+                         ["exam-corrige", "exam", "poly", "site", "slides"])
+
     def test_the_repository_replaces_and_adds(self):
         mine, other = self.own("site"), self.own("handout")
         files = engine.view_files(self.root, "poly", set())
