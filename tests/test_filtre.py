@@ -789,6 +789,74 @@ class TestTransparents(unittest.TestCase):
         self.assertIn('href="chap-un.html#exo:premier"', self.html)
 
 
+class TestQuiz(unittest.TestCase):
+    """Une question du chapitre : répondue sur le site, corrigée à la fin du poly, et une
+    question éclair sur un transparent, sans dire laquelle est juste."""
+
+    QUESTION = """
+::: {.quiz about="def:objet"}
+Un objet est-il un réel $x$ ?
+
+- [x] Oui
+- [ ] Non
+
+    On confond avec autre chose.
+
+:::: answer
+Oui, par définition.
+::::
+:::
+"""
+
+    @classmethod
+    def setUpClass(cls):
+        def change(content):
+            chap = content / "1-chap/chap.qmd"
+            chap.write_text(chap.read_text() + cls.QUESTION)
+            slides = content / "1-chap/chap.slides.qmd"
+            slides.write_text(slides.read_text() + "\n### Une autre question\n" + cls.QUESTION)
+        cls.course = assemble("public", change)
+        cls.addClassCleanup(shutil.rmtree, cls.course, ignore_errors=True)
+        # pandoc coupe ses lignes où il veut
+        cls.html, cls.tex, cls.slides = (
+            re.sub(r"\s+", " ", render(cls.course, page, to)) for page, to in
+            (("chap-un.qmd", "html"), ("poly.qmd", "latex"), ("slides.qmd", "revealjs")))
+
+    def test_sur_le_site_les_choix_sont_des_boutons_eteints_sans_script(self):
+        choices = re.findall(r'data-right="(\w+)">\s*<button type="button" disabled>(\w+)</button>',
+                             self.html)
+        self.assertEqual(choices, [("true", "Oui"), ("false", "Non")])
+        self.assertRegex(self.html, r'<div class="ocots-quiz-why" hidden="">\s*<p>On confond')
+        self.assertIn('data-several="false"', self.html)
+
+    def test_sur_le_site_la_reponse_est_repliee_avec_quoi_relire(self):
+        answer = self.html.split('<details class="ocots-quiz-answer">')[1].split("</details>")[0]
+        self.assertIn("Oui, par définition.", answer)
+        self.assertIn('<a href="#def:objet" class="ocots-ref">Définition 1.1.1</a>', answer)
+
+    def test_le_poly_ne_repond_qu_a_la_fin(self):
+        question, answer = (self.tex.index(x) for x in
+                            ("\\label{ocots-quiz-1}", "\\label{ocots-answer-1}"))
+        printed = self.tex.index("\\ocotsprintsolutions")
+        self.assertLess(question, printed)
+        self.assertLess(printed, answer)
+        self.assertGreater(self.tex.index("Oui, par définition."), answer)
+        self.assertGreater(self.tex.index("On confond"), answer)
+        # la bonne réponse n'est cochée que là
+        self.assertEqual(self.tex[question:printed].count("\\item[$\\square$]"), 2)
+        self.assertNotIn("\\boxtimes", self.tex[:printed])
+        self.assertIn("\\item[$\\boxtimes$] Oui", self.tex[answer:])
+
+    def test_un_transparent_ne_montre_pas_le_choix_juste(self):
+        slide = self.slides.split("Une autre question")[1]
+        self.assertIn("ocots-flash", slide)
+        self.assertIn("<li>Oui</li>", slide)
+        self.assertNotIn("On confond", slide)
+        for tick in ("☐", "☒", "checkbox"):
+            self.assertNotIn(tick, slide)
+        self.assertRegex(slide, r'fragment ocots-answer">\s*<p><strong>Réponse :</strong> Oui')
+
+
 class TestPonctuationDesTitres(unittest.TestCase):
     # une seule règle sur les trois supports : le nom d'un bloc non numéroté est suivi
     # d'un point devant son titre, et le nom d'une preuve est suivi d'un point (#71)

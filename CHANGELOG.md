@@ -15,6 +15,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 ### Added
 
 - `illustration` in `content/metadata.toml`: a file of `content/`, shown in a corner of the home page. For ocourses/demo-course.dev#149.
+- A question in a chapter, `::: {.quiz about="def:..."}`: its choices, the right ones ticked (`- [x]`), what explains each of them, and its answer (`assembler/quiz.py`). The site lets the reader answer (add `ocots-style/assets/quiz.html` to `include-after-body`), the poly prints the answers after the solutions, and the slides show it as a quick question. `::: flash` does not change. For ocourses/demo-course.dev#142.
 
 ---
 
