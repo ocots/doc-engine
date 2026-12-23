@@ -20,6 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import search_index  # noqa: E402
+from assembler import quarto  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 COURSE = Path(__file__).parent / "course"
@@ -71,7 +72,7 @@ def render(root: Path, page: str, to: str, *meta: str) -> str:
     if not match:
         raise RuntimeError("ocots-assembly manque dans _quarto-generated.yml")
     assembly = json.loads(match.group(1))
-    r = subprocess.run(["quarto", "pandoc", "-f", "markdown", "-t", to,
+    r = subprocess.run([*quarto.pandoc(), "-f", "markdown", "-t", to,
                         "-M", f"ocots-assembly={assembly}",
                         *[a for m in meta for a in ("-M", m)],
                         "--lua-filter", str(FAKE_QUARTO)],
@@ -206,7 +207,7 @@ class TestTd(unittest.TestCase):
         tpl = Path(__file__).parents[2] / "tools/render/templates/td.latex"
 
         def run(*meta):
-            return subprocess.run(["quarto", "pandoc", "-f", "markdown", "-t", "latex", "-s",
+            return subprocess.run([*quarto.pandoc(), "-f", "markdown", "-t", "latex", "-s",
                                    "--template", str(tpl), "-M", "title=T", *meta],
                                   input="x", capture_output=True, text=True, check=True).stdout
         self.assertIn("\\notice{NOTICECHECK}\n", run("-M", "notice=NOTICECHECK")
@@ -1104,7 +1105,7 @@ class TestAccueil(unittest.TestCase):
         tpl = Path(__file__).parents[2] / "tools/render/templates/slides.latex"
         for meta, line in ((["-M", "aspectratio=169"], "\\documentclass[9pt,t,aspectratio=169]{beamer}"),
                            ([], "\\documentclass[9pt,t]{beamer}")):
-            r = subprocess.run(["quarto", "pandoc", "-f", "markdown", "-t", "latex", "-s",
+            r = subprocess.run([*quarto.pandoc(), "-f", "markdown", "-t", "latex", "-s",
                                 "--template", str(tpl), "-M", "title=T", *meta],
                                input="x", capture_output=True, text=True, check=True)
             self.assertIn(line, r.stdout)
@@ -1113,7 +1114,7 @@ class TestAccueil(unittest.TestCase):
         # \version de latex-template : sous la date, et non plus seule en haut de la
         # page ii (#42)
         tpl = Path(__file__).parents[2] / "tools/render/templates/poly.latex"
-        r = subprocess.run(["quarto", "pandoc", "-f", "markdown", "-t", "latex", "-s",
+        r = subprocess.run([*quarto.pandoc(), "-f", "markdown", "-t", "latex", "-s",
                             "--template", str(tpl), "-M", "title=T", "-M", "year=2026-2027",
                             "-M", "work-status=VERSIONCHECK"],
                            input="x", capture_output=True, text=True, check=True)
@@ -1125,7 +1126,7 @@ class TestAccueil(unittest.TestCase):
     def test_la_table_des_matieres_du_poly_est_cliquable_en_entier(self):
         # #73 : tout le titre est un lien, et \dominitoc prépare les tables des chapitres
         tpl = Path(__file__).parents[2] / "tools/render/templates/poly.latex"
-        r = subprocess.run(["quarto", "pandoc", "-f", "markdown", "-t", "latex", "-s",
+        r = subprocess.run([*quarto.pandoc(), "-f", "markdown", "-t", "latex", "-s",
                             "--template", str(tpl), "-M", "title=T"],
                            input="x", capture_output=True, text=True, check=True)
         preamble, _, body = r.stdout.partition("\\begin{document}")
@@ -1136,7 +1137,7 @@ class TestAccueil(unittest.TestCase):
     def test_le_gabarit_prepare_notations_et_index(self):
         # #74 : la page de notations est incluse avant le corps du livre ; makeindex est armé
         tpl = Path(__file__).parents[2] / "tools/render/templates/poly.latex"
-        r = subprocess.run(["quarto", "pandoc", "-f", "markdown", "-t", "latex", "-s",
+        r = subprocess.run([*quarto.pandoc(), "-f", "markdown", "-t", "latex", "-s",
                             "--template", str(tpl), "-M", "title=T"],
                            input="x", capture_output=True, text=True, check=True)
         preamble, _, body = r.stdout.partition("\\begin{document}")
