@@ -90,7 +90,19 @@ class TestIndex(Course):
     def test_l_ancre_est_le_rang_de_la_marque(self):
         marks = self.marks()
         self.assertEqual(marks["mot"][0].href, "chap-un.html#idx-1")
-        self.assertEqual([m.href.split("#")[1] for m in marks["Objet"]], ["idx-2", "idx-3", "idx-7"])
+        self.assertEqual(marks["Objet"][-1].href, "chap-un.html#idx-7")
+
+    def test_a_mark_of_a_statement_leads_to_the_statement(self):
+        # the index says "Définition 1.1.1": the link shows its title, not the line of the word
+        marks = self.marks()
+        self.assertEqual([m.href.split("#")[1] for m in marks["Objet"][:2]], ["def:objet"] * 2)
+        # in a proof or a solution, far from the title: the mark itself
+        self.assertEqual(marks["Court"][0].href, "chap-un.html#idx-4")
+        self.assertEqual(marks["Réponse"][0].href, "chap-un.html#idx-6")
+
+    def test_an_anchor_given_by_the_author_is_kept(self):
+        self.write("# Un {#chap:un}\n\n::: {#def:a}\n### A\nUn [mot]{#ici .idxdef}.\n:::\n")
+        self.assertEqual(self.marks()["mot"][0].href, "chap-un.html#ici")
 
     def test_le_lieu(self):
         marks = self.marks()

@@ -9,7 +9,9 @@ chapters. This module computes, the filter (render/filters/ocots.lua) only write
   references.json, its numbers in numbering.json ("citations"). A key has no colon: [@thm:x] is
   a cross-reference;
 - a mark of the index has the anchor idx-<n> on the page of its chapter, n being its rank among
-  the marks of the file: the filter counts the same way, before it changes the page.
+  the marks of the file: the filter counts the same way, before it changes the page. The index
+  leads to it for a mark of the text, of a proof or of a solution; for a mark of a statement, to
+  the statement, which is what the index names ("Théorème 1.2.3").
 """
 
 from __future__ import annotations
@@ -180,13 +182,16 @@ def index_marks(root: Path, tree: Tree, decisions: dict) -> list[Mark]:
                     continue  # not on the page: an unpublished solution, another variant
                 target = label.split(":", 1)[1] if label and label.startswith("proof:") else label
                 e = tree.entries.get(target)
+                anchor = ident or f"idx-{rank}"
                 if e is None or not e.number:  # the text, or a prose brick
                     e = tree.entries[section]
+                elif target == label and not answer and not ident:
+                    anchor = label  # the title of the statement, rather than a line inside it
                 kvs = dict(kvs)
                 entry = kvs.get("entry")
                 levels = parse_entry(entry) if entry else ((stringify(span["c"][1]),) * 2,)
                 out.append(Mark(levels, "idxdef" in classes,
-                                f"{f['page']}#{ident or f'idx-{rank}'}", f"{e.name} {e.number}",
+                                f"{f['page']}#{anchor}", f"{e.name} {e.number}",
                                 kvs.get("synonyms", "")))
     return out
 

@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- **Visible change**: an entry of the index that names a statement ("Théorème 1.1.2") leads to that statement, its title included; it led to the line of the word, below the title. An entry of the text, of a proof or of a solution still leads to the word. The search follows. For ocourses/demo-course.dev#165.
+
+---
+
 ## v0.5.0 — 2026-12-23
 
 ### Changed
