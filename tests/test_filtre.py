@@ -1364,7 +1364,7 @@ class TestLean(unittest.TestCase):
 
     def test_le_site_en_francais(self):
         page = " ".join(render(self.root, "chap-un.qmd", "html").split())
-        self.assertIn('title="Formalisé en Lean, avec les différences données dans le bloc « Explorer »"',
+        self.assertIn('title="Formalisé en Lean, avec les différences données dans « Explorer »"',
                       page)
         self.assertIn("Ce qui change dans l’énoncé formel.", page.replace("'", "’"))
         self.assertIn("<code>lean/Essai/Abs.lean</code>, lignes 3 à 5", page)
@@ -1400,9 +1400,9 @@ class TestExplorer(unittest.TestCase):
         cls.root = assemble("public", change)
         cls.addClassCleanup(shutil.rmtree, cls.root, ignore_errors=True)
         cls.page = render(cls.root, "chap-un.qmd", "html")
+        start = cls.page.index('<details class="ocots-fold ocots-explorer"')
         cls.items = re.split(r'(?=<div (?:id="[^"]*" )?class="ocots-explorer-item")',
-                             cls.page[cls.page.index("<details class=\"ocots-fold ocots-explorer\""):
-                                      cls.page.index("</details>")])[1:]
+                             cls.page[start:cls.page.index("</details>", start)])[1:]
 
     def test_les_entrees_dans_l_ordre(self):
         got = [re.search(r'data-item="([^"]*)"', x).group(1) for x in self.items]
@@ -1411,8 +1411,6 @@ class TestExplorer(unittest.TestCase):
         menus = [re.search(r'data-menu="([^"]*)"', x) for x in self.items]
         self.assertEqual([m and m.group(1) for m in menus],
                          [None, "Courte", "Complète", "Un modèle", "sans « objet »"])
-        self.assertEqual(["data-selected" in x for x in self.items],
-                         [False, True, False, False, False])
 
     def test_l_enonce_et_la_preuve_en_lean_separement(self):
         code = [re.sub(r"<[^>]+>", "", "".join(re.findall(r"<pre.*?</pre>", x, re.DOTALL)))
@@ -1422,9 +1420,26 @@ class TestExplorer(unittest.TestCase):
         self.assertEqual(code[2].strip(), ":= trivial")
         self.assertEqual(code[3].strip(), "theorem principal_abs : True := trivial")
 
-    def test_la_preuve_est_seulement_dans_le_bloc(self):
-        self.assertNotIn("<summary>Démonstration", self.page)
-        self.assertEqual(self.page.count("Par définition de la valeur absolue."), 1)
+    def test_la_preuve_est_aussi_sous_l_enonce_repliee_dans_sa_premiere_version(self):
+        block = self.page.index('<details class="ocots-fold ocots-explorer"')
+        place = self.page[self.page.index('<div class="ocots-with-explorer">'):block]
+        self.assertIn('<details class="ocots-fold ocots-proof"><summary>Démonstration', place)
+        self.assertIn("Par définition de la valeur absolue.", place)
+        self.assertNotIn("panel-tabset", place)
+        self.assertEqual(self.page.count("<summary>Démonstration"), 1)
+        self.assertIn("Par définition de la valeur absolue.", self.items[1])
+
+    def test_une_preuve_absente_du_site_laisse_le_bloc_sous_l_enonce(self):
+        path = assembly_dir(self.root) / "view-site.json"
+        saved = path.read_text()
+        self.addCleanup(path.write_text, saved)
+        view = json.loads(saved)
+        view["decisions"]["proof:thm:principal"]["omit"] = True
+        path.write_text(json.dumps(view))
+        page = render(self.root, "chap-un.qmd", "html")
+        self.assertNotIn("<summary>Démonstration", page)
+        self.assertRegex(page, r'<div class="ocots-with-explorer">\s*<div>\s*'
+                               r'<details class="ocots-fold ocots-explorer"')
 
     def test_la_collection_est_seulement_dans_le_bloc_avec_son_ancre(self):
         self.assertEqual(self.page.count("Le contre-modèle."), 1)

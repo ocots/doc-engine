@@ -76,9 +76,9 @@ STRINGS = {
         "models": "Models", "counter-models": "Counter-models", "model": "Model",
         "counter-model": "Counter-model, without “{hypothesis}”",
         "without": "without “{hypothesis}”",
-        "in-explorer": "Shown in the block “{explorer}”: {statement}.",
+        "in-explorer": "Shown in “{explorer}”: {statement}.",
         "lean-badge": "Formalised in Lean",
-        "lean-badge-note": "Formalised in Lean, with the differences given in the block “Explore”",
+        "lean-badge-note": "Formalised in Lean, with the differences given in “Explore”",
         "lean-difference": "How the formal statement differs.",
         "lean-lines": "{file}, lines {first}–{last}",
         "lean-checked": "Checked at this build: no `sorry`, no axiom other than {axioms}; "
@@ -161,9 +161,9 @@ STRINGS = {
         "models": "Modèles", "counter-models": "Contre-modèles", "model": "Modèle",
         "counter-model": "Contre-modèle, sans « {hypothesis} »",
         "without": "sans « {hypothesis} »",
-        "in-explorer": "Montré dans le bloc « {explorer} » : {statement}.",
+        "in-explorer": "Montré dans « {explorer} » : {statement}.",
         "lean-badge": "Formalisé en Lean",
-        "lean-badge-note": "Formalisé en Lean, avec les différences données dans le bloc « Explorer »",
+        "lean-badge-note": "Formalisé en Lean, avec les différences données dans « Explorer »",
         "lean-difference": "Ce qui change dans l'énoncé formel.",
         "lean-lines": "{file}, lignes {first} à {last}",
         "lean-checked": "Vérifié à cette compilation : aucun `sorry`, aucun axiome autre que "

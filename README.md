@@ -49,7 +49,7 @@ The sequence $u_n = n$ is increasing, but it is not bounded: it diverges.
 ```
 
 - `of` alone is a model; with `drops`, a counter-model, without that hypothesis. The build checks that both exist, in the same file.
-- `place="prose"` (default): an ordinary example of the text, also in the block "Explorer" of its statement. `place="collection"`: in this block and on the page "Formalisation" only, without a number.
+- `place="prose"` (default): an ordinary example of the text, also in "Explorer", under its statement. `place="collection"`: in "Explorer" and on the page "Formalisation" only, without a number.
 - `lean` is optional: the declaration must be a named theorem, not an `example`. Whether it says the same thing as the text is for the review.
 
 ### What a reader can redo
