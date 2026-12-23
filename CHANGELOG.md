@@ -9,6 +9,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 ### Changed
 
 - **Visible change**: the page "How this course is made" links to the common page of the conventions in the language of the site (`comment-cest-fait.<language>.md`), when the pinned conventions have it. Otherwise it cites the French page by its own title and says that it is in French. For ocourses/demo-course.dev#143.
+- **Visible change**: the group "Resources" of the menu is split in three, by use: "Resources" (the PDF, the slides, the activities), "Reference" (the notations, the bibliography, the index, the formalisation) and "About" (the changelog, how the course is made). The pages, their addresses and their order do not change; a group without a page is not in the menu. For ocourses/demo-course.dev#150.
 
 ---
 
