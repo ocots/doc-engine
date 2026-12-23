@@ -412,7 +412,8 @@ class TestTitres(unittest.TestCase):
         self.assertIn("\\section{Un chapitre}\\label{chap:un}", tex)
 
 class TestMenu(unittest.TestCase):
-    # le menu en groupes : le cours, les TD, les ressources ; la marque mène à l'accueil
+    # le menu en groupes : le cours, les TD, puis ses ressources par usage (de quoi travailler,
+    # de quoi retrouver, ce qu'on sait du cours lui-même) ; la marque mène à l'accueil
     MENU = """\
       - section: "Cours"
         contents:
@@ -428,10 +429,14 @@ class TestMenu(unittest.TestCase):
             text: "Polycopié (PDF)"
           - href: slides.qmd
             text: "Transparents"
+      - section: "Repères"
+        contents:
           - href: notations.qmd
             text: "Notations"
           - href: index-notions.qmd
             text: "Index des notions"
+      - section: "À propos"
+        contents:
           - href: journal.qmd
             text: "Journal des versions"
           - href: apropos.qmd
@@ -444,6 +449,19 @@ class TestMenu(unittest.TestCase):
     def test_les_groupes(self):
         self.assertIn("    contents:\n" + self.MENU + "ocots-assembly:",
                       self.generated(Cours.root("public")))
+
+    def test_un_groupe_vide_n_est_pas_au_menu(self):
+        # ni notations, ni référence citée, ni mot d'index : pas de groupe « Repères »
+        def change(content):
+            (content / "notations.toml").unlink()
+            path = content / "1-chap/chap.qmd"
+            path.write_text(re.sub(r"\.idx(def)?\b", ".mot", path.read_text()))
+        root = assemble("public", change)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        yml = self.generated(root)
+        self.assertNotIn("Repères", yml)
+        self.assertNotIn("index-notions", yml)
+        self.assertLess(yml.index('"Ressources"'), yml.index('"À propos"'))
 
     def test_l_assemblage_de_l_edition_et_de_la_langue(self):
         self.assertIn('ocots-assembly: "../out/internal/assembly/public/fr"',
@@ -1029,7 +1047,45 @@ class TestAccueil(unittest.TestCase):
         self.assertIn("[Chapitre 1]{.ocots-kicker}\\\n[Un chapitre](chap-un.qmd){.ocots-card-title}\n",
                       self.index)
         self.assertIn("[TD 1]{.ocots-kicker}", self.index)
-        self.assertEqual(self.index.count(".ocots-card}"), 2)
+        self.assertEqual(self.index.count(".ocots-card}"), 1)
+        self.assertEqual(self.index.count(".ocots-card .ocots-card-practice}"), 1)
+
+    def test_l_objectif_de_chaque_page_sur_sa_carte(self):
+        # dans les mots de la page : son ouverture, ou les objectifs d'un TD (#149)
+        self.assertIn("{.ocots-card-title}\n\n[Une phrase d'ouverture.]{.ocots-card-objective}\n",
+                      self.index)
+        html = render(Cours.root("public"), "index.qmd", "html").replace("\n", " ")
+        self.assertRegex(html, r'class="ocots-card-objective">Manipuler la <a href="chap-un.html'
+                               r'#def:objet"[^>]*>Définition 1.1.1</a>')
+
+    def test_l_image_d_un_chapitre_est_sa_premiere_figure(self):
+        self.assertIn("![](generated/essai.svg){.ocots-card-picture .nolightbox}\n", self.index)
+        self.assertEqual(self.index.count(".ocots-card-picture"), 1)
+
+    def test_le_resume_et_l_illustration(self):
+        self.assertNotIn("ocots-abstract", self.index)
+        self.assertNotIn("ocots-illustration", self.index)
+
+        def change(content):
+            (content / "dessin.svg").write_text("<svg/>")
+            meta = content / "metadata.toml"
+            meta.write_text('illustration = "dessin.svg"\nabstract = "En bref."\n'
+                            + meta.read_text())
+        root = assemble("public", change)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        index = (root / "render/index.qmd").read_text()
+        self.assertIn("![](generated/illustration.svg){.ocots-illustration .nolightbox}\n", index)
+        self.assertIn("::: {.ocots-abstract}\nEn bref.\n:::\n", index)
+        self.assertEqual((root / "render/generated/illustration.svg").read_text(), "<svg/>")
+
+    def test_une_illustration_introuvable_est_refusee(self):
+        def change(content):
+            meta = content / "metadata.toml"
+            meta.write_text('illustration = "absent.svg"\n' + meta.read_text())
+        r, root = assemble_run("public", change)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no file content/absent.svg", r.stderr + r.stdout)
 
     def test_les_pdf_du_td_sur_sa_carte(self):
         # l'édition publique : l'énoncé seul, le corrigé est un brouillon
