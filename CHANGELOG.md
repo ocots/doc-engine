@@ -4,6 +4,18 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- `illustration` in `content/metadata.toml`: a file of `content/`, shown in a corner of the home page. For ocourses/demo-course.dev#149.
+
+### Changed
+
+- **Visible change**: the cards of the home page take the whole width, in the order in which one works: a tutorial or a practical work comes after the last chapter it draws on. Each says what its page is for, in the words of the page (the objectives of a tutorial, or the opening of any other page); a chapter has its first figure, a practical work in several languages a link to each. They need the version of design-tokens that styles them. For ocourses/demo-course.dev#149.
+
+---
+
 ## v0.4.1 — 2026-12-23
 
 ### Fixed

@@ -1,0 +1,156 @@
+"""The cards of the home page of the site (ocourses/demo-course.dev#149).
+
+A card per chapter (or per part), tutorial and practical work, in the order in which one works:
+a tutorial comes right after the last chapter it draws on. Each says what its page is for, in
+the words of the page itself, so that nothing is written twice:
+
+- a tutorial has its objectives (::: {.objectives});
+- any other page, its opening paragraph, before its first section.
+
+Only the first sentence is kept, and a long one is cut at a word. The picture of a chapter is
+its first figure, as the site draws it.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+
+from .tree import DOCUMENTS, Tree, _pandoc_json, attr, brick_kind, read_ast, stringify
+
+LIMIT = 240            # characters of an objective
+ENDS = (".", "!", "?", "…")
+CLOSING = "»”\"')"
+SPACES = ("Space", "SoftBreak", "LineBreak")
+
+
+# ---------------------------------------------------------------- the objective of a page
+
+def _opening(blocks: list) -> list:
+    """The inlines of the paragraph that says what a page is for, [] when it has none."""
+    for b in blocks:
+        if b["t"] == "Div" and "objectives" in attr(b)[1]:
+            return next((x["c"] for x in b["c"][1] if x["t"] in ("Para", "Plain")), [])
+    for b in blocks:
+        if b["t"] == "Header" and b["c"][0] > 1 or brick_kind(b)[0]:
+            return []
+        if b["t"] == "Para":
+            return b["c"]
+    return []
+
+
+def _plain(inlines: list) -> list:
+    """The inlines for a card: without notes, marks of the index or links (the card is one); the
+    alternatives of a practical work in several languages side by side."""
+    out = []
+    for i in inlines:
+        t = i["t"]
+        if t in ("Note", "RawInline", "Image"):
+            continue
+        if t == "Span" and "code" in i["c"][0][1]:
+            for k, code in enumerate(x for x in i["c"][1] if x["t"] not in SPACES):
+                if k:
+                    out += [{"t": "Space"}, {"t": "Str", "c": "/"}, {"t": "Space"}]
+                out.append({"t": "Code", "c": [["", [], []], code["c"][1]]}
+                           if code["t"] == "Code" else code)
+        elif t in ("Span", "Link"):
+            out += _plain(i["c"][1])
+        elif t in ("Emph", "Strong"):
+            out.append({"t": t, "c": _plain(i["c"])})
+        else:
+            out.append(i)
+    return out
+
+
+def _ends_sentence(inlines: list, i: int) -> bool:
+    """Whether a sentence ends at inline i: a final mark, then a capital or nothing. "chap. 2"
+    and "cf. the text" go on."""
+    if inlines[i]["t"] not in ("Str", "Quoted", "Emph", "Strong") \
+            or not stringify([inlines[i]]).rstrip(CLOSING).endswith(ENDS):
+        return False
+    rest = stringify(inlines[i + 1:]).lstrip()
+    return not rest or (inlines[i + 1]["t"] in SPACES and (rest[0].isupper() or rest[0] in "«“$"))
+
+
+def first_sentence(inlines: list, limit: int = LIMIT) -> list:
+    """The first sentence, cut at a word with an ellipsis when it is longer than `limit`."""
+    inlines = _plain(inlines)
+    for i in range(len(inlines)):
+        if _ends_sentence(inlines, i):
+            inlines = inlines[:i + 1]
+            break
+    if len(stringify(inlines)) <= limit:
+        return inlines
+    cut = next((i for i in range(len(inlines) - 1, 0, -1) if inlines[i]["t"] in SPACES
+                and len(stringify(inlines[:i])) < limit), 0)
+    kept = inlines[:cut]
+    if kept and kept[-1]["t"] == "Str":  # no comma before the ellipsis
+        kept = [*kept[:-1], {"t": "Str", "c": kept[-1]["c"].rstrip(",;:")}]
+    return [*kept, {"t": "Str", "c": "…"}]
+
+
+def _markdown(paragraphs: list[list]) -> list[str]:
+    """Paragraphs of inlines as Markdown, a line each, in a single run of pandoc."""
+    if not paragraphs:
+        return []
+    document = {**json.loads(_pandoc_json("")),
+                "blocks": [{"t": "Para", "c": p} for p in paragraphs]}
+    r = subprocess.run(["quarto", "pandoc", "-f", "json", "-t", "markdown", "--wrap=none"],
+                       input=json.dumps(document), check=True, capture_output=True, text=True)
+    return r.stdout.strip("\n").split("\n\n")
+
+
+def objectives(root: Path, files: list[dict]) -> dict[str, str]:
+    """The label of each file -> its objective in Markdown; a page that states none is absent."""
+    found = {f["label"]: first_sentence(_opening(read_ast(root / "content" / f["file"])))
+             for f in files}
+    found = {label: inlines for label, inlines in found.items() if inlines}
+    return dict(zip(found, _markdown(list(found.values()))))
+
+
+# ---------------------------------------------------------------- the order and the pictures
+
+def _drawn_on(f: dict, tree: Tree) -> set[str]:
+    """The labels a tutorial or a practical work draws on: the exercises it includes, or else
+    what it cites."""
+    if f.get("exercises"):
+        return set(f["exercises"])
+    cited = set(tree.loose_refs.get(f["file"], ()))
+    for b in tree.bricks:
+        if b.file == f["file"]:
+            cited |= set().union(*b.refs.values())
+    return cited
+
+
+def in_order(tree: Tree) -> list[dict]:
+    """The files that have a card, in the order in which one works: the parts, or the chapters
+    when there are none, each followed by the tutorials then the practical works whose last
+    chapter is one of its own. One that draws on no chapter comes at the end."""
+    course = [f for f in tree.files if f["kind"] not in DOCUMENTS]
+    parts = any(f["kind"] == "part" for f in course)
+    shown = [f for f in course if f["kind"] == "part"] if parts else course
+    place: dict[str, int] = {}  # the page of a chapter -> the rank of its card
+    rank = -1
+    for f in course:
+        if not parts or f["kind"] == "part":
+            rank += 1
+        place[f["page"]] = rank
+    after: dict[int, list[dict]] = {}
+    for f in tree.files:
+        if f["kind"] in DOCUMENTS:
+            pages = {tree.entries[x].page for x in _drawn_on(f, tree) if x in tree.entries}
+            ranks = [place[p] for p in pages if p in place]
+            after.setdefault(max(ranks, default=len(shown) - 1), []).append(f)
+    out = []
+    for i, f in enumerate(shown):
+        out += [f, *after.get(i, [])]
+    return out + after.get(-1, [])  # a course without any chapter
+
+
+def picture(f: dict, tree: Tree) -> str:
+    """The first figure of a chapter, as the site draws it, or ""."""
+    if f["kind"] in DOCUMENTS:
+        return ""
+    figure = next((b.figure for b in tree.bricks if b.file == f["file"] and b.figure), None)
+    return f"generated/{Path(figure['tex']).stem}.svg" if figure else ""

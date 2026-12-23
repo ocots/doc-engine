@@ -25,7 +25,7 @@ import shutil
 from dataclasses import asdict
 from pathlib import Path
 
-from . import contribute
+from . import contribute, home
 from .resources import Resources, index_entries
 from .status import Status
 from .tree import AssemblyError, Tree
@@ -400,9 +400,10 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
         sidebar.append("      - href: style.qmd\n        text: Style")
 
     site_subtitle = subtitle[:1].upper() + subtitle[1:]
-    # The home page, as on ocots.github.io: the status, the abstract, three buttons (start
-    # the course, the lecture notes in PDF, the slides), the slides in PDF, then a card per
-    # chapter (or per part), tutorial and practical work.
+    # The home page: the status, the abstract, three buttons (start the course, the lecture
+    # notes in PDF, the slides), the slides in PDF, then a card per chapter (or per part),
+    # tutorial and practical work, in the order in which one works (home.py). In a corner, the
+    # illustration of the course when it has one (metadata.toml: illustration).
     def page(f): return f"{f['page'].removesuffix('.html')}.qmd"
     first = next((f for f in course), None)
     buttons = ([f"[{strings['start']}]({page(first)}){{.btn .btn-primary .ocots-button}}"]
@@ -412,21 +413,30 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
     slides_pdf = (f"[{strings['slides-in-pdf']} " + " · ".join(
         f"[{fmt.replace('x', ':')}](transparents-{fmt}.pdf)" for fmt, _ in SLIDES_FORMATS)
         + "]{.ocots-also}\n\n" if slides_files else "")
-    shown = [f for f in course if f["kind"] == "part"] if parts else course
-    cards = [_card(f"{names['part' if f['kind'] == 'part' else 'chapter' if chapters else 'section']}"
-                   f" {tree.entries[f['label']].number if f['kind'] == 'part' else f.get('number', '')}",
-                   f.get("title", ""), page(f)) for f in shown]
-    cards += [_card(f"{names['td']} {f['number']}", f.get("title", ""), page(f),
-                    [f"[{text}]({href})" for text, href in _td_links(f, documents, strings)])
-              for f in tds]
-    cards += [_card(f"{names['tp']} {f['number']}", f.get("title", ""), page(f)) for f in tps]
+    shown = home.in_order(tree)
+    objectives = home.objectives(root, shown)
+    cards = []
+    for f in shown:
+        kind = {"section": "chapter" if chapters else "section"}.get(f["kind"], f["kind"])
+        number = tree.entries[f["label"]].number if kind == "part" else f.get("number", "")
+        links = []
+        if kind == "td":
+            links = [f"[{text}]({href})" for text, href in _td_links(f, documents, strings)]
+        elif kind == "tp" and len(f["programming-languages"]) > 1:
+            links = [f"[{x.capitalize()}]({f['programming-pages'][x].removesuffix('.html')}.qmd)"
+                     for x in f["programming-languages"]]
+        cards.append(_card(f"{names[kind]} {number}", f.get("title", ""), page(f), links,
+                           objectives.get(f["label"], ""), home.picture(f, tree),
+                           practice=kind in ("td", "tp")))
+    illustration = _illustration(root, render, meta)
     invitation = contribute.message(meta.get("repository", ""), language)
     (render / "index.qmd").write_text(
         "---\n"
         f"title: {_yaml_str(title)}\nsubtitle: {_yaml_str(site_subtitle)}\n"
         f"author: {_yaml_str(', '.join(authors))}\n"
         "ocots-view: site\nocots-page: index.html\n---\n\n"
-        f"{HTML_NOTE}\n\n{status_div}{abstract}\n\n"
+        f"{HTML_NOTE}\n\n{illustration}{status_div}"
+        + (f"::: {{.ocots-abstract}}\n{abstract}\n:::\n\n" if abstract else "") +
         "::: {.ocots-actions}\n" + "\n".join(buttons) + "\n:::\n\n" + slides_pdf
         + "::: {.grid .ocots-cards}\n" + "\n".join(cards) + ":::\n"
         + (f"\n::: {{.ocots-contribute}}\n{invitation}\n:::\n" if invitation else ""))
@@ -592,14 +602,32 @@ def _td_elsewhere(f: dict, documents: list[dict], strings: dict) -> str:
                         strings["elsewhere-td"])
 
 
-def _card(kicker: str, title: str, href: str, links: list[str] = ()) -> str:
-    """A card of the home page: what it is (« Chapitre 1 »), its title, a link to its page,
-    and the links to its documents. Bootstrap's card in Quarto's grid, the classes ocots-*
-    for the style (ocots-style)."""
+def _card(kicker: str, title: str, href: str, links: list[str] = (), objective: str = "",
+          picture: str = "", practice: bool = False) -> str:
+    """A card of the home page, across the whole width: its picture, what it is (« Chapitre 1 »),
+    its title, a link to its page, what it is for, and the links to its documents. A tutorial
+    and a practical work (`practice`) are drawn as what goes with the chapter above. Bootstrap's
+    card in Quarto's grid, the classes ocots-* for the style (ocots-style)."""
+    image = (f"![]({picture}){{.ocots-card-picture .nolightbox}}\n\n" if picture else "")
+    text = f"\n\n[{objective}]{{.ocots-card-objective}}" if objective else ""
     more = f"\n\n[{' · '.join(links)}]{{.ocots-card-links}}" if links else ""
-    return (":::: {.g-col-12 .g-col-md-6 .g-col-lg-4 .card .ocots-card}\n"
-            f"::::: card-body\n[{kicker}]{{.ocots-kicker}}\\\n"
-            f"[{title}]({href}){{.ocots-card-title}}{more}\n:::::\n::::\n")
+    return (f":::: {{.g-col-12 .card .ocots-card{' .ocots-card-practice' if practice else ''}}}\n"
+            f"{image}::::: card-body\n[{kicker}]{{.ocots-kicker}}\\\n"
+            f"[{title}]({href}){{.ocots-card-title}}{text}{more}\n:::::\n::::\n")
+
+
+def _illustration(root: Path, render: Path, meta: dict) -> str:
+    """The illustration of the home page (metadata.toml: illustration, a file of content/),
+    copied to generated/. It says nothing that the text does not: it has no alternative text."""
+    if not meta.get("illustration"):
+        return ""
+    source = root / "content" / meta["illustration"]
+    if not source.is_file():
+        raise AssemblyError(f"metadata.toml: illustration = {meta['illustration']!r}: no file "
+                            f"content/{meta['illustration']}")
+    (render / "generated").mkdir(exist_ok=True)
+    shutil.copyfile(source, render / "generated" / f"illustration{source.suffix}")
+    return f"![](generated/illustration{source.suffix}){{.ocots-illustration .nolightbox}}\n\n"
 
 
 def _td_links(f: dict, documents: list[dict], strings: dict) -> list[tuple[str, str]]:
