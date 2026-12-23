@@ -992,6 +992,15 @@ end
 -- An answer in place (mode "inline"), in the format of the document.
 local function answer_inline(label, content)
   if is_latex then
+    -- the first paragraph follows \\begin{correction} without a blank line, which would leave
+    -- the mark of the template alone on its line
+    local first = content[1]
+    if first and (first.t == "Para" or first.t == "Plain") then
+      content = pandoc.List(content)
+      content[1] = pandoc.Para(concat({ latex("\\begin{correction}\n") }, first.content))
+      content:insert(latexb("\\end{correction}"))
+      return content
+    end
     return wrap(latexb("\\begin{correction}"), content, latexb("\\end{correction}"))
   end
   if is_ipynb then  -- at the level of the cell: its code cells stay code cells
