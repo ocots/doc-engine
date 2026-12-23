@@ -17,6 +17,7 @@ import json
 import subprocess
 from pathlib import Path
 
+from . import quarto
 from .tree import DOCUMENTS, Tree, _pandoc_json, attr, brick_kind, read_ast, stringify
 
 LIMIT = 240            # characters of an objective
@@ -96,7 +97,7 @@ def _markdown(paragraphs: list[list]) -> list[str]:
         return []
     document = {**json.loads(_pandoc_json("")),
                 "blocks": [{"t": "Para", "c": p} for p in paragraphs]}
-    r = subprocess.run(["quarto", "pandoc", "-f", "json", "-t", "markdown", "--wrap=none"],
+    r = subprocess.run([*quarto.pandoc(), "-f", "json", "-t", "markdown", "--wrap=none"],
                        input=json.dumps(document), check=True, capture_output=True, text=True)
     return r.stdout.strip("\n").split("\n\n")
 

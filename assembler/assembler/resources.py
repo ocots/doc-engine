@@ -23,6 +23,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import quarto
 from .tree import AssemblyError, Tree, attr, brick_kind, is_answer, read_ast, stringify, walk
 
 CSL = Path(__file__).with_name("numeric.csl")
@@ -97,7 +98,7 @@ def references(root: Path, tree: Tree, language: str) -> References:
         raise AssemblyError(f"{next(iter(keys.values()))}: cites [@{next(iter(keys))}], and there "
                             "is no content/references.bib")
     r = subprocess.run(
-        ["quarto", "pandoc", "-f", "markdown", "-t", "json", "--citeproc",
+        [*quarto.pandoc(), "-f", "markdown", "-t", "json", "--citeproc",
          "--bibliography", str(bib), "--csl", str(CSL), "-M", f"lang={language}"],
         input="---\nnocite: |\n  " + ", ".join(f"@{{{k}}}" for k in sorted(keys)) + "\n---\n",
         capture_output=True, text=True, check=False)
