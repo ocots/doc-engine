@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Changed
+
+- **Visible change**: the group "Resources" of the menu is split in three, by use: "Resources" (the PDF, the slides, the activities), "Reference" (the notations, the bibliography, the index, the formalisation) and "About" (the changelog, how the course is made). The pages, their addresses and their order do not change; a group without a page is not in the menu. For ocourses/demo-course.dev#150.
+
+---
+
 ## v0.4.1 — 2026-12-23
 
 ### Fixed
