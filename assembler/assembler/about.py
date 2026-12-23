@@ -45,18 +45,17 @@ WORDS = {
         "conventions": "conventions de rédaction",
         "template": "template de composition",
         "how": "Comment il est écrit",
-        "how-text": "La page [« Comment ce cours est fait »]({link}) des conventions "
-                    "explique ce que ces règles garantissent au lecteur, comment les "
-                    "relectures se déroulent et quelle est la place de l'agent : la "
-                    "rédaction est menée avec l'assistance d'un agent conversationnel, "
-                    "et chaque modification est relue et validée par l'auteur — les "
-                    "pull requests du dépôt en gardent la trace.",
+        "how-text": "La rédaction et les relectures sont menées avec l'assistance d'un agent "
+                    "conversationnel. L'auteur décide de ce qui est intégré, mais il ne relit "
+                    "pas chaque modification dans le détail. La page [« Comment ce cours est "
+                    "fait »]({link}) des conventions dit quelles règles sont suivies, comment "
+                    "se font les relectures et quelle est la place de l'agent.",
         "repo": "Le dépôt",
         "repo-text": "Le dépôt public [{repo}]({url}) contient de quoi lire, vérifier et "
                      "refaire ce travail. Les sources du texte n'y sont pas : le texte est en "
                      "entier dans le PDF et sur le site.",
-        "notice": "Comment ce cours est fait : rédaction assistée d'un agent, relue par "
-                  "l'auteur — <{url}>",
+        "notice": "Comment ce cours est fait : rédaction assistée d'un agent, selon "
+                  "des conventions ouvertes — <{url}>",
     },
     "en": {
         "colon": ": ",
@@ -66,18 +65,17 @@ WORDS = {
         "conventions": "writing conventions",
         "template": "typesetting template",
         "how": "How it is written",
-        "how-text": "The page [\"How this course is made\"]({link}) of the conventions "
-                    "explains what these rules guarantee the reader, how the proofreading "
-                    "passes work, and what the agent's place is: the writing is done with "
-                    "the assistance of a conversational agent, and every change is read "
-                    "and validated by the author — the pull requests of the repository "
-                    "keep track of it.",
+        "how-text": "The writing and the proofreading are done with the assistance of a "
+                    "conversational agent. The author decides what goes in, but does not read "
+                    "every change in detail. The page [\"How this course is made\"]({link}) of "
+                    "the conventions says which rules are followed, how the proofreading is "
+                    "done, and what the place of the agent is.",
         "repo": "The repository",
         "repo-text": "The public repository [{repo}]({url}) holds what you need to read, "
                      "check and redo this work. The sources of the text are not there: the "
                      "text is whole in the PDF and on the site.",
         "notice": "How this course is made: written with the assistance of an agent, "
-                  "proofread by the author — <{url}>",
+                  "along open conventions — <{url}>",
     },
 }
 
