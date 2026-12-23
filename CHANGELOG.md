@@ -4,6 +4,17 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Fixed
+
+For ocourses/demo-course.dev#164.
+
+- **Visible change**: from the page "Activities", the link to a language that has no activity leads to the home page of that language; it led to a page that does not exist (`lang.alternates[].missing` in `numbering.json`). The site of a translation no longer has the pages of the activities without a title in its language, whose link back led to a missing card.
+- The decorative images (the pictures of the cards, the illustration of the home page, the logos of the programming languages) have an empty alternative text: a screen reader skips them instead of reading the name of the file.
+
+---
+
 ## v0.6.0 — 2026-12-23
 
 ### Changed

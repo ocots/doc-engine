@@ -55,12 +55,18 @@ def languages(meta: dict, language: str | None) -> dict:
     return out
 
 
-def alternates(meta: dict) -> list[dict]:
+def alternates(meta: dict, root: Path | None = None) -> list[dict]:
     """The other languages of the site, with the path from a page to the same page in each:
-    the original language at the root, a translation in <code>/."""
+    the original language at the root, a translation in <code>/. `missing`: the pages that
+    a language does not have, those of the activities when none has a title in it."""
     here = "" if meta["language"] == meta["original-language"] else "../"
+    def missing(code: str) -> dict:
+        without = root is not None and not activities.load(root, code)
+        return {"missing": [f"{activities.FOLDER}.html"]} if without else {}
+
     return [{"language": code, "name": NATIVE.get(code, code),
-             "prefix": here + ("" if code == meta["original-language"] else f"{code}/")}
+             "prefix": here + ("" if code == meta["original-language"] else f"{code}/"),
+             **missing(code)}
             for code in [meta["original-language"], *meta["translations"]]
             if code != meta["language"]]
 
@@ -118,7 +124,7 @@ def main(argv=None) -> int:
         games = activities.load(root, meta["language"])
         license = load_license(root, meta)
         lang = words(meta["language"])
-        lang["alternates"] = alternates(meta)
+        lang["alternates"] = alternates(meta, root)
         tree = build_tree(root, structure, args.edition, lang["names"],
                           meta.get("division", "section"),
                           None if meta["language"] == meta["original-language"]

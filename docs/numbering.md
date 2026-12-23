@@ -111,6 +111,7 @@ Dans l'ordre du cours : les parties et leurs chapitres, puis les TD et les TP.
 | `lang.alternates[].language` | texte | son code |
 | `lang.alternates[].name` | texte | son nom, dans cette langue |
 | `lang.alternates[].prefix` | texte | le chemin d'une page vers la même page dans cette langue |
+| `lang.alternates[].missing` | liste, facultatif | les pages que cette langue n'a pas : le lien mène à son accueil |
 
 ## `lean`, `index`, `citations`, `activities` : facultatifs
 

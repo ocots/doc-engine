@@ -614,7 +614,7 @@ def _card(kicker: str, title: str, href: str, links: list[str] = (), objective: 
     its title, a link to its page, what it is for, and the links to its documents. A tutorial
     and a practical work (`practice`) are drawn as what goes with the chapter above. Bootstrap's
     card in Quarto's grid, the classes ocots-* for the style (ocots-style)."""
-    image = (f"![]({picture}){{.ocots-card-picture .nolightbox}}\n\n" if picture else "")
+    image = (f'![]({picture}){{.ocots-card-picture .nolightbox alt=""}}\n\n' if picture else "")
     text = f"\n\n[{objective}]{{.ocots-card-objective}}" if objective else ""
     more = f"\n\n[{' · '.join(links)}]{{.ocots-card-links}}" if links else ""
     return (f":::: {{.g-col-12 .card .ocots-card{' .ocots-card-practice' if practice else ''}}}\n"
@@ -633,7 +633,8 @@ def _illustration(root: Path, render: Path, meta: dict) -> str:
                             f"content/{meta['illustration']}")
     (render / "generated").mkdir(exist_ok=True)
     shutil.copyfile(source, render / "generated" / f"illustration{source.suffix}")
-    return f"![](generated/illustration{source.suffix}){{.ocots-illustration .nolightbox}}\n\n"
+    return (f'![](generated/illustration{source.suffix})'
+            '{.ocots-illustration .nolightbox alt=""}\n\n')
 
 
 def _td_links(f: dict, documents: list[dict], strings: dict) -> list[tuple[str, str]]:
@@ -758,7 +759,7 @@ def _tp_page(f: dict, meta: dict, strings: dict, language: str) -> tuple[str, st
         items = []
         for x in languages:
             name = x.capitalize()
-            logo = f"![](engine/assets/langs/{x}.svg){{.ocots-proglang-logo}} {name}"
+            logo = f'![](engine/assets/langs/{x}.svg){{.ocots-proglang-logo alt=""}} {name}'
             if x == language:
                 items.append(f'[{logo}]({f["programming-pages"][x]})'
                              f'{{.ocots-proglang .ocots-proglang-current data-proglang="{x}" '

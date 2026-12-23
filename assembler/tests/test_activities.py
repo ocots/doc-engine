@@ -71,6 +71,18 @@ class TestActivities(unittest.TestCase):
         self.assertEqual([a["title"] for a in load(self.course(TWO), "en")], ["The lab"])
         self.assertEqual(self.page(load(self.course(ONE), "en"), "en"), "")
 
+    def test_the_image_of_a_card_is_decorative(self):
+        text = self.page(load(self.course(ONE), "fr"))
+        self.assertIn('![](activites/game.svg){.activite-vignette .nolightbox alt=""}', text)
+
+    def test_a_language_without_activities_has_no_page_to_link_to(self):
+        import assemble
+        meta = {"language": "fr", "original-language": "fr", "translations": ["en"]}
+        one, = assemble.alternates(meta, self.course(ONE))
+        self.assertEqual((one["prefix"], one["missing"]), ("en/", ["activites.html"]))
+        two, = assemble.alternates(meta, self.course(TWO))
+        self.assertNotIn("missing", two)
+
     def test_refused(self):
         for bad, message in [
             (ONE.replace('"play"', '"dance"'), "type"),

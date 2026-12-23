@@ -2157,7 +2157,9 @@ local function Pandoc(doc)
     if view == "site" and others and #others > 0 then
       local links = {}
       for _, a in ipairs(others) do
-        links[#links + 1] = '<a href="' .. a.prefix .. current_page .. '" hreflang="' .. a.language
+        -- a page that this language does not have: its home page
+        local page = pandoc.List(a.missing or {}):includes(current_page) and "index.html" or current_page
+        links[#links + 1] = '<a href="' .. a.prefix .. page .. '" hreflang="' .. a.language
                             .. '" lang="' .. a.language .. '">' .. a.name .. "</a>"
       end
       doc.blocks:insert(2, html('<p class="ocots-lang">' .. table.concat(links, " · ") .. "</p>"))

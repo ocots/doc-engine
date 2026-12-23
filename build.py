@@ -801,6 +801,18 @@ def fingerprint(paths: list[Path]) -> str:
     return h.hexdigest()
 
 
+def drop_activities(home: Path, numbering: dict) -> None:
+    """Remove from the site of a translation the pages of the activities without a title in its
+    language: Quarto copies the whole folder, and they would lead back to a card that is not there."""
+    folder = home / "activites"
+    shown = {a["name"] for a in numbering.get("activities", [])}
+    if not shown:
+        shutil.rmtree(folder, ignore_errors=True)
+    for page in folder.glob("*.html"):
+        if page.stem not in shown:
+            page.unlink()
+
+
 def build_site(site: Site, full: bool = False, only: list[str] | None = None) -> int:
     """Render the pages of a site whose inputs changed (among `only`); return their number.
     A translation has its own site, copied into <code>/ of the site of the course's language."""
@@ -855,6 +867,7 @@ def build_site(site: Site, full: bool = False, only: list[str] | None = None) ->
     if language:  # the site of a translation: in <code>/ of the site
         shutil.rmtree(site.home, ignore_errors=True)
         shutil.copytree(site.output, site.home)
+        drop_activities(site.home, json.loads((assembly / "numbering.json").read_text()))
         step(f"{site.name}: copied to {site.home.relative_to(ROOT)}")
     return len(rendered)
 

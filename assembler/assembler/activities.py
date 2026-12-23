@@ -123,7 +123,7 @@ def markdown(activities: list[dict], tree, names: dict, strings: dict,
             href = f"{FOLDER}/{a['name']}"
             out += [f"### [{a['title']}]({href}.html){{.activite-lien}} "
                     f"{{#activite-{a['name']} .unnumbered .activite-carte}}", "",
-                    f"![]({href}.svg){{.activite-vignette .nolightbox}}", "",
+                    f'![]({href}.svg){{.activite-vignette .nolightbox alt=""}}', "",
                     f"[**{strings['activity-' + a['type']]}** · {a['minutes']} min · "
                     f"@{a['about']}]{{.activite-type}}", "",
                     f"[{a['summary']}]{{.activite-resume}}", ""]

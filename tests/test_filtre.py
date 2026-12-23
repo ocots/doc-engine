@@ -1059,7 +1059,7 @@ class TestAccueil(unittest.TestCase):
                                r'#def:objet"[^>]*>Définition 1.1.1</a>')
 
     def test_l_image_d_un_chapitre_est_sa_premiere_figure(self):
-        self.assertIn("![](generated/essai.svg){.ocots-card-picture .nolightbox}\n", self.index)
+        self.assertIn('![](generated/essai.svg){.ocots-card-picture .nolightbox alt=""}\n', self.index)
         self.assertEqual(self.index.count(".ocots-card-picture"), 1)
 
     def test_le_resume_et_l_illustration(self):
@@ -1074,7 +1074,10 @@ class TestAccueil(unittest.TestCase):
         root = assemble("public", change)
         self.addCleanup(shutil.rmtree, root, ignore_errors=True)
         index = (root / "render/index.qmd").read_text()
-        self.assertIn("![](generated/illustration.svg){.ocots-illustration .nolightbox}\n", index)
+        self.assertIn('![](generated/illustration.svg){.ocots-illustration .nolightbox alt=""}\n', index)
+        # a decorative image: the empty text stays in the page, for a screen reader to skip it
+        self.assertRegex(render(root, "index.qmd", "html"),
+                         r'<img[^>]*src="generated/illustration.svg"[^>]*alt=""')
         self.assertIn("::: {.ocots-abstract}\nEn bref.\n:::\n", index)
         self.assertEqual((root / "render/generated/illustration.svg").read_text(), "<svg/>")
 
