@@ -122,7 +122,7 @@ Dans l'ordre du cours : les parties et leurs chapitres, puis les TD et les TP.
 | `lean.axioms` | liste | les axiomes admis |
 | `index` | liste, facultatif | les marques de l'index que le site montre (`assembler/resources.py`) |
 | `index[].entry` | texte | l'entrée, sous-entrée comprise (« Limite, unicité ») |
-| `index[].href` | texte | la page et l'ancre de la marque |
+| `index[].href` | texte | la page et l'ancre : l'énoncé qui contient la marque, sinon la marque elle-même |
 | `index[].place` | texte | où elle est (« Théorème 1.1.2 ») |
 | `index[].definition` | booléen | la notion y est définie |
 | `index[].words` | liste | d'autres mots pour la recherche : les synonymes et les clés de tri |

@@ -1455,8 +1455,9 @@ class TestExplorer(unittest.TestCase):
             self.assertNotIn(absent, tex)
 
     def test_la_recherche_a_une_entree_par_modele(self):
+        # sans les entrées de l'index, dont l'adresse peut être celle d'un exemple
         got = {e["href"]: e["section"] for e in search_index.entries(assembly_dir(self.root))
-               if "exa:" in e["href"]}
+               if "exa:" in e["href"] and not e["objectID"].startswith(search_index.INDEX_PREFIX)}
         self.assertEqual(got, {
             "chap-un.html#exa:modele": "Exemple 1.1.1 — Un modèle",
             "chap-un.html#exa:contre":
