@@ -639,10 +639,13 @@ end
 
 -- Under a statement that has Lean, a model or a counter-model, on the site: one block with the
 -- statement, its proof, its models and its counter-models, each as a text and in Lean. The proof is
--- there only, and so are the examples of the collection; an example of the text is in both. The
--- HTML is a contract with design-tokens (tests/fixtures/explorer.html there), whose script
--- makes a menu and tabs of it.
-local explorers = {}  -- label of a statement -> { proof = its div, models = the divs of its models }
+-- also in the text, as for any other statement: folded, in its first variant; the block comes
+-- after it. An example of the text is in both places too; those of the collection are in the block
+-- only. The HTML is a contract with design-tokens (tests/fixtures/explorer.html there), whose
+-- script opens the block in a window, with a menu and tabs.
+-- label of a statement -> { proof = its div, models = the divs of its models,
+--                           statement = its text and its note, kept for the proof }
+local explorers = {}
 
 local function collect_explorers(blocks)
   local function of(target)
@@ -665,9 +668,8 @@ local function collect_explorers(blocks)
 end
 
 -- The statement whose block holds this brick, which is then not in the text; or nil.
-local function moved_to_explorer(label, kind)
-  local target = kind == "proof" and label:gsub("^proof:", "")
-                 or bricks[label].place == "collection" and bricks[label].of or nil
+local function moved_to_explorer(label)
+  local target = bricks[label].place == "collection" and bricks[label].of or nil
   return target and explorers[target] and target or nil
 end
 
@@ -709,8 +711,9 @@ local function explorer_proof(target, div, lean)
       attrs = { { "data-item", label }, { "data-group", S.proof }, { "data-menu", variant_name(v) } }
       name = name .. " (" .. pandoc.text.lower(variant_name(v)) .. ")"
     end
-    -- the proof in Lean is a complete one: with the last variant
-    out:insert(explorer_item("", attrs, name, variants[v], i == #d.variants and lean_proof or nil))
+    -- the first variant is also in the text; the proof in Lean is a complete one: with the last
+    out:insert(explorer_item("", attrs, name, i == 1 and copied(variants[v]) or variants[v],
+                             i == #d.variants and lean_proof or nil))
   end
   return out
 end
@@ -759,11 +762,20 @@ local function explorer_block(label, body, note)
                                             body, lean and lean_pane(lean, note, "statement")) })
   items:extend(explorer_proof(label, x.proof, lean))
   items:extend(explorer_models(label, x.models))
-  -- first shown: what follows the statement, which the reader has just read
-  if #items > 1 then items[2].attributes["data-selected"] = "" end
   return pandoc.Div(wrap(html('<details class="ocots-fold ocots-explorer" id="' .. explorer_id(label)
                               .. '"><summary>' .. S.explorer .. "</summary>"),
                          { pandoc.Div(items, { class = "ocots-explorer-body" }) }, html("</details>")))
+end
+
+-- The proof of a statement (or nothing) and its block "Explorer", side by side for the style.
+local function with_explorer(blocks, block)
+  return pandoc.Div(concat(blocks, { block }), { class = "ocots-with-explorer" })
+end
+
+-- Whether the block of a statement waits for its proof, which comes later in the page.
+local function explorer_waits(label)
+  local d = explorers[label].proof and decisions["proof:" .. label]
+  return d and not d.omit and not explorers[label].proof_seen
 end
 
 -- Figures. Everything comes from numbering.json (computed from the label by the assembler):
@@ -1095,7 +1107,15 @@ local function render_site(div, label, kind, force)
   if kind == "figure" then return render_figure(div, label, d.variants) end
   local title, variants, note = parts(div)
   if is_ipynb then return render_notebook(label, kind, title, variants[d.variants[1]]) end
-  if kind == "proof" then return render_proof(label, variants, d) end
+  if kind == "proof" then
+    local target = label:gsub("^proof:", "")
+    local x = is_html and explorers[target]
+    if not x then return render_proof(label, variants, d) end
+    x.proof, x.proof_seen = div, true
+    local proof = render_proof(label, variants, { variants = { d.variants[1] }, fold = d.fold })
+    if not x.statement then return proof end
+    return with_explorer({ proof }, explorer_block(target, x.statement.body, x.statement.note))
+  end
   if kind == "exercise" then return render_exercise(label, title, variants[d.variants[1]]) end
   local body = variants[d.variants[1]]
   if kind == "prose" then
@@ -1104,7 +1124,11 @@ local function render_site(div, label, kind, force)
   end
   local copy = explorers[label] and copied(body)
   local box = render_statement(label, kind, title, body, is_html and d.fold, note)
-  if copy then return { box, explorer_block(label, copy, note) } end
+  if copy and explorer_waits(label) then
+    explorers[label].statement = { body = copy, note = note }
+  elseif copy then
+    return { box, with_explorer({}, explorer_block(label, copy, note)) }
+  end
   return box
 end
 
@@ -1132,7 +1156,7 @@ local function render_review(div, label, kind)
     end
   end
   local out = pandoc.List({ html('<div class="ocots-rv-bar">' .. head .. "</div>") })
-  local target = moved_to_explorer(label, kind)
+  local target = moved_to_explorer(label)
   local site
   if target then
     site = pandoc.Para({ pandoc.Emph((S["in-explorer"]:gsub("{(%w+)}",
@@ -1319,7 +1343,7 @@ local function Div(div)
     return nil
   end
   if review then return render_review(div, label, kind) end
-  if moved_to_explorer(label, kind) then return {} end
+  if moved_to_explorer(label) then return {} end
   return render_site(div, label, kind, false)
 end
 

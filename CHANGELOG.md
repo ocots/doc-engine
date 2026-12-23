@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Changed
+
+- **Visible change**: a statement that has a block "Explorer" (Lean, models, several proofs) keeps its proof under it, folded, as every other statement; it was an entry of the block only. The proof shown is the first variant that the view of the site gives; the block has them all. The proof and the block are in a `.ocots-with-explorer`, and the block no longer marks an entry to show first (`data-selected`): it starts with the statement. Needs the version of design-tokens that opens the block in a window; with an older one, the block unfolds under the proof. For ocourses/demo-course.dev#196.
+
+---
+
 ## v0.5.1 — 2026-12-23
 
 ### Fixed
