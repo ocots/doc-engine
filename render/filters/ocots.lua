@@ -86,6 +86,8 @@ local doc_files = nil  -- the content files of this PDF (metadata ocots-files): 
 -- files of the course, to which its references say "of the lecture notes".
 local td_numbers = nil
 local td_solutions = false  -- does this edition give the solutions of the tutorial?
+local exam = nil            -- an exam (its page, its PDFs): its file in numbering.json
+local exam_note = nil       -- the note of its instructions, for the head of its PDF
 local tp_document = false   -- a practical work (its page, its notebooks)
 -- The poly (a PDF that is not a tutorial): the solution of an exercise goes into its box,
 -- after \solution, and the template (solutions=end) prints them all at the end.
@@ -966,6 +968,27 @@ local function solution_after(blocks)
   return out
 end
 
+-- "(2 points)", "(0,5 point)": the points of an exercise of an exam, or of an answer.
+local function points_text(points)
+  local n = tonumber(points)
+  local word = (S.decimal == "," and n < 2 or n == 1) and S.point or S.points
+  return "(" .. points:gsub("%.", S.decimal) .. "\u{a0}" .. word .. ")"
+end
+
+-- What an answer holds, its points first when it has some (an exam).
+local function answer_content(div)
+  local points = div.attributes["points"]
+  if not points then return div.content end
+  local mark = pandoc.Emph({ pandoc.Str(points_text(points)) })
+  local content = pandoc.List(div.content)
+  if #content > 0 and content[1].t == "Para" then
+    content[1] = pandoc.Para(concat({ mark, pandoc.Space() }, content[1].content))
+  else
+    content:insert(1, pandoc.Para({ mark }))
+  end
+  return content
+end
+
 -- An answer in place (mode "inline"), in the format of the document.
 local function answer_inline(label, content)
   if is_latex then
@@ -987,7 +1010,7 @@ local function inline_answers(label, blocks, show)
   local listed = false
   for _, b in ipairs(blocks) do
     if is_answer(b) then
-      if show then out:extend(answer_inline(label, b.content)) end
+      if show then out:extend(answer_inline(label, answer_content(b))) end
     elseif b.t == "OrderedList" and not listed then
       listed = true
       local items = pandoc.List()
@@ -995,7 +1018,7 @@ local function inline_answers(label, blocks, show)
         local question, answers = pandoc.List(), pandoc.List()
         for _, x in ipairs(item) do
           if is_answer(x) then
-            if show then answers:extend(answer_inline(label, x.content)) end
+            if show then answers:extend(answer_inline(label, answer_content(x))) end
           else
             question:insert(x)
           end
@@ -1030,7 +1053,7 @@ local function answers_inline_here()
   return td_numbers ~= nil or tp_document
 end
 
-local function render_exercise(label, title, body)
+local function render_exercise(label, title, body, points)
   local e, origin = exercise_entry(label)
   local show = shows_answers(label)
   if is_latex and in_poly then
@@ -1055,6 +1078,7 @@ local function render_exercise(label, title, body)
       note = (note and (note .. " --- ") or "") .. of_course(origin)
     end
     note = note and (", note={" .. note .. "}") or ""
+    if points then note = note .. ", points=" .. points end
     return concat({ latexb(string.format("\\setcounter{ocots@exouter}{%d}\\setcounter{ocots@exinner}{%d}",
                                          e.value - 1, e.value - 1)) },
                   wrap(latexb("\\begin{exercise}[label=" .. label .. note .. "]"),
@@ -1064,6 +1088,10 @@ local function render_exercise(label, title, body)
     local link = pandoc.Span({ pandoc.Str("("), pandoc.Link(of_course(origin), origin.page .. "#" .. label),
                                pandoc.Str(")") }, { class = "ocots-origin" })
     title = concat(title and concat(title, { pandoc.Space() }) or {}, { link })
+  end
+  if points then
+    local mark = pandoc.Span({ pandoc.Str(points_text(points)) }, { class = "ocots-origin" })
+    title = concat(title and concat(title, { pandoc.Space() }) or {}, { mark })
   end
   if answers_inline_here() then
     return render_statement(label, "exercise", title, inline_answers(label, body, show), false, nil, e)
@@ -1116,7 +1144,9 @@ local function render_site(div, label, kind, force)
     if not x.statement then return proof end
     return with_explorer({ proof }, explorer_block(target, x.statement.body, x.statement.note))
   end
-  if kind == "exercise" then return render_exercise(label, title, variants[d.variants[1]]) end
+  if kind == "exercise" then 
+    return render_exercise(label, title, variants[d.variants[1]], div.attributes["points"])
+  end
   local body = variants[d.variants[1]]
   if kind == "prose" then
     if is_html and d.fold then return details(S.more, body, false) end
@@ -1194,6 +1224,26 @@ local function lead_div(div, key)
   end
   if is_html then return pandoc.Div(content, { class = "ocots-" .. key }) end
   return content
+end
+
+-- The instructions of an exam. In a PDF, \maketitle writes them, with the note of this div; on the
+-- site, a list, with the total of the points.
+local function instructions(div)
+  if is_latex then
+    exam_note = #div.content > 0 and pandoc.MetaBlocks(div.content) or nil
+    return {}
+  end
+  local items = pandoc.List()
+  local function item(key, value)
+    items:insert({ pandoc.Plain(concat({ pandoc.Strong(S[key] .. S.colon), pandoc.Space() }, value)) })
+  end
+  for _, key in ipairs({ "duration", "documents", "calculator" }) do
+    item(key, { pandoc.Str(div.attributes[key]) })
+  end
+  if exam and exam.points > 0 then
+    item("marks", { pandoc.Str(string.format("%d\u{a0}%s", exam.points, S.points)) })
+  end
+  return pandoc.Div(concat({ pandoc.BulletList(items) }, div.content), { class = "ocots-instructions" })
 end
 
 ---------------------------------------------------------------- questions
@@ -1331,6 +1381,7 @@ local function Div(div)
     if is_html then return quiz_html(div) end
     return quiz_latex(div)
   end
+  if div.classes:includes("instructions") then return instructions(div) end
   for _, key in ipairs({ "objectives", "further" }) do
     if div.classes:includes(key) then return lead_div(div, key) end
   end
@@ -1361,12 +1412,16 @@ end
 local function Header(h)
   local r = entries[h.identifier]
   if not r then return nil end
-  if r.kind == "td" or r.kind == "tp" then
+  if r.kind == "td" or r.kind == "tp" or r.kind == "exam" then
     if is_latex or is_ipynb then return {} end  -- the title of the document says it
     if view == "site" then return page_title(r.name .. " " .. r.number, h) end
     h.content = concat({ pandoc.Str(r.name .. " " .. r.number .. ". ") }, h.content)
     h.classes:insert("unnumbered")
     return h
+  end
+  if is_latex and exam then  -- the parts of an exam, with their total of points
+    return latexb("\\begin{docpart}\n" .. inlines_to_latex(h.content) .. "\n\\end{docpart}\\label{"
+                  .. h.identifier .. "}")
   end
   if is_latex and (view == "td" or view == "td-corrige") then
     -- the sections of a tutorial: \\section of the class ocots-td
@@ -2051,6 +2106,10 @@ local function Pandoc(doc)
       td_numbers = f.exercises or {}
       td_solutions = f.with_solutions
     end
+    -- an exam is laid out as a tutorial, with exercises of its own
+    if f.kind == "exam" and (f.page == current_page or (doc_files and doc_files[f.file])) then
+      td_numbers, exam = {}, f
+    end
     if f.kind == "tp" and (f.page == current_page or (doc_files and doc_files[f.file])) then
       tp_document = true
     end
@@ -2085,7 +2144,8 @@ local function Pandoc(doc)
       blocks:insert(b)
       if b.t == "Header" and untranslated[b.identifier] then
         if b.level == 1 and entries[b.identifier] and (entries[b.identifier].kind == "td"
-                                                       or entries[b.identifier].kind == "tp") then
+                                                       or entries[b.identifier].kind == "tp"
+                                                       or entries[b.identifier].kind == "exam") then
           blocks:insert(1, note)
         else
           blocks:insert(note)
@@ -2111,6 +2171,7 @@ local function Pandoc(doc)
                   or PANDOC_WRITER_OPTIONS.top_level_division == "top-level-chapter")
   if is_html and view == "site" then collect_explorers(doc.blocks) end
   doc = doc:walk({ Div = Div, Header = Header })
+  if exam_note then doc.meta["exam-note"] = exam_note end
   if is_html and view == "site" then langs_beside_title(doc.blocks) end
 
   if is_latex then

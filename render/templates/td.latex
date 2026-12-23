@@ -1,6 +1,7 @@
-% Gabarit pandoc des TD (vues « td » et « td-corrige ») : classe ocots-td du template ocots.
+% Gabarit pandoc des TD (vues « td » et « td-corrige ») : classe ocots-td du template ocots ; et des
+% examens (vues « exam » et « exam-corrige », métadonnée exam) : classe ocots-exam.
 % solutions=none pour l'énoncé, inline pour le corrigé (écrit par l'assembleur).
-\documentclass[11pt]{ocots-td}
+\documentclass[11pt]{$if(exam)$ocots-exam$else$ocots-td$endif$}
 \usepackage[lang=$if(lang)$$lang$$else$fr$endif$, theme=tokens, solutions=$solutions$, math={analysis},
             institution={$if(institution)$$institution$$else$n7$endif$},
             mode=$if(ocots-mode)$$ocots-mode$$else$draft$endif$]{ocots}
@@ -66,6 +67,15 @@ $if(year)$
 \date{$year$}
 $endif$
 \discipline{$discipline$}
+$if(exam)$
+% l'en-tête d'un examen, que \maketitle compose ; la note vient du filtre
+\duree{$exam-duration$}
+\documents{$exam-documents$}
+\calculatrice{$exam-calculator$}
+$if(exam-note)$
+\examnote{$exam-note$}
+$endif$
+$endif$
 $if(notice)$
 % le lien vers le journal des versions, dans le pied de la première page
 \notice{$notice$}

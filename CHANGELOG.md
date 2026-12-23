@@ -4,6 +4,15 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- Exams, `[[exam]]` in `content/structure.toml` (`assembler/exams.py`): a paper and its solutions in PDF (class `ocots-exam`), and a page of the site in the group "Exams" of the menu. An exam writes its own exercises, with their points (`points="8"`, and those of each answer, which must add up); its paper cannot cite the course, its solutions can. Its paper (`status`) and its solutions (`solutions`) are published separately, neither by default, and the publication stops when it finds a trace of an exam that is not published. A host adds `render/exam-*` to its `.gitignore`. For ocourses/demo-course.dev#197.
+- `numbering.json`: the files of kind `exam`, with `year`, `session`, `points` and `instructions`.
+
+---
+
 ## v0.6.0 — 2026-12-23
 
 ### Changed

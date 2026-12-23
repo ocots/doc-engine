@@ -126,7 +126,8 @@ def _drawn_on(f: dict, tree: Tree) -> set[str]:
 def in_order(tree: Tree) -> list[dict]:
     """The files that have a card, in the order in which one works: the parts, or the chapters
     when there are none, each followed by the tutorials then the practical works whose last
-    chapter is one of its own. One that draws on no chapter comes at the end."""
+    chapter is one of its own. One that draws on no chapter comes at the end.
+    An exam has no card: the menu lists them."""
     course = [f for f in tree.files if f["kind"] not in DOCUMENTS]
     parts = any(f["kind"] == "part" for f in course)
     shown = [f for f in course if f["kind"] == "part"] if parts else course
@@ -138,6 +139,8 @@ def in_order(tree: Tree) -> list[dict]:
         place[f["page"]] = rank
     after: dict[int, list[dict]] = {}
     for f in tree.files:
+        if f["kind"] == "exam":  # in the menu only: a course gains some every year
+            continue
         if f["kind"] in DOCUMENTS:
             pages = {tree.entries[x].page for x in _drawn_on(f, tree) if x in tree.entries}
             ranks = [place[p] for p in pages if p in place]
