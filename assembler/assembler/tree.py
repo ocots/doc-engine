@@ -160,18 +160,29 @@ class Tree:
 CELL_FENCE = re.compile(r"^(\s*`{3,})\{([A-Za-z][\w-]*)([^}]*)\}", re.MULTILINE)
 
 
+# what pandoc says of a block without its closing fence, which it closes at the end of the file
+UNCLOSED = re.compile(r"Div at line (\d+) column \d+ unclosed")
+
+
 def read_ast(path: Path) -> list:
-    return json.loads(_pandoc_json(CELL_FENCE.sub(r"\1{.\2\3}", path.read_text())))["blocks"]
+    try:
+        text = _pandoc_json(CELL_FENCE.sub(r"\1{.\2\3}", path.read_text()))
+    except AssemblyError as e:
+        raise AssemblyError(f"{path.name}: {e}") from None
+    return json.loads(text)["blocks"]
 
 
 @lru_cache(maxsize=None)
 def _pandoc_json(text: str) -> str:
     """Pandoc's JSON of a text, read once per run (the tree, the slides and the resources read
     the same files)."""
-    return subprocess.run(
+    r = subprocess.run(
         [*quarto.pandoc(), "-f", "markdown", "-t", "json"],
         input=text, check=True, capture_output=True, text=True,
-    ).stdout
+    )
+    if m := UNCLOSED.search(r.stderr):
+        raise AssemblyError(f"the block opened at line {m[1]} is not closed (:::)")
+    return r.stdout
 
 
 def attr(block: dict) -> tuple[str, list[str], dict[str, str]]:
@@ -383,6 +394,21 @@ def check_translation(root: Path, original: str, translation: str):
                         f"with '{extra}', {shorter} stops")
 
 
+def check_structure(structure: dict) -> None:
+    """The settings of structure.toml that decide what is published, checked for every edition:
+    a misspelt one must not leave a file out silently. Those of an exam: exams.declared."""
+    parts = structure.get("part", [])
+    entries = [*structure.get("section", []), *parts,
+               *(s for part in parts for s in part.get("section", [])),
+               *(t for kind in DOCUMENTS if kind != "exam" for t in structure.get(kind, []))]
+    for e in entries:
+        if "status" not in e:
+            raise AssemblyError(f"{e['file']}: status is missing: 'published' or 'draft'")
+        for key in ("status", "solutions"):
+            if e.get(key, "draft") not in ("published", "draft"):
+                raise AssemblyError(f"{e['file']}: {key} '{e[key]}' is not 'published' or 'draft'")
+
+
 def build_tree(root: Path, structure: dict, edition: str, names: dict | None = None,
                division: str = "section", translation: str | None = None) -> Tree:
     """Read the files of the edition in order, collect the bricks and number them.
@@ -400,6 +426,7 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
     if division not in ("section", "chapter"):
         raise AssemblyError(f"content/metadata.toml: division '{division}' is not "
                             "'section' or 'chapter'")
+    check_structure(structure)
     # the LaTeX counters of the two levels of headers of a file
     top, sub = ("chapter", "section") if division == "chapter" else ("section", "subsection")
     files: list[dict] = []
@@ -408,9 +435,6 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
         # the solutions of the exercises of a chapter: in the public edition by default
         # (solutions = "draft": the teachers' edition only)
         solutions = s.get("solutions", "published")
-        if solutions not in ("published", "draft"):
-            raise AssemblyError(f"{s['file']}: solutions '{solutions}' is not 'published' "
-                                "or 'draft'")
         out = {"file": s["file"], "label": s["id"], "kind": kind, "status": s["status"],
                "short": s.get("short", ""), "solutions": solutions,
                "with_solutions": edition == "dev" or solutions == "published"}
@@ -456,6 +480,10 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
         for s in sections:
             files.append(chapter(s))
     files += tds
+
+    for f in files:
+        if not (root / "content" / f["file"]).exists():
+            raise AssemblyError(f"content/structure.toml: no file content/{f['file']}")
 
     if translation:
         for f in files:
