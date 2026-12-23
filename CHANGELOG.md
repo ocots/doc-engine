@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- **Visible change**: the page "How this course is made" and the title page of the PDF said that every change is read and validated by the author. They now say that the author decides what goes in without reading every change in detail, and refer to the conventions.
+
+---
+
 ## v0.4.0 — 2026-12-22
 
 ### Added
