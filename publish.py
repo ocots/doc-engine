@@ -6,7 +6,8 @@ jamais les sources (content/, views/, tools/). L'arbre publié :
 
     README.md            généré : titre, ligne de version, liens
     LICENSE.md           celui de ce dépôt : contenu CC BY 4.0, code MIT
-    pdf/                 le poly, l'énoncé de chaque TD (et les corrigés publiés)
+    pdf/                 le poly, l'énoncé de chaque TD, le sujet de chaque examen publié
+                         (et les corrigés publiés)
     tp/<tp>/             le notebook étudiant, son Project.toml, son Manifest.toml, ses fichiers
     binder/Project.toml  l'environnement Julia de Binder : les paquets de tous les TP, IJulia
     site/                le site (GitHub Pages, par le workflow du dépôt public)
@@ -22,7 +23,7 @@ Usage :
 
 L'outil construit d'abord l'édition publique (./build pdf, tp, site : les artefacts
 d'abord, puis le site qui les reprend). Les vérifications arrêtent la publication : aucun fichier
-source, aucun corrigé non publié, aucune donnée personnelle.
+source, aucun corrigé non publié, aucun examen non publié, aucune donnée personnelle.
 """
 
 from __future__ import annotations
@@ -88,6 +89,10 @@ jobs:
 
 # une version exacte dans un requirements.txt : « numpy==2.1.0 ; python_version < "3.13" »
 PIN = re.compile(r"^(?P<name>[\w.-]+)==(?P<version>[^\s;]+)\s*(?:;\s*(?P<marker>.*))?$")
+
+
+# un exercice d'un examen : son étiquette, dans la source, est aussi une ancre de sa page
+EXERCISE = re.compile(r"#(exo:[A-Za-z0-9:_-]+)")
 
 
 class PublishError(Exception):
@@ -275,8 +280,12 @@ def check_tree(tree: Path, root: Path = ROOT) -> list[str]:
     structure = tomllib.loads((root / "content/structure.toml").read_text())
     published = {t["id"].split(":")[1] for kind in ("td", "tp")
                  for t in structure.get(kind, []) if t.get("solutions") == "published"}
+    exams_solved = {f"{t['id'].replace(':', '-')}-corrige.pdf" for t in structure.get("exam", [])
+                    if t.get("status") == "published" and t.get("solutions") == "published"}
     for f in tree.rglob("*corrige*"):
-        n = re.search(r"t[dp]-(\w+?)-", f.name)
+        if f.name in exams_solved:
+            continue
+        n = re.match(r"t[dp]-(\w+?)-", f.name)
         if not n or n.group(1) not in published:
             errors.append(f"{f.relative_to(tree)} : un corrigé non publié")
     # dans le site, page par page, les corrigés des seuls exercices dont l'édition publique
@@ -301,12 +310,42 @@ def check_tree(tree: Path, root: Path = ROOT) -> list[str]:
         if extra or unknown:
             errors.append(f"{f.relative_to(tree)} : corrigé non publié dans le site ("
                           f"{', '.join(sorted(extra)) or 'exercice inconnu'})")
-    # 3. aucune donnée personnelle
+    # 3. aucun examen non publié : ni page, ni PDF, ni trace dans une page ou la recherche
+    errors += draft_exams(tree, structure, root)
+    # 4. aucune donnée personnelle
     if settings.load(ROOT).personal_data:
         r = subprocess.run([sys.executable, str(ROOT / "tools/donnees_personnelles.py"), str(tree)],
                            capture_output=True, text=True, check=False)
         if r.returncode != 0:
             errors.append("données personnelles :\n" + r.stderr.strip())
+    return errors
+
+
+def draft_exams(tree: Path, structure: dict, root: Path) -> list[str]:
+    """Ce qui trahit un examen gardé pour les enseignants (status différent de "published") : un
+    fichier à son nom, un lien vers sa page ou ses PDF, une étiquette de ses exercices."""
+    errors = []
+    for t in structure.get("exam", []):
+        if t.get("status") == "published":
+            continue
+        stem = t["id"].replace(":", "-")
+        # « exam-2026-2027-s1 » n'est pas « exam-2026-2027-s1-bis », publié peut-être
+        name = re.compile(re.escape(stem) + r"(?:-sujet|-corrige)?\.")
+        source = root / "content" / t["file"]
+        labels = {t["id"]}
+        for f in source.parent.glob(f"{source.stem}*{source.suffix}"):  # ses traductions aussi
+            if f == source or re.fullmatch(re.escape(source.stem) + r"\.\w+", f.stem):
+                labels |= set(EXERCISE.findall(f.read_text()))
+        marks = re.compile("|".join([name.pattern, *(re.escape(x) + r"(?![\w:-])"
+                                                      for x in sorted(labels))]))
+        for f in sorted(tree.rglob("*")):
+            rel = f.relative_to(tree)
+            if name.match(f.name):
+                errors.append(f"{rel} : un examen non publié")
+            elif f.suffix in {".html", ".json", ".xml", ".md"}:
+                found = marks.search(f.read_text(errors="replace"))
+                if found:
+                    errors.append(f"{rel} : un examen non publié ({found.group(0)})")
     return errors
 
 

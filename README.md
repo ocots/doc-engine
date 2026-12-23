@@ -1,6 +1,6 @@
 # doc-engine
 
-The build engine shared by the author's documents, courses and articles: one source in `content/`, assembled into a site, PDFs, slides, tutorials and notebooks.
+The build engine shared by the author's documents, courses and articles: one source in `content/`, assembled into a site, PDFs, slides, tutorials, exams and notebooks.
 
 **State: not used by any repository yet.** The code comes from `ocourses/demo-course.dev`; its migration is the next step (ocourses/demo-course.dev#53).
 

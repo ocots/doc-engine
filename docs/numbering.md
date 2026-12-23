@@ -30,10 +30,10 @@ La clé est le label. C'est ce qu'un renvoi `@thm:principal` trouve.
 |---|---|---|
 | `entries` | objet | un élément par titre, énoncé, figure, équation étiquetée ou bloc de prose |
 | `entries.*.label` | texte | le label, répété |
-| `entries.*.kind` | texte | `part`, `section` (un chapitre aussi), `td`, `tp`, `equation`, `prose`, ou le genre du bloc |
+| `entries.*.kind` | texte | `part`, `section` (un chapitre aussi), `td`, `tp`, `exam`, `equation`, `prose`, ou le genre du bloc |
 | `entries.*.name` | texte | le nom dans la langue du cours (« Théorème ») ; vide pour une équation ou de la prose |
 | `entries.*.number` | texte | le numéro imprimé (« 1.1.2 », « I ») ; vide pour de la prose |
-| `entries.*.counter` | texte, facultatif | le compteur LaTeX que le filtre impose ; absent d'un TD, d'un TP et de la prose |
+| `entries.*.counter` | texte, facultatif | le compteur LaTeX que le filtre impose ; absent d'un TD, d'un TP, d'un examen et de la prose |
 | `entries.*.value` | entier, facultatif | la valeur de ce compteur |
 | `entries.*.page` | texte | la page du site (`chap-un.html`) |
 | `entries.*.file` | texte | le fichier source, relatif à `content/` |
@@ -75,24 +75,31 @@ La clé est le label ; `proof:<label>` pour une preuve, `solution:<label>` pour 
 
 ## `files` : les fichiers du cours
 
-Dans l'ordre du cours : les parties et leurs chapitres, puis les TD et les TP.
+Dans l'ordre du cours : les parties et leurs chapitres, puis les TD, les TP et les examens.
 
 | Champ | Type | Sens |
 |---|---|---|
 | `files` | liste | un élément par fichier de `content/structure.toml` présent dans l'édition |
 | `files[].file` | texte | le fichier, relatif à `content/` |
 | `files[].label` | texte | son label dans `structure.toml` (`id`) |
-| `files[].kind` | texte | `part`, `section`, `td` ou `tp` |
+| `files[].kind` | texte | `part`, `section`, `td`, `tp` ou `exam` |
 | `files[].status` | texte | `published` ou `draft` |
 | `files[].title` | texte | son titre |
 | `files[].short` | texte | son titre court, pour le menu ; vide sans titre court |
-| `files[].number` | texte, facultatif | son numéro ; absent d'une partie (voir `entries`) |
+| `files[].number` | texte, facultatif | son numéro ; pour un examen, « 2026-2027, session 1 » ; absent d'une partie (voir `entries`) |
 | `files[].page` | texte | sa page du site ; pour un TP, celle du premier langage |
 | `files[].solutions` | texte | `published` ou `draft`, comme dans `structure.toml` |
 | `files[].with_solutions` | booléen | cette édition a ses corrigés |
 | `files[].slides` | texte, facultatif | les transparents écrits pour ce chapitre |
 | `files[].slides-bricks` | liste, facultatif | les blocs que ces transparents incluent |
 | `files[].exercises` | objet, facultatif | TD seulement : label d'un exercice inclus -> son numéro dans le TD |
+| `files[].year` | texte, facultatif | examen seulement : son année universitaire |
+| `files[].session` | texte, facultatif | examen seulement : sa session |
+| `files[].points` | entier, facultatif | examen seulement : le total de ses points ; 0 sans barème |
+| `files[].instructions` | objet, facultatif | examen seulement : ce que dit son en-tête (`assembler/exams.py`) |
+| `files[].instructions.duration` | texte | sa durée |
+| `files[].instructions.documents` | texte | les documents autorisés |
+| `files[].instructions.calculator` | texte | la calculatrice, autorisée ou non |
 | `files[].programming-languages` | liste, facultatif | TP seulement : ses langages |
 | `files[].programming-pages` | objet, facultatif | TP seulement : langage -> page |
 | `files[].translation-of` | texte, facultatif | dans une traduction : le fichier d'origine |

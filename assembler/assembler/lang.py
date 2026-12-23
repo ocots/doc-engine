@@ -13,12 +13,13 @@ NAMES = {
         "corollary": "Corollary", "lemma": "Lemma", "remark": "Remark", "example": "Example",
         "figure": "Figure", "part": "Part", "section": "Section", "chapter": "Chapter",
         "exercise": "Exercise", "td": "Tutorial", "tp": "Practical",
+        "exam": "Exam",
     },
     "fr": {
         "definition": "Définition", "theorem": "Théorème", "proposition": "Proposition",
         "corollary": "Corollaire", "lemma": "Lemme", "remark": "Remarque", "example": "Exemple",
         "figure": "Figure", "part": "Partie", "section": "Section", "chapter": "Chapitre",
-        "exercise": "Exercice", "td": "TD", "tp": "TP",
+        "exercise": "Exercice", "td": "TD", "tp": "TP", "exam": "Examen",
     },
 }
 
@@ -69,6 +70,9 @@ STRINGS = {
         "start": "Start the course", "lecture-notes": "Lecture notes",
         "slides-in-pdf": "The slides in PDF:",
         "elsewhere-chapter": "This chapter elsewhere", "elsewhere-section": "This section elsewhere",
+        "exams": "Exams", "elsewhere-exam": "This exam elsewhere", "paper-pdf": "Paper",
+        "duration": "Duration", "documents": "Documents", "calculator": "Calculator",
+        "marks": "Marks", "colon": ":", "point": "point", "points": "points", "decimal": ".",
         "elsewhere-td": "This tutorial elsewhere", "elsewhere-tp": "This practical work elsewhere",
         "tp-in": "Do this practical work in {language}",
         # Lean; Markdown, for the site and the PDF
@@ -155,6 +159,9 @@ STRINGS = {
         "start": "Commencer le cours", "lecture-notes": "Polycopié",
         "slides-in-pdf": "Les transparents en PDF :",
         "elsewhere-chapter": "Ce chapitre ailleurs", "elsewhere-section": "Cette section ailleurs",
+        "exams": "Examens", "elsewhere-exam": "Cet examen ailleurs", "paper-pdf": "Sujet",
+        "duration": "Durée", "documents": "Documents", "calculator": "Calculatrice",
+        "marks": "Barème", "colon": "\u00a0:", "point": "point", "points": "points", "decimal": ",",
         "elsewhere-td": "Ce TD ailleurs", "elsewhere-tp": "Ce TP ailleurs",
         "tp-in": "Faire ce TP en {language}",
         "explorer": "Explorer", "explorer-statement": "Énoncé",
