@@ -281,8 +281,10 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
 
     # one page per part and per section. The menu, in groups (as on control-toolbox.org):
     # the course (its parts, or a group "Course" of its chapters), the tutorials, the
-    # practical works, and the resources (the PDF, the slides, the changelog). The brand
-    # at the top of the menu already leads home.
+    # practical works, then the other pages by what a reader does with them: the resources, to
+    # work with (the PDF, the slides, the activities); the reference pages, to look something up
+    # (the notations, the bibliography, the index, the formal statements); about the course
+    # itself (the changelog, how it is made). The brand at the top of the menu already leads home.
     sidebar = []
     parts = any(f["kind"] == "part" for f in tree.files)
     indent = "          "
@@ -355,6 +357,8 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
                       f"          - href: slides.qmd\n            text: {_yaml_str(strings['slides'])}"]
     # the notations, the bibliography and the index of the course (resources.py), in the order
     # of the PDF; a course without one of them has no page for it
+    reference_menu: list[str] = []
+    about_menu: list[str] = []
     for name, key, text in (
             ("activites", "activities", shared.activities),
             ("notations", "notations", shared.notations),
@@ -364,8 +368,8 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
             ("formalisation", "lean-page", shared.formalisation)):
         if text:
             pages.append(f"{name}.qmd")
-            resources_menu.append(f"          - href: {name}.qmd\n"
-                                  f"            text: {_yaml_str(strings[key])}")
+            (resources_menu if key == "activities" else reference_menu).append(
+                f"          - href: {name}.qmd\n            text: {_yaml_str(strings[key])}")
             front = {"title": strings[key], "ocots-view": "site", "ocots-page": f"{name}.html"}
             if key == "index":  # its entries are in the search one by one (search_index.py)
                 front["search"] = False
@@ -377,7 +381,7 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
     # the changelog, for the students (content/journal.md), when there is one
     if journal.exists():
         pages.append("journal.qmd")
-        resources_menu.append(f"          - href: journal.qmd\n            text: {_yaml_str(strings['journal'])}")
+        about_menu.append(f"          - href: journal.qmd\n            text: {_yaml_str(strings['journal'])}")
         _page(render / "journal.qmd", {"title": strings["journal"], "ocots-view": "site",
                                        "ocots-page": "journal.html"}, [],
               head=untranslated if language != meta.get("original-language", language)
@@ -387,14 +391,16 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
     if about is not None:
         from .about import page_markdown
         pages.append("apropos.qmd")
-        resources_menu.append(f"          - href: apropos.qmd\n            text: {_yaml_str(strings['about'])}")
+        about_menu.append(f"          - href: apropos.qmd\n            text: {_yaml_str(strings['about'])}")
         _page(render / "apropos.qmd",
               {"title": strings["about"], "ocots-view": "site",
                "ocots-page": "apropos.html"}, [],
               tail=page_markdown(about, language, meta.get("original-language", language),
                                  strings["lean-page"]))
-    sidebar += [f"      - section: {_yaml_str(strings['resources'])}", "        contents:",
-                *resources_menu]
+    for menu, key in ((resources_menu, "resources"), (reference_menu, "menu-reference"),
+                      (about_menu, "menu-about")):
+        if menu:
+            sidebar += [f"      - section: {_yaml_str(strings[key])}", "        contents:", *menu]
     if style:
         pages.append("style.qmd")
         sidebar.append("      - href: style.qmd\n        text: Style")

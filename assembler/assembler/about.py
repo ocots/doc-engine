@@ -14,7 +14,8 @@ porte que ce qui est propre au cours, calculé depuis les sources et non recopi�
 Le poly n'a pas d'avant-propos : une ligne de notice au bas de sa page de titre
 (\notice de latex-template) renvoie à la page du site. Elle n'est écrite que si le
 template épinglé connaît \notice (grep de son carrier book) ; pareil pour le lien vers
-la page commune, qui n'existe que depuis la version des conventions qui l'ajoute : dans
+la page commune, qui n'existe que depuis la version des conventions qui l'ajoute (dans la
+langue du site si cette version a sa traduction, en français sinon, et la page le dit) : dans
 les deux cas, un sous-module présent mais trop ancien donne un avertissement, un
 sous-module absent (un cours d'essai) rien du tout.
 """
@@ -30,7 +31,8 @@ from . import contribute
 from .contribute import Means
 
 TAG = re.compile(r"^v\d+\.\d+\.\d+$")
-COMMON_PAGE = "comment-cest-fait.md"
+COMMON_PAGE = "comment-cest-fait.md"  # in French; its translations are <stem>.<language>.md
+COMMON_LANGUAGE = "fr"
 CONVENTIONS_REPO = "https://github.com/ocourses/conventions"
 TEMPLATE_REPO = "https://github.com/ocots/latex-template"
 CARRIER = "tex/carrier/ocots-carrier-book.sty"
@@ -45,11 +47,12 @@ WORDS = {
         "conventions": "conventions de rédaction",
         "template": "template de composition",
         "how": "Comment il est écrit",
+        "common-title": "« Comment ce cours est fait »",
         "how-text": "La rédaction et les relectures sont menées avec l'assistance d'un agent "
                     "conversationnel. L'auteur décide de ce qui est intégré, mais il ne relit "
-                    "pas chaque modification dans le détail. La page [« Comment ce cours est "
-                    "fait »]({link}) des conventions dit quelles règles sont suivies, comment "
-                    "se font les relectures et quelle est la place de l'agent.",
+                    "pas chaque modification dans le détail. La page {page} des "
+                    "conventions dit quelles règles sont suivies, comment se font les "
+                    "relectures et quelle est la place de l'agent.",
         "repo": "Le dépôt",
         "repo-text": "Le dépôt public [{repo}]({url}) contient de quoi lire, vérifier et "
                      "refaire ce travail. Les sources du texte n'y sont pas : le texte est en "
@@ -65,11 +68,13 @@ WORDS = {
         "conventions": "writing conventions",
         "template": "typesetting template",
         "how": "How it is written",
+        "common-title": "\"How this course is made\"",
+        "in-french": "in French",
         "how-text": "The writing and the proofreading are done with the assistance of a "
                     "conversational agent. The author decides what goes in, but does not read "
-                    "every change in detail. The page [\"How this course is made\"]({link}) of "
-                    "the conventions says which rules are followed, how the proofreading is "
-                    "done, and what the place of the agent is.",
+                    "every change in detail. The page {page} of the conventions says "
+                    "which rules are followed, how the proofreading is done, and what the "
+                    "place of the agent is.",
         "repo": "The repository",
         "repo-text": "The public repository [{repo}]({url}) holds what you need to read, "
                      "check and redo this work. The sources of the text are not there: the "
@@ -100,6 +105,8 @@ class About:
     free: str                # the free text of the course (metadata.toml: about), if any
     td_notice: bool = False  # the pinned template knows \notice in a tutorial (#127)
     means: Means = Means()   # what a reader can check (set once the tree is read)
+    # the languages in which the pinned conventions translate the common page
+    common_translations: frozenset[str] = frozenset()
 
 
 def _git(cwd: Path, *args: str) -> str | None:
@@ -124,12 +131,33 @@ def _words(language: str) -> dict:
     return WORDS[language if language in WORDS else "en"]
 
 
-def common_link(about: About) -> str:
+def common_language(about: About, language: str) -> str:
+    """The language of the common page a site in `language` links to: its own, else the one of
+    the words around the link, else French, the language it is written in."""
+    for x in (language, language if language in WORDS else "en"):
+        if x == COMMON_LANGUAGE or x in about.common_translations:
+            return x
+    return COMMON_LANGUAGE
+
+
+def common_link(about: About, language: str) -> str:
     """The link to the common page: at the pinned ref when the pin carries it, the
     repository otherwise (a pin older than the page cannot link it)."""
     if about.common_page and about.conventions:
-        return f"{CONVENTIONS_REPO}/blob/{about.conventions.ref}/{COMMON_PAGE}"
+        found = common_language(about, language)
+        name = COMMON_PAGE if found == COMMON_LANGUAGE else f"{Path(COMMON_PAGE).stem}.{found}.md"
+        return f"{CONVENTIONS_REPO}/blob/{about.conventions.ref}/{name}"
     return CONVENTIONS_REPO
+
+
+def common_citation(about: About, language: str) -> str:
+    """The common page as the text cites it: its own title, and its language when the reader
+    would not expect it."""
+    w = _words(language)
+    link = common_link(about, language)
+    if common_language(about, language) == COMMON_LANGUAGE and "in-french" in w:
+        return f"[{WORDS[COMMON_LANGUAGE]['common-title']}]({link}) ({w['in-french']})"
+    return f"[{w['common-title']}]({link})"
 
 
 def page_markdown(about: About, language: str, original: str | None = None,
@@ -148,7 +176,7 @@ def page_markdown(about: About, language: str, original: str | None = None,
                          f"({TEMPLATE_REPO}/tree/{about.template.ref})")
         out += [f"## {w['rules']}", "", w["rules-text"], ""]
         out += [f"- {item}" for item in items] + [""]
-    out += [f"## {w['how']}", "", w["how-text"].format(link=common_link(about)), ""]
+    out += [f"## {w['how']}", "", w["how-text"].format(page=common_citation(about, language)), ""]
     if about.repository:
         out += [f"## {w['repo']}", "",
                 w["repo-text"].format(repo=about.repository,
@@ -188,6 +216,9 @@ def load(root: Path, meta: dict) -> tuple[About, list[str]]:
     warnings: list[str] = []
     conv, tmpl = pin(root, "conventions"), pin(root, "template")
     common = (root / "conventions" / COMMON_PAGE).is_file()
+    stem = Path(COMMON_PAGE).stem
+    translations = frozenset(p.name.split(".")[1]
+                             for p in (root / "conventions").glob(f"{stem}.??.md"))
     has_notice, td_notice = knows_notice(root, CARRIER), knows_notice(root, TD_CARRIER)
     if conv and not common:
         warnings.append(f"conventions {conv.display}: pinned before {COMMON_PAGE}: the "
@@ -200,4 +231,5 @@ def load(root: Path, meta: dict) -> tuple[About, list[str]]:
                         "their link to the changelog stays under the title — update the pin")
     free = meta.get("about", "")
     return About(conv, tmpl, common, has_notice,
-                 meta.get("repository", ""), meta.get("site", ""), free, td_notice), warnings
+                 meta.get("repository", ""), meta.get("site", ""), free, td_notice,
+                 common_translations=translations), warnings

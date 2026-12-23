@@ -412,7 +412,8 @@ class TestTitres(unittest.TestCase):
         self.assertIn("\\section{Un chapitre}\\label{chap:un}", tex)
 
 class TestMenu(unittest.TestCase):
-    # le menu en groupes : le cours, les TD, les ressources ; la marque mène à l'accueil
+    # le menu en groupes : le cours, les TD, puis ses ressources par usage (de quoi travailler,
+    # de quoi retrouver, ce qu'on sait du cours lui-même) ; la marque mène à l'accueil
     MENU = """\
       - section: "Cours"
         contents:
@@ -428,10 +429,14 @@ class TestMenu(unittest.TestCase):
             text: "Polycopié (PDF)"
           - href: slides.qmd
             text: "Transparents"
+      - section: "Repères"
+        contents:
           - href: notations.qmd
             text: "Notations"
           - href: index-notions.qmd
             text: "Index des notions"
+      - section: "À propos"
+        contents:
           - href: journal.qmd
             text: "Journal des versions"
           - href: apropos.qmd
@@ -444,6 +449,19 @@ class TestMenu(unittest.TestCase):
     def test_les_groupes(self):
         self.assertIn("    contents:\n" + self.MENU + "ocots-assembly:",
                       self.generated(Cours.root("public")))
+
+    def test_un_groupe_vide_n_est_pas_au_menu(self):
+        # ni notations, ni référence citée, ni mot d'index : pas de groupe « Repères »
+        def change(content):
+            (content / "notations.toml").unlink()
+            path = content / "1-chap/chap.qmd"
+            path.write_text(re.sub(r"\.idx(def)?\b", ".mot", path.read_text()))
+        root = assemble("public", change)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        yml = self.generated(root)
+        self.assertNotIn("Repères", yml)
+        self.assertNotIn("index-notions", yml)
+        self.assertLess(yml.index('"Ressources"'), yml.index('"À propos"'))
 
     def test_l_assemblage_de_l_edition_et_de_la_langue(self):
         self.assertIn('ocots-assembly: "../out/internal/assembly/public/fr"',
