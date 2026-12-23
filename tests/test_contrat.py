@@ -73,7 +73,23 @@ id = "tp:1"
 file = "tp/tp1.qmd"
 status = "published"
 programming-languages = ["julia", "python"]
+
+[[exam]]
+id = "exam:2026-2027-s1"
+year = "2026-2027"
+session = "1"
+file = "exams/s1.qmd"
+status = "published"
 ''')
+    write("content/exams/s1.qmd", """# Un sujet {#exam:2026-2027-s1}
+
+::: {.instructions duration="1 h" documents="aucun" calculator="interdite"}
+:::
+
+::: {#exo:examen points="5"}
+Une question.
+:::
+""")
     write("content/partie.qmd", "# Une partie {#part:une}\n\nUne phrase.\n")
     write("content/partie.en.qmd", "# A part {#part:une}\n\nA sentence.\n")
     write("content/tp/tp1.qmd", "# Un TP {#tp:1}\n\nUne phrase.\n")

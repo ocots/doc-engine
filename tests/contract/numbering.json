@@ -95,6 +95,24 @@
    "number": "1",
    "page": "tp-1-julia.html",
    "file": "tp/tp1.qmd"
+  },
+  "exam:2026-2027-s1": {
+   "label": "exam:2026-2027-s1",
+   "kind": "exam",
+   "name": "Examen",
+   "number": "2026-2027, session 1",
+   "page": "exam-2026-2027-s1.html",
+   "file": "exams/s1.qmd"
+  },
+  "exo:examen": {
+   "label": "exo:examen",
+   "kind": "exercise",
+   "name": "Exercice",
+   "number": "1",
+   "counter": "exercise",
+   "value": 1,
+   "page": "exam-2026-2027-s1.html",
+   "file": "exams/s1.qmd"
   }
  },
  "bricks": {
@@ -192,6 +210,14 @@
     ],
     "ojs": "content/figures/essai.ojs"
    }
+  },
+  "exo:examen": {
+   "kind": "exercise",
+   "variants": [
+    "full"
+   ],
+   "page": "exam-2026-2027-s1.html",
+   "title": ""
   }
  },
  "files": [
@@ -236,8 +262,8 @@
    "exercises": {
     "exo:premier": 1
    },
-   "title": "Un TD",
-   "number": "1"
+   "number": "1",
+   "title": "Un TD"
   },
   {
    "file": "tp/tp1.qmd",
@@ -256,8 +282,28 @@
     "python": "tp-1-python.html"
    },
    "page": "tp-1-julia.html",
-   "title": "Un TP",
-   "number": "1"
+   "number": "1",
+   "title": "Un TP"
+  },
+  {
+   "file": "exams/s1.qmd",
+   "label": "exam:2026-2027-s1",
+   "kind": "exam",
+   "status": "published",
+   "short": "",
+   "solutions": "draft",
+   "with_solutions": false,
+   "year": "2026-2027",
+   "session": "1",
+   "number": "2026-2027, session 1",
+   "page": "exam-2026-2027-s1.html",
+   "instructions": {
+    "duration": "1 h",
+    "documents": "aucun",
+    "calculator": "interdite"
+   },
+   "points": 5,
+   "title": "Un sujet"
   }
  ],
  "lean": {
@@ -285,7 +331,8 @@
    "chapter": "Chapitre",
    "exercise": "Exercice",
    "td": "TD",
-   "tp": "TP"
+   "tp": "TP",
+   "exam": "Examen"
   },
   "strings": {
    "proof": "Démonstration"

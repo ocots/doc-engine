@@ -1,0 +1,6 @@
+# The paper of an exam (class ocots-exam): without its solutions.
+[view]
+format = "latex"
+
+[defaults.solution]
+omit = true

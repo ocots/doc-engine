@@ -1136,7 +1136,7 @@ def data() -> None:
 
 
 GENERATED = ["render/_quarto-generated.yml", "render/index.qmd", "render/poly.qmd", "render/slides.qmd", "render/style.qmd",
-             "render/part-*.qmd", "render/sec-*.qmd", "render/chap-*.qmd", "render/td-*",
+             "render/part-*.qmd", "render/sec-*.qmd", "render/chap-*.qmd", "render/td-*", "render/exam-*",
              "render/poly.*", "render/transparents*"]
 
 

@@ -63,8 +63,8 @@ CATEGORY = {k: "statement" for k in STATEMENTS} | {
     "prose": "prose", "proof": "proof", "exercise": "exercise", "solution": "solution",
 }
 # The kinds of the files of structure.toml that are documents of their own, numbered apart:
-# tutorials and practical works.
-DOCUMENTS = ("td", "tp")
+# tutorials, practical works and exams (exams.py).
+DOCUMENTS = ("td", "tp", "exam")
 # The attribute of a div of a tutorial that includes an exercise of the course.
 INCLUDE = "exercise"
 ACTIVITY = "activity"
@@ -145,7 +145,7 @@ class Entry:
 class Tree:
     bricks: list[Brick]
     entries: dict[str, Entry]
-    files: list[dict]          # {file, page, kind: "part"|"section", label, title, short, status}
+    files: list[dict]          # {file, page, kind: "part"|"section"|..., label, title, short, status}
     loose_refs: dict[str, set[str]]  # file -> labels cited outside bricks
     # file -> the sequence of its blocks, for the rules of the conventions (conventions.py):
     # ("brick", label), ("text", ""), ("header", label), ("ignore", "P5 reason")
@@ -342,7 +342,7 @@ def translated(file: str, language: str) -> str:
 def skeleton(blocks: list) -> list[str]:
     """What a translation keeps: headers, bricks with their variants, their Lean declarations and
     their models, labelled equations, inclusions of exercises, questions, in order."""
-    from . import models, quiz
+    from . import exams, models, quiz
     out: list[str] = []
     for b in blocks:
         if b["t"] == "Header":
@@ -355,10 +355,13 @@ def skeleton(blocks: list) -> list[str]:
             # what attaches the examples to the statements is the same in every language
             keys = [f"{k}={attr(b)[2][k]}" for k in ("lean", *models.KEYS) if k in attr(b)[2]]
             keys += [f"hyp={name}" for name in models.hypotheses(b, label)]
+            keys += exams.points_in(b)
             out.append(" ".join([f"{label} ({', '.join(variants)})",
                                  *([f"answers={n}"] if n else []), *keys]))
         elif b["t"] == "Div" and INCLUDE in attr(b)[2]:
             out.append(f"{INCLUDE} {attr(b)[2][INCLUDE]}")
+        elif b["t"] == "Div" and exams.INSTRUCTIONS in attr(b)[1]:
+            out.append(exams.INSTRUCTIONS)
         elif quiz.is_quiz(b):
             out.append(quiz.summary(b))
         out += [f"equation {e}" for e in equation_labels(b)]
@@ -391,7 +394,7 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
     "chapter" (a course: \\chapter in LaTeX, its headers ## are its sections). The files
     may be grouped in parts ([[part]]) or stand at the top level ([[section]]).
     """
-    from . import models, quiz
+    from . import exams, models, quiz
     from .lang import NAMES
     names = names or NAMES["en"]
     if division not in ("section", "chapter"):
@@ -420,17 +423,20 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
     for s in structure.get("section", []):
         if edition == "dev" or s["status"] == "published":
             files.append(chapter(s))
-    # Tutorials (td) and practical works (tp): documents of their own, after the course.
+    # Tutorials (td), practical works (tp) and exams: documents of their own, after the course.
     tds: list[dict] = []
     for kind in DOCUMENTS:
         for t in structure.get(kind, []):
+            exam = {}
+            if kind == "exam":  # checked even when it is a draft, which it is by default
+                exam, t = exams.declared(t), {"status": "draft", **t}
             if edition == "dev" or t["status"] == "published":
                 # their solutions are in the public edition only when published
                 solutions = edition == "dev" or t.get("solutions", "draft") == "published"
                 entry = {"file": t["file"], "label": t["id"], "kind": kind,
                          "status": t["status"], "short": t.get("short", ""),
                          "solutions": "published" if t.get("solutions") == "published"
-                         else "draft", "with_solutions": solutions}
+                         else "draft", "with_solutions": solutions, **exam}
                 if kind == "tp":
                     entry["programming-languages"] = proglang.declared(
                         t.get("programming-languages"), t["file"])
@@ -474,7 +480,7 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
                                     if b["t"] == "Div" and INCLUDE in attr(b)[2]}
 
     c = dict(part=0, section=0, subsection=0, theorem=0, remark=0, example=0,
-             equation=0, figure=0, exercise=0, td=0, tp=0)
+             equation=0, figure=0, exercise=0, td=0, tp=0, exam=0)
     entries: dict[str, Entry] = {}
     bricks: list[Brick] = []
     loose_refs: dict[str, set[str]] = {}
@@ -515,6 +521,10 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
         is_td = f["kind"] in DOCUMENTS
         if f["kind"] == "td":
             f["exercises"] = {}
+        if f["kind"] == "exam":
+            f.update(exams.read(f["file"], blocks))
+        else:
+            exams.refuse_points(f["file"], blocks)
         if is_td:  # a tutorial is a document of its own: numbered apart
             saved = dict(c)
             c.update(section=0, subsection=0, theorem=0, remark=0, example=0, equation=0,
@@ -537,13 +547,13 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
                         raise AssemblyError(f"{f['file']}: the title must be "
                                             f"{{#{f['label']}}}")
                     c[kind] += 1
-                    add(Entry(ident, kind, names[kind], str(c[kind]), None, None, page,
+                    f.setdefault("number", str(c[kind]))  # an exam: its year and its session
+                    add(Entry(ident, kind, names[kind], f["number"], None, None, page,
                               f["file"]))
                     f["title"] = stringify(b["c"][2])
-                    f["number"] = str(c[kind])
-                elif level == 2:  # its sections: \section of the class ocots-td
+                elif level == 2:  # its sections: \section of the class ocots-td; an exam: its parts
                     c["section"] += 1
-                    add(Entry(ident, "section", names["section"], str(c["section"]), "section",
+                    add(Entry(ident, "section", names["part" if f["kind"] == "exam" else "section"], str(c["section"]), "section",
                               c["section"], page, f["file"]))
                 continue
             if b["t"] == "Header":
@@ -592,7 +602,7 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
                                         "chapter, not inside one")
                 if f["kind"] in DOCUMENTS:
                     raise AssemblyError(f"{f['file']}: a quiz is in a chapter or its slides, not "
-                                        "in a tutorial or a practical work")
+                                        "in a tutorial, a practical work or an exam")
                 about = quiz.check(f["file"], b)
                 loose |= cited_labels(b) | ({about} if about else set())
                 number_equations(b)
@@ -723,7 +733,9 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
             c.update(counts)
 
     models.check(bricks)
-    return Tree(bricks, entries, files, loose_refs, flows, placed)
+    tree = Tree(bricks, entries, files, loose_refs, flows, placed)
+    exams.check_paper(tree)
+    return tree
 
 
 def _labels_of_drafts(root: Path, structure: dict, asts: dict) -> set[str]:
