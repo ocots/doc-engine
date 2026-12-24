@@ -346,7 +346,7 @@ def files_under(rel: str) -> list[Path]:
     if p.is_file():
         return [p]
     if p.is_dir():
-        return sorted(f for f in p.rglob("*") if f.is_file()
+        return sorted(f for f in p.rglob("*") if f.is_file() and f.name != ".DS_Store"
                       and not {"__pycache__", ".lake"} & set(f.parts))
     return []
 
@@ -769,16 +769,18 @@ def check_notebook_math(notebook: Path) -> None:
                          f"({', '.join('\\' + f for f in found)}): KaTeX will not render them")
 
 
-def build_tp(drafts: bool = False, language: str | None = None) -> None:
+def build_tp(drafts: bool = False, language: str | None = None, assembled: bool = False) -> None:
     """The notebooks of the practical works, and their archives -> out/<language>/tp/.
 
     The students' edition has the notebook without the solutions; the teachers' edition
     (--drafts) has also the one with them (<tp>-corrige). An archive holds the notebook,
     the Project.toml (and Manifest.toml) of the practical work and its other files.
+    `assembled`: build_pdf has just assembled this edition in this language (./build all).
     """
     edition = "dev" if drafts else "public"
     part("Notebooks, teachers' edition" if drafts else "Notebooks", language)
-    assemble(edition, language)
+    if not assembled:
+        assemble(edition, language)
     quarto_julia()
     out = tp_dir(language)
     out.mkdir(parents=True, exist_ok=True)
@@ -835,8 +837,41 @@ def page_inputs(page: str, bricks: dict, assembly: Path) -> list[Path]:
             inputs += [ROOT / f for f in [fig["tex"], fig.get("ojs"), *fig["scripts"]] if f]
     for g in GLOBAL_INPUTS:
         inputs += files_under(g)
-    inputs += sorted(f for f in assembly.rglob("*") if f.is_file())
+    # not the .aux that ./build pdf leaves there: the assembler reads them for "Lecture notes,
+    # p. 7", which is in the wrapper; as inputs, they had every page rendered after ./build pdf
+    inputs += sorted(f for f in assembly.rglob("*") if f.is_file() and f.suffix != ".aux")
     return inputs
+
+
+def input_kind(rel: str, page: str) -> str:
+    """What a file, relative to the repository, is for a page: said when the page is rendered
+    again. The texts are messages of report.py."""
+    if rel.startswith("tools/"):
+        return "engine"
+    if rel.startswith(("render/ocots-style/", "render/assets/")) or rel in LOCAL_STYLES:
+        return "style"
+    if rel in ("render/_quarto.yml", "render/_quarto-review.yml"):
+        return "settings"
+    if rel in (f"render/{page}", "render/_quarto-generated.yml") or rel.startswith("out/"):
+        return "numbering, menu or references"  # what the assembler writes
+    return "source"
+
+
+def why(page: str, old: dict | str | None, new: dict) -> tuple[str, set[str]]:
+    """Why a page is rendered again: a message, and the files that changed (hashes OLD and NEW)."""
+    if old is None:
+        return "never built", set()
+    if isinstance(old, str):  # written by an engine that kept one hash for all its files
+        return "engine", set()
+    changed = {f for f in old.keys() | new.keys() if old.get(f) != new.get(f)}
+    if not changed:
+        return "page missing", set()
+    kinds = {input_kind(f, page) for f in changed}
+    # what the assembler writes changes because of a source or a setting: the cause is enough
+    for kind in ("style", "engine", "settings", "source"):
+        if kind in kinds:
+            return kind, {f for f in changed if input_kind(f, page) == kind}
+    return kinds.pop(), changed
 
 
 def fingerprint(paths: list[Path]) -> str:
@@ -845,6 +880,34 @@ def fingerprint(paths: list[Path]) -> str:
         h.update(str(p.relative_to(ROOT)).encode())
         h.update(p.read_bytes() if p.exists() else b"<missing>")
     return h.hexdigest()
+
+
+def fingerprints(paths: list[Path], known: dict[Path, str]) -> dict[str, str]:
+    """The hash of each file, by its path in the repository; KNOWN keeps those already read (the
+    pages have most of their inputs in common)."""
+    for p in paths:
+        if p not in known:
+            known[p] = hashlib.sha256(p.read_bytes()).hexdigest()[:16] if p.exists() else "missing"
+    return {p.relative_to(ROOT).as_posix(): known[p] for p in paths}
+
+
+def reasons(todo: list[str], state: dict, prints: dict, full: bool) -> str:
+    """Why these pages are rendered again, in one line; the file is named when it is the only one."""
+    if full:
+        return tr("asked by --full")
+    causes: dict[str, set[str]] = {}
+    for page in todo:
+        kind, files = why(page, state.get(page), prints[page])
+        generated = kind == "numbering, menu or references"  # nothing to open there
+        causes.setdefault(kind, set()).update(set() if generated else files)
+        for f in sorted(files):
+            REPORT.detail(f"{page.removesuffix('.qmd')} <- {f}")
+    names = {"never built": tr("never built"), "page missing": tr("page missing"),
+             "engine": tr("engine changed"), "style": tr("style changed"),
+             "settings": tr("settings changed"), "source": tr("source changed"),
+             "numbering, menu or references": tr("numbering, menu or references changed")}
+    return ", ".join(names[kind] + (f" ({next(iter(files))})" if len(files) == 1 else "")
+                     for kind, files in causes.items())
 
 
 def drop_activities(home: Path, numbering: dict) -> None:
@@ -871,16 +934,20 @@ def build_site(site: Site, full: bool = False, only: list[str] | None = None) ->
     instantiate(site.edition, language)
     docs = documents(site.edition, language)
     pages = [p for p in site_pages(docs) if only is None or p in only]
-    state = json.loads(site.state.read_text()) if site.state.exists() and not full else {}
+    state = json.loads(site.state.read_text()) if site.state.exists() else {}
     bricks = json.loads((assembly / "numbering.json").read_text())["bricks"]
     t = time.time()
-    prints = {page: fingerprint(page_inputs(page, bricks, assembly)) for page in pages}
+    known: dict[Path, str] = {}
+    prints = {page: fingerprints(page_inputs(page, bricks, assembly), known) for page in pages}
     todo = [page for page in pages if full or state.get(page) != prints[page]
             or not (site.output / (page.removesuffix(".qmd") + ".html")).exists()]
-    # the live progress says it; a single page is named when it is done
-    if len(todo) > 1 and not console.animated():
-        REPORT.note(tr("{todo} of {total} pages to render", todo=len(todo), total=len(pages)))
     if todo:
+        cause = reasons(todo, state, prints, full)
+        if len(todo) == 1:
+            REPORT.note(tr("{name} to render: {why}", name=todo[0].removesuffix(".qmd"), why=cause))
+        else:
+            REPORT.note(tr("{todo} of {total} pages to render: {why}", todo=len(todo),
+                           total=len(pages), why=cause))
         with REPORT.working("", len(todo)) as update:
             for i, page in enumerate(todo):
                 name = page.removesuffix(".qmd")
@@ -1429,7 +1496,7 @@ def main(argv=None) -> int:
         elif args.command == "all":
             for language in build_languages(args.lang):
                 build_pdf(language=language)
-                build_tp(language=language)
+                build_tp(language=language, assembled=True)
             build_sites(False, args.lang)
             build_sites(True, args.lang)
             REPORT.done([row for what in ("pdf", "tp", "site", "review")

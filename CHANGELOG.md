@@ -4,6 +4,19 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- When pages of a site are rendered again, `./build` says why: a source, the style, the engine or a setting changed, with the name of the file when there is only one; `--verbose` lists every file. For ocourses/demo-course.dev#206.
+
+### Fixed
+
+- `./build pdf` no longer makes the next `./build site` render every page: the `.aux` files that it leaves for the assembler were taken for inputs of the pages. Only a chapter whose page number in the PDF changed is rendered. For ocourses/demo-course.dev#206.
+- `./build all` assembles the sources once for the PDFs and the notebooks of a language, not twice. For ocourses/demo-course.dev#206.
+
+---
+
 ## v0.9.0 — 2026-12-24
 
 ### Changed
