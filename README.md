@@ -2,7 +2,7 @@
 
 The build engine shared by the author's documents, courses and articles: one source in `content/`, assembled into a site, PDFs, slides, tutorials, exams and notebooks.
 
-**State: not used by any repository yet.** The code comes from `ocourses/demo-course.dev`; its migration is the next step (ocourses/demo-course.dev#53).
+**Used by** `ocourses/demo-course.dev`, the model course, from which the code comes. The courses and the research works that follow will use it too.
 
 ## In a repository that uses it
 
