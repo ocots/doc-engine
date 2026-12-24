@@ -183,7 +183,10 @@ class TestAssemble(unittest.TestCase):
 class TestSitePages(unittest.TestCase):
     """What build.build_site says of its pages, Quarto and the assembler replaced."""
 
-    def build(self, changed, pages=("index.qmd", "chap-a.qmd", "td-1.qmd")):
+    def build(self, changed, pages=("index.qmd", "chap-a.qmd", "td-1.qmd"), before=None,
+              full=False):
+        """What the second build says, some pages CHANGED since the first; BEFORE changes
+        something else, given the site and the folder."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "numbering.json").write_text('{"bricks": {}}')
@@ -197,7 +200,8 @@ class TestSitePages(unittest.TestCase):
                                     ("documents", lambda *a: []), ("site_pages", lambda docs: pages),
                                     ("page_inputs", lambda page, *a: [root / page]),
                                     ("page_doc", lambda *a: None), ("quarto_env", lambda doc: {}),
-                                    ("run", lambda *a, **kw: None)):
+                                    ("run", lambda cmd, **kw: (site.output / cmd[2].replace(
+                                        ".qmd", ".html")).write_text("x"))):
                     stack.enter_context(mock.patch.object(build, name, value))
                 stack.enter_context(mock.patch.object(build.search_index, "update"))
                 site.output.mkdir()
@@ -207,9 +211,13 @@ class TestSitePages(unittest.TestCase):
                 said(lambda: build.build_site(site))
                 for page in changed:
                     (root / page).write_text("y")
+                if before:
+                    before(site, root)
                 rendered = []
-                shown = said(lambda: rendered.append(build.build_site(site)))
-        self.assertEqual(rendered, [len(changed)])
+                shown = said(lambda: rendered.append(build.build_site(site, full)))
+                self.assertIn("à jour", said(lambda: build.build_site(site)))
+        if not before and not full:
+            self.assertEqual(rendered, [len(changed)])
         return shown
 
     def test_the_pages(self):
@@ -217,10 +225,97 @@ class TestSitePages(unittest.TestCase):
         self.assertIn("1 page, à jour", self.build([], ["slides.qmd"]))
         one = self.build(["chap-a.qmd"])
         self.assertIn("1 page refaite : chap-a", one)
-        self.assertNotIn("à refaire", one)
+        self.assertIn("chap-a à refaire : ", one)
         two = self.build(["chap-a.qmd", "td-1.qmd"])
-        self.assertIn("2 pages à refaire sur 3", two)
+        self.assertIn("2 pages à refaire sur 3 : ", two)
         self.assertIn("2 pages refaites", two)
+
+
+    def test_a_missing_page(self):
+        self.assertIn("td-1 à refaire : page absente", self.build(
+            [], before=lambda site, root: (site.output / "td-1.html").unlink()))
+
+    def test_full(self):
+        self.assertIn("3 pages à refaire sur 3 : demandé par --full", self.build([], full=True))
+
+    def test_never_built(self):
+        self.assertIn("3 pages à refaire sur 3 : jamais construit", self.build(
+            [], before=lambda site, root: site.state.unlink()))
+
+    def test_the_state_of_an_older_engine(self):
+        self.assertIn("3 pages à refaire sur 3 : moteur modifié", self.build(
+            [], before=lambda site, root: site.state.write_text(json.dumps(
+                {page: "0" * 64 for page in ("index.qmd", "chap-a.qmd", "td-1.qmd")}))))
+
+
+class TestWhy(unittest.TestCase):
+    """The reason why a page is rendered again, from the files that changed."""
+
+    FILES = {"render/chap-a.qmd": "1", "render/_quarto-generated.yml": "1",
+             "out/internal/assembly/public/fr/numbering.json": "1", "content/a.qmd": "1",
+             "render/ocots-style/tokens.toml": "1", "tools/render/filters/ocots.lua": "1",
+             "render/_quarto.yml": "1"}
+
+    def why(self, *changed):
+        return build.why("chap-a.qmd", self.FILES, self.FILES | dict.fromkeys(changed, "2"))
+
+    def test_each_kind(self):
+        for file, kind in (("content/a.qmd", "source"), ("render/ocots-style/tokens.toml", "style"),
+                           ("render/_quarto.yml", "settings"),
+                           ("tools/render/filters/ocots.lua", "engine"),
+                           ("render/chap-a.qmd", "numbering, menu or references")):
+            self.assertEqual(self.why(file), (kind, {file}))
+
+    def test_the_cause_and_not_its_effects(self):
+        self.assertEqual(self.why("content/a.qmd", "render/chap-a.qmd",
+                                  "out/internal/assembly/public/fr/numbering.json"),
+                         ("source", {"content/a.qmd"}))
+
+    def test_a_new_file_and_a_removed_one(self):
+        new = {k: v for k, v in self.FILES.items() if k != "content/a.qmd"} | {"content/b.qmd": "1"}
+        self.assertEqual(build.why("chap-a.qmd", self.FILES, new),
+                         ("source", {"content/a.qmd", "content/b.qmd"}))
+
+    def test_the_only_file_is_named(self):
+        prints = {p: self.FILES | {"render/ocots-style/tokens.toml": "2"} for p in ("a", "b")}
+        state = {"a": self.FILES, "b": self.FILES}
+        with mock.patch.object(build, "REPORT", report.Report("fr")):
+            self.assertEqual(build.reasons(["a", "b"], state, prints, False),
+                             "style modifié (render/ocots-style/tokens.toml)")
+            self.assertEqual(build.reasons(["a"], state, {"a": self.FILES | {
+                "render/_quarto-generated.yml": "2"}}, False),
+                             "numérotation, menu ou renvois modifiés")  # a generated file
+
+
+class TestInputs(unittest.TestCase):
+    def test_a_pdf_does_not_render_the_pages_again(self):
+        # regression: ./build pdf left its .aux in the assembly, and every page was rendered
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "page.qmd").write_text("x")
+            (root / "assembly").mkdir()
+            (root / "assembly/numbering.json").write_text("{}")
+            with mock.patch.object(build, "ROOT", root), mock.patch.object(build, "RENDER", root), \
+                    mock.patch.object(build, "GLOBAL_INPUTS", []):
+                before = build.page_inputs("page.qmd", {}, root / "assembly")
+                (root / "assembly/poly.aux").write_text("x")
+                self.assertEqual(build.page_inputs("page.qmd", {}, root / "assembly"), before)
+        self.assertIn("numbering.json", [p.name for p in before])
+
+
+class TestAll(unittest.TestCase):
+    def test_one_assembly_for_the_pdfs_and_the_notebooks(self):
+        done = []
+        with contextlib.ExitStack() as stack:
+            for name, value in (("assemble", lambda edition, language: done.append((edition, language))),
+                                ("build_languages", lambda only=None: ["en", None]),
+                                ("documents", lambda *a: []), ("quarto_julia", lambda: None),
+                                ("build_sites", lambda *a: 0), ("results", lambda *a: [])):
+                stack.enter_context(mock.patch.object(build, name, value))
+            for name in ("pdf_dir", "tp_dir"):
+                stack.enter_context(mock.patch.object(build, name))
+            said(lambda: build.main(["all"]))
+        self.assertEqual(done, [("public", "en"), ("public", None)])
 
 
 class TestRunDetail(unittest.TestCase):
