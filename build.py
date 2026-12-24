@@ -247,6 +247,7 @@ def run(cmd: list[str], cwd: Path = ROOT, quiet: bool = True, env: dict | None =
                               stderr=subprocess.STDOUT if quiet else None, check=False)
     r = quarto.again(once, console.warning) if cmd[0] == "quarto" else once()
     if r.returncode != 0:
+        console.end_progress()
         if quiet and r.stdout:
             lines = r.stdout.rstrip().splitlines()
             shown = lines if tail is None else lines[-tail:]
@@ -448,8 +449,8 @@ def lean_status(force: bool = False) -> None:
     if needs_mathlib and not (LEAN / ".lake/packages/mathlib/.lake/build").exists():
         step(tr("Lean: downloading the compiled Mathlib (once)"))
         run(["lake", "exe", "cache", "get"], cwd=LEAN, quiet=False)
-    REPORT.note(tr("Lean: checking the library…"))
-    run(["lake", "build"], cwd=LEAN)
+    with REPORT.working(tr("Lean: checking the library…")):
+        run(["lake", "build"], cwd=LEAN)
     lakefile = tomllib.loads((LEAN / "lakefile.toml").read_text())
     roots = [r for lib in lakefile.get("lean_lib", [])
              for r in lib.get("roots", [lib["name"]])]
@@ -461,8 +462,9 @@ def lean_status(force: bool = False) -> None:
     LEAN_STATUS.parent.mkdir(parents=True, exist_ok=True)
     qfile = LEAN_STATUS.parent / "query.lean"
     qfile.write_text(query)
-    r = subprocess.run(["lake", "env", "lean", str(qfile)], cwd=LEAN, text=True,
-                       capture_output=True, check=False)
+    with console.progress(tr("Lean: reading the statements and the axioms…")):
+        r = subprocess.run(["lake", "env", "lean", str(qfile)], cwd=LEAN, text=True,
+                           capture_output=True, check=False)
     if r.returncode != 0:
         output = (r.stdout + r.stderr).rstrip()
         if output:
@@ -516,7 +518,8 @@ def figures() -> None:
     for tex in sorted((ROOT / "content/figures").glob("*.tex")):
         svg = out / f"{tex.stem}.svg"
         if not svg.exists() or svg.stat().st_mtime < max(tex.stat().st_mtime, newest_shared):
-            run(["tools/tikz2svg.sh", str(tex), str(svg), width, str(FIGURE_SCALE)])
+            with console.progress(tr("figure {name}", name=tex.stem)):
+                run(["tools/tikz2svg.sh", str(tex), str(svg), width, str(FIGURE_SCALE)])
             REPORT.result(tr("figure {name}", name=tex.stem))
     (out / "data").mkdir(parents=True, exist_ok=True)
     for csv in (ROOT / "data").glob("*.csv"):
@@ -549,13 +552,14 @@ def build_pdf(drafts: bool = False, language: str | None = None) -> Path:
     out.mkdir(parents=True, exist_ok=True)
     docs = documents(edition, language)
     first = None
-    for doc in docs:
-        if doc.get("format") == "ipynb":
-            continue  # the notebooks: ./build tp
+    pdfs = [doc for doc in docs if doc.get("format") != "ipynb"]  # the notebooks: ./build tp
+    for i, doc in enumerate(pdfs):
         t = time.time()
         name = doc["name"]
-        run(["quarto", "render", f"{name}.qmd", "--to", "pdf"], cwd=RENDER)
         target = out / (f"{name}-drafts.pdf" if drafts else f"{name}.pdf")
+        with console.progress(target.name, len(pdfs)) as update:
+            update(target.name, i)
+            run(["quarto", "render", f"{name}.qmd", "--to", "pdf"], cwd=RENDER)
         rendered = RENDER / SCRATCH / f"{name}.pdf"
         shutil.copyfile(rendered, target)
         rendered.unlink()  # the sites get the PDFs of their own edition (build_site)
@@ -782,9 +786,10 @@ def build_tp(drafts: bool = False, language: str | None = None) -> None:
         if doc.get("format") != "ipynb":
             continue
         t = time.time()
-        run(["quarto", "render", f"{doc['name']}.qmd", "--to", "ipynb"], cwd=RENDER,
-            env=quarto_env(doc))
         notebook = doc["notebook"]
+        env = quarto_env(doc)  # may create the environment of its language, and say so
+        with console.progress(notebook):
+            run(["quarto", "render", f"{doc['name']}.qmd", "--to", "ipynb"], cwd=RENDER, env=env)
         rendered = RENDER / SCRATCH / f"{notebook}.ipynb"
         folder = out / notebook
         shutil.rmtree(folder, ignore_errors=True)
@@ -872,13 +877,18 @@ def build_site(site: Site, full: bool = False, only: list[str] | None = None) ->
     prints = {page: fingerprint(page_inputs(page, bricks, assembly)) for page in pages}
     todo = [page for page in pages if full or state.get(page) != prints[page]
             or not (site.output / (page.removesuffix(".qmd") + ".html")).exists()]
-    if len(todo) > 1:  # a single page is named when it is done
+    # the live progress says it; a single page is named when it is done
+    if len(todo) > 1 and not console.animated():
         REPORT.note(tr("{todo} of {total} pages to render", todo=len(todo), total=len(pages)))
-    for page in todo:
-        started = time.time()
-        run(["quarto", "render", page, "--profile", site.profile], cwd=RENDER,
-            env=quarto_env(page_doc(page, docs)))
-        REPORT.detail(f"{page.removesuffix('.qmd')} ({time.time() - started:.0f} s)")
+    if todo:
+        with REPORT.working("", len(todo)) as update:
+            for i, page in enumerate(todo):
+                name = page.removesuffix(".qmd")
+                update(name, i)
+                started = time.time()
+                run(["quarto", "render", page, "--profile", site.profile], cwd=RENDER,
+                    env=quarto_env(page_doc(page, docs)))
+                REPORT.detail(f"{name} ({time.time() - started:.0f} s)")
     state |= prints
     site.state.parent.mkdir(parents=True, exist_ok=True)
     site.state.write_text(json.dumps(state, indent=1))
@@ -1447,6 +1457,9 @@ def main(argv=None) -> int:
         REPORT.give_warnings()
         console.error(f"{e}")
         return 1
+    except KeyboardInterrupt:
+        step("\n" + tr("Interrupted"))
+        return 130  # the status of a program stopped by Ctrl-C
     return 0
 
 

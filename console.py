@@ -13,8 +13,14 @@ d'environnement règlent les exceptions :
 
 from __future__ import annotations
 
+import contextlib
+import functools
+import importlib
 import os
 import sys
+import sysconfig
+from collections.abc import Callable, Iterator
+from pathlib import Path
 
 _COLORS = {
     "bold": "\033[1m",
@@ -96,3 +102,73 @@ def error(text: str, stream=None, prefix: bool = True) -> None:
     stream = sys.stderr if stream is None else stream
     print(paint(_level("ERROR", text, prefix), "bold", "red", stream=stream), file=stream,
           flush=True)
+
+
+# ---------------------------------------------------------------- the live progress
+
+def terminal() -> bool:
+    """Is stdout a terminal where a line can be rewritten?"""
+    return sys.stdout.isatty() and os.environ.get("TERM") != "dumb"
+
+
+@functools.cache
+def has_rich() -> bool:
+    """rich is optional, and read only when a terminal needs it: the assembler and the checks,
+    run many times by a build, load this module too."""
+    try:
+        importlib.import_module("rich.progress")
+    except ImportError:
+        return False
+    return True
+
+
+def animated() -> bool:
+    return terminal() and has_rich()
+
+
+_running = None  # the live line, if any
+
+
+def end_progress() -> None:
+    """Erase the live line now, to print a log as it is: above that line, rich would cut the
+    long ones at the width of the terminal."""
+    if _running:
+        _running.stop()
+
+
+def install_rich() -> str:
+    """The command that installs rich for the Python that runs ./build. A Python managed by the
+    system (Homebrew, Debian) refuses a plain `pip install` (PEP 668)."""
+    managed = (Path(sysconfig.get_path("stdlib")) / "EXTERNALLY-MANAGED").exists()
+    return (f"{sys.executable} -m pip install "
+            f"{'--user --break-system-packages ' if managed else ''}rich")
+
+
+@contextlib.contextmanager
+def progress(text: str, total: int | None = None) -> Iterator[Callable[[str, int], None]]:
+    """A line that lives while a long step runs, and is erased at its end: what is being done,
+    how far it is (with a `total`) and since when. Gives the function that changes it,
+    `update(text, done)`. Without rich or a terminal, nothing is printed.
+
+    Only for steps whose output is captured: a tool that writes on the terminal by itself
+    would break the line. What this process prints meanwhile goes above it."""
+    if not animated():
+        yield lambda text, done=0: None
+        return
+    global _running
+    rich_console = importlib.import_module("rich.console")
+    rich_progress = importlib.import_module("rich.progress")
+    columns = [rich_progress.TextColumn(" "), rich_progress.SpinnerColumn(style="cyan")]
+    if total:
+        columns += [rich_progress.BarColumn(bar_width=20), rich_progress.MofNCompleteColumn()]
+    # the text last: the rest does not move when it changes
+    columns += [rich_progress.TimeElapsedColumn(),
+                rich_progress.TextColumn("{task.description}", markup=False)]
+    with rich_progress.Progress(*columns, console=rich_console.Console(highlight=False),
+                                transient=True) as bar:
+        task = bar.add_task(text, total=total)
+        _running = bar
+        try:
+            yield lambda text, done=0: bar.update(task, description=text, completed=done)
+        finally:
+            _running = None

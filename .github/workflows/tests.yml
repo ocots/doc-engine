@@ -23,6 +23,8 @@ jobs:
       - uses: quarto-dev/quarto-actions/setup@v2
         with:
           version: "1.6.36"
+      # optional for a build: the live progress is tested with it and without it
+      - run: python3 -m pip install rich
       - run: python3 -m unittest discover -s bin/tests
       - run: bin/test
 

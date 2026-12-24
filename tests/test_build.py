@@ -620,6 +620,13 @@ class TestEchecs(unittest.TestCase):
                 build.run([sys.executable, "-c", "print('sortie'); raise SystemExit(1)"])
         self.assertEqual(err.getvalue().splitlines(), ["---", "sortie", "---"])
 
+    def test_ctrl_c_says_so_without_a_traceback(self):
+        out = io.StringIO()
+        with mock.patch.object(build, "build_pdf", side_effect=KeyboardInterrupt), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(build.main(["pdf"]), 130)
+        self.assertEqual(out.getvalue(), "\nInterrompu\n")
+
     def test_a_crash_of_quarto_does_not_stop_the_build(self):
         # regression: Deno died at its start (139) and ./build pdf stopped
         with tempfile.TemporaryDirectory() as tmp:

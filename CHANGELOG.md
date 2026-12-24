@@ -9,10 +9,12 @@ One section per version, the most recent first. The section "Unreleased" collect
 ### Changed
 
 - **Visible change**: `./build` says what it builds, in which language, and ends with the time spent and where the results are. Each warning is given once, at the end, the missing translations together; `./build serve` then gives only the new ones. The messages are in the language of the document (`report.py`: French and English; English otherwise); the errors and the help stay in English. For ocourses/demo-course.dev#206.
+- Ctrl-C during a build says "Interrupted", with the exit status 130, instead of a Python traceback.
 - The internal steps (style, numbering, assemblies, each page) are shown only with `--verbose`, or when one of them fails.
 
 ### Added
 
+- The long steps of `./build` are followed live on a terminal: what is being built, how far it is and since when, on one line that is then replaced by the result. It needs the Python package `rich`, which stays optional: without it the output is the same as in a file or a CI, and `./build` ends with the command that installs it. For ocourses/demo-course.dev#206.
 - `./build` warns when submodules are not at the commit that the repository pins, usually after a `git pull`, and gives the command that aligns them. It changes nothing and does not stop.
 - `assemble.py --messages <file>`: its warnings and its summary in JSON instead of on the terminal.
 
