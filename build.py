@@ -34,6 +34,8 @@ ROOT = ENGINE.parent
 RENDER = ROOT / "render"
 OUT = ROOT / "out"
 INTERNAL = OUT / "internal"
+FAILURE_LOG = INTERNAL / "failed.log"  # the whole output of the last command that failed
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
 ASSEMBLIES = INTERNAL / "assembly"
 LEAN = ROOT / "lean"
 LEAN_STATUS = INTERNAL / "lean" / "status.json"
@@ -237,10 +239,29 @@ def say_ok(msg: str):
     console.ok(msg)
 
 
+def show_failure(output: str, tail: int = 25) -> None:
+    """The end of the output of a command that failed, `tail` lines; when that cuts it, the
+    whole output is kept in a file, so that nobody has to run the command again to read it."""
+    lines = output.rstrip().splitlines()
+    if not lines:
+        return
+    plain = [ANSI.sub("", line) for line in lines]
+    if not console.enabled(sys.stderr):  # Quarto colours its errors even in a file
+        lines = plain
+    console.rule(stream=sys.stderr)
+    console.muted("\n".join(lines[-tail:]), stream=sys.stderr)
+    console.rule(stream=sys.stderr)
+    if len(lines) > tail:
+        FAILURE_LOG.parent.mkdir(parents=True, exist_ok=True)
+        FAILURE_LOG.write_text("\n".join(plain) + "\n")
+        console.muted(f"the last {tail} lines of {len(lines)}; all of them: "
+                      f"{FAILURE_LOG.relative_to(ROOT)}", stream=sys.stderr)
+
+
 def run(cmd: list[str], cwd: Path = ROOT, quiet: bool = True, env: dict | None = None,
-        tail: int | None = 25) -> None:
-    """Run a command; on failure, show the end of its output (`tail` lines, None: all) and stop. Quarto is run again when it
-    crashes (assembler/quarto.py)."""
+        tail: int = 25) -> None:
+    """Run a command; on failure, show the end of its output (show_failure) and stop. Quarto is
+    run again when it crashes (assembler/quarto.py)."""
     def once() -> subprocess.CompletedProcess:
         return subprocess.run(cmd, cwd=cwd, env={**ENV, **(env or {})}, text=True,
                               stdout=subprocess.PIPE if quiet else None,
@@ -249,17 +270,14 @@ def run(cmd: list[str], cwd: Path = ROOT, quiet: bool = True, env: dict | None =
     if r.returncode != 0:
         console.end_progress()
         if quiet and r.stdout:
-            lines = r.stdout.rstrip().splitlines()
-            shown = lines if tail is None else lines[-tail:]
-            console.rule(stream=sys.stderr)
-            console.muted("\n".join(shown), stream=sys.stderr)
-            console.rule(stream=sys.stderr)
+            show_failure(r.stdout, tail)
         raise BuildError(f"failed: {' '.join(cmd)}")
 
 
 def run_detail(cmd: list[str]) -> None:
-    """Run a tool whose output matters only when it fails, and then all of it; --verbose shows it."""
-    run(cmd, quiet=not REPORT.verbose, tail=None)
+    """Run a tool whose output matters only when it fails, and then more of it than of the
+    others: it lists what to correct; --verbose shows it."""
+    run(cmd, quiet=not REPORT.verbose, tail=60)
 
 
 # ---------------------------------------------------------------- steps
@@ -466,9 +484,7 @@ def lean_status(force: bool = False) -> None:
         r = subprocess.run(["lake", "env", "lean", str(qfile)], cwd=LEAN, text=True,
                            capture_output=True, check=False)
     if r.returncode != 0:
-        output = (r.stdout + r.stderr).rstrip()
-        if output:
-            console.muted(output, stream=sys.stderr)
+        show_failure(r.stdout + r.stderr)
         raise BuildError("the Lean status query failed")
     decls = {}
     for line in r.stdout.splitlines():

@@ -235,6 +235,34 @@ class TestRunDetail(unittest.TestCase):
         shown = said(fails)
         self.assertIn("line 0\n", shown)
         self.assertIn("line 39\n", shown)
+        self.assertNotIn("failed.log", shown)
+
+
+class TestShowFailure(unittest.TestCase):
+    def show(self, output: str, **options) -> tuple[str, Path]:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        log = Path(folder.name) / "internal/failed.log"
+        with mock.patch.object(build, "ROOT", Path(folder.name)), \
+                mock.patch.object(build, "FAILURE_LOG", log):
+            return said(lambda: build.show_failure(output, **options)), log
+
+    def test_a_long_output_is_cut_and_kept_in_a_file(self):
+        shown, log = self.show("\n".join(f"line {i}." for i in range(40)), tail=5)
+        self.assertNotIn("line 34.", shown)
+        self.assertIn("line 35.", shown)
+        self.assertIn("the last 5 lines of 40; all of them: internal/failed.log", shown)
+        self.assertEqual(len(log.read_text().splitlines()), 40)
+
+    def test_a_short_output_is_whole_without_a_file(self):
+        shown, log = self.show("one\ntwo\n")
+        self.assertIn("one\ntwo\n", shown)
+        self.assertFalse(log.exists())
+
+    def test_no_colour_code_outside_a_terminal(self):
+        shown, _ = self.show("\x1b[91mERROR: x\x1b[39m")
+        self.assertIn("ERROR: x\n", shown)
+        self.assertNotIn("\x1b", shown)
 
 
 if __name__ == "__main__":
