@@ -4,7 +4,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
-## Unreleased
+## v0.8.0 — 2026-12-24
 
 ### Fixed
 
@@ -13,6 +13,7 @@ One section per version, the most recent first. The section "Unreleased" collect
   - a block `:::` that is never closed, with the line where it opens (it took everything up to the end of the file);
   - a file of `content/structure.toml` that does not exist;
   - a `structure.toml` or `metadata.toml` that is not valid TOML.
+- `example/`, which a new repository copies, builds with the current style: it loads `explorer.html`, `activities.html` and `quiz.html`, and is on design-tokens v0.23.0.
 
 ---
 
