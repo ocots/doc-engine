@@ -8,6 +8,7 @@ and its translation is in TRANSLATIONS under that same text.
 
 from __future__ import annotations
 
+import contextlib
 import subprocess
 import sys
 import time
@@ -41,6 +42,7 @@ TRANSLATIONS = {"fr": {
     "Done in {time}": "Terminé en {time}",
     "less than 1 s": "moins de 1 s",
     "Slides": "Transparents",
+    "To see the progress live: {command}": "Pour voir la progression en direct : {command}",
     "Submodules not at the pinned version: {names}":
         "Sous-modules décalés de la version épinglée : {names}",
     "To align them: git submodule update --init": "Pour les aligner : git submodule update --init",
@@ -54,6 +56,7 @@ TRANSLATIONS = {"fr": {
     "up to date ({time})": "à jour ({time})",
     "the browser shows the last good build": "le navigateur garde la dernière version correcte",
     "Stopped": "Arrêté",
+    "Interrupted": "Interrompu",
     "./build serve {name} stopped (port {port} freed)":
         "./build serve {name} arrêté (port {port} libéré)",
     "no ./build serve running in this checkout": "aucun ./build serve en cours dans ce dossier",
@@ -71,6 +74,7 @@ TRANSLATIONS = {"fr": {
     "Lean: downloading the compiled Mathlib (once)":
         "Lean : téléchargement de Mathlib compilée (une seule fois)",
     "Lean: checking the library…": "Lean : vérification de la bibliothèque…",
+    "Lean: reading the statements and the axioms…": "Lean : lecture des énoncés et des axiomes…",
     "Lean: {n} declarations checked": "Lean : {n} déclarations vérifiées",
     # notebooks and Python
     "stopped Quarto's Julia server, started in {path} (removed)":
@@ -152,6 +156,15 @@ class Report:
         line = f"{text:<42}  " + console.paint(f"{spent:>12}", "grey") if spent else text
         print(f"  {console.paint('✓', 'green')} {line}", flush=True)
 
+    @contextlib.contextmanager
+    def working(self, text: str, total: int | None = None):
+        """A long step, live on a terminal (console.progress); elsewhere, a line at its start."""
+        self._heading()
+        if text and not console.animated():
+            self.note(text)
+        with console.progress(text, total) as update:
+            yield update
+
     def note(self, text: str) -> None:
         """A line of less importance."""
         self._heading()
@@ -212,3 +225,10 @@ class Report:
         width = max((len(what) for what, _ in rows), default=0)
         for what, where in rows:
             print(f"  {what:<{width}}  {where}", flush=True)
+        self.advise()
+
+    def advise(self) -> None:
+        """On a terminal without rich: how to see the progress live."""
+        if console.terminal() and not console.animated():
+            console.muted("\n" + self.tr("To see the progress live: {command}",
+                                         command=console.install_rich()))

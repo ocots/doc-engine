@@ -89,7 +89,7 @@ git submodule update --init
 bin/test
 ```
 
-It needs Python 3.11 or later and Quarto; tests that need a missing tool (node, the Lean toolchain of `tests/lean`) are skipped, and nothing is installed. `bin/test --keep` leaves the host repository, to look at it or run its `./build`.
+It needs Python 3.11 or later and Quarto; the live progress of `./build` is tested when `rich` is installed; tests that need a missing tool (node, the Lean toolchain of `tests/lean`) are skipped, and nothing is installed. `bin/test --keep` leaves the host repository, to look at it or run its `./build`.
 
 These tests are not run again by the repositories that use the engine: `./build test` checks there what depends on the repository (its style sheets and Quarto files, its personal data, its languages, its computations and proofs).
 
