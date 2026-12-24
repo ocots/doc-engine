@@ -3,7 +3,7 @@
 
 Usage: tools/assembler/assemble.py [--edition dev|public] [--language <code>]
        [--output-dir <dir>] [--review]
-                                   [--lean out/internal/lean/status.json]
+                                   [--messages <file>] [--lean out/internal/lean/status.json]
 
 Reads content/, the views (its own and those of the engine) and the status of the Lean declarations, writes the assembly of
 this edition and language in out/internal/assembly/<edition>/<language>/ and the generated
@@ -14,6 +14,7 @@ the review build of the site.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import tomllib
@@ -90,16 +91,26 @@ def untranslated(tree, meta: dict, root: Path = ROOT) -> list[str]:
             if not (root / "content" / name).exists():
                 out.append(Warning_(f"{code}: content/{f['file']} is not translated "
                                     f"(content/{name}): given in {meta['language']}",
-                                    f.get("page")))
+                                    f.get("page"), code, f"content/{f['file']}"))
             if f.get("slides") and not (root / "content" / translated(f["slides"], code)).exists():
                 out.append(Warning_(f"{code}: content/{f['slides']} is not translated "
                                     f"(content/{translated(f['slides'], code)}): given in "
-                                    f"{meta['language']}", "slides.html"))
+                                    f"{meta['language']}", "slides.html", code,
+                                    f"content/{f['slides']}"))
         if (root / "content/journal.md").exists() and not (
                 root / "content" / translated("journal.md", code)).exists():
             out.append(Warning_(f"{code}: content/journal.md is not translated "
-                                f"(content/{translated('journal.md', code)})", "journal.html"))
+                                f"(content/{translated('journal.md', code)})", "journal.html",
+                                code, "content/journal.md"))
     return out
+
+
+def write_messages(path: Path, warnings: list[str], summary: str = "") -> None:
+    """What ./build says of this assembly: the warnings, and the summary once it is done."""
+    path.write_text(json.dumps({"summary": summary, "warnings": [
+        {"text": str(w), **({"untranslated": w.untranslated, "file": w.file}
+                            if getattr(w, "untranslated", None) else {})}
+        for w in warnings]}, ensure_ascii=False))
 
 
 def main(argv=None) -> int:
@@ -119,6 +130,9 @@ def main(argv=None) -> int:
                         help="where Quarto writes the site, in render/ (./build chooses it)")
     parser.add_argument("--review", action="store_true",
                         help="the review build of the site: its title says so")
+    parser.add_argument("--messages", type=Path, default=None,
+                        help="write the warnings and the summary in this JSON file instead of "
+                        "printing them (./build gives them once, at its end)")
     args = parser.parse_args(argv)
     root = args.root.resolve()
     args.lean = args.lean or root / "out/internal/lean/status.json"
@@ -209,8 +223,11 @@ def main(argv=None) -> int:
                                                   decisions.get("site"),
                                                   meta.get("repository", ""),
                                                   meta["language"], meta["original-language"])
-    for w in warnings:
-        console.warning(f"{w}")
+    if args.messages:
+        write_messages(args.messages, warnings)
+    else:
+        for w in warnings:
+            console.warning(f"{w}")
     for e in errors:
         console.error(f"{e}")
     if errors:
@@ -240,7 +257,10 @@ def main(argv=None) -> int:
            f"{len(tree.entries)} labels, {len(views)} views, {len(warnings)} warnings"
            + (f"; {status.label.lower()}{' ' + status.version if status.version else ''}"
               if status else ""))
-    (console.warning if warnings else console.ok)(msg)
+    if args.messages:
+        write_messages(args.messages, warnings, msg)
+    else:
+        console.ok(msg)
     return 0
 
 

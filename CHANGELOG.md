@@ -4,6 +4,20 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Changed
+
+- **Visible change**: `./build` says what it builds, in which language, and ends with the time spent and where the results are. Each warning is given once, at the end, the missing translations together; `./build serve` then gives only the new ones. The messages are in the language of the document (`report.py`: French and English; English otherwise); the errors and the help stay in English. For ocourses/demo-course.dev#206.
+- The internal steps (style, numbering, assemblies, each page) are shown only with `--verbose`, or when one of them fails.
+
+### Added
+
+- `./build` warns when submodules are not at the commit that the repository pins, usually after a `git pull`, and gives the command that aligns them. It changes nothing and does not stop.
+- `assemble.py --messages <file>`: its warnings and its summary in JSON instead of on the terminal.
+
+---
+
 ## v0.8.0 — 2026-12-24
 
 ### Fixed

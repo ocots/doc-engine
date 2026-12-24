@@ -655,8 +655,7 @@ class TestEchecs(unittest.TestCase):
                             "import sys\n"
                             f"sys.path.insert(0, {str(tools)!r})\n"
                             "import console\n"
-                            "console.warning('relais de test')\n"
-                            "console.ok('assembled dev: relais de test')\n")
+                            "console.error('relais de test')\n")
             fake.chmod(0o755)
             missing_lean = tmp / "pas-de-lean"
             runner = (
@@ -697,8 +696,7 @@ class TestEchecs(unittest.TestCase):
             status = proc.wait(timeout=5)
             output = b"".join(chunks).decode(errors="replace")
         self.assertEqual(status, 0, output)
-        self.assertIn("\x1b[33mWARNING: relais de test\x1b[0m", output)
-        self.assertIn("\x1b[32massembled dev: relais de test\x1b[0m", output)
+        self.assertIn("\x1b[1m\x1b[31mERROR: relais de test\x1b[0m", output)
 
 
 class TestSettings(unittest.TestCase):

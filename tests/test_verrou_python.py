@@ -175,7 +175,8 @@ class TestArchive(Verrou):
             (render / build.SCRATCH / f"{name}.ipynb").write_text('{"cells": []}')
         (self.root / "content/macros.tex").write_text("")
         with (mock.patch.object(build, "RENDER", render),
-              mock.patch.object(build, "assemble"), mock.patch.object(build, "quarto_julia"),
+              mock.patch.object(build, "part"), mock.patch.object(build, "assemble"),
+              mock.patch.object(build, "quarto_julia"),
               mock.patch.object(build, "quarto_env", return_value={}),
               mock.patch.object(build, "documents", return_value=[doc]),
               mock.patch.object(build, "tp_dir", return_value=self.root / "out"),

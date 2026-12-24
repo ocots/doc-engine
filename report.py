@@ -1,0 +1,214 @@
+"""What ./build tells its user: what is being built, in which language, the warnings (each
+once, grouped at the end), and where the results are.
+
+The messages are in the language of the document (content/metadata.toml), in English when
+there is no translation here. A message is written in English where it is used, `tr("...")`,
+and its translation is in TRANSLATIONS under that same text.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import console
+
+LANGUAGES = {"en": {"en": "English", "fr": "French"},
+             "fr": {"en": "anglais", "fr": "français"}}
+
+TRANSLATIONS = {"fr": {
+    # the parts of a build
+    "PDF": "PDF",
+    "PDF, teachers' edition": "PDF, édition enseignant",
+    "Notebooks": "TP",
+    "Notebooks, teachers' edition": "TP, édition enseignant",
+    "Public site": "Site public",
+    "Review site": "Site de relecture",
+    "Checks": "Vérifications",
+    "{todo} of {total} pages to render": "{todo} pages à refaire sur {total}",
+    "{n} pages rendered": "{n} pages refaites",
+    "1 page rendered: {name}": "1 page refaite : {name}",
+    "1 page, up to date": "1 page, à jour",
+    "{total} pages, all up to date": "{total} pages, toutes à jour",
+    "no PDF yet for its link: ./build pdf": "pas encore de PDF à lier : ./build pdf",
+    "figure {name}": "figure {name}",
+    # the end of a build
+    "1 warning": "1 avertissement",
+    "{n} warnings": "{n} avertissements",
+    "Not translated into {language}:": "Sans traduction en {language} :",
+    "Done in {time}": "Terminé en {time}",
+    "less than 1 s": "moins de 1 s",
+    "Slides": "Transparents",
+    "Submodules not at the pinned version: {names}":
+        "Sous-modules décalés de la version épinglée : {names}",
+    "To align them: git submodule update --init": "Pour les aligner : git submodule update --init",
+    # serve and stop
+    "the review build": "Site de relecture",
+    "the site as published": "Site public",
+    "{what} · {url} · Ctrl-C to stop": "{what} · {url} · Ctrl-C pour arrêter",
+    "port {port} is in use (another ./build serve still running?): port {other} instead":
+        "le port {port} est pris (un autre ./build serve tourne encore ?) : port {other} à la place",
+    "changed: {files}": "modifié : {files}",
+    "up to date ({time})": "à jour ({time})",
+    "the browser shows the last good build": "le navigateur garde la dernière version correcte",
+    "Stopped": "Arrêté",
+    "./build serve {name} stopped (port {port} freed)":
+        "./build serve {name} arrêté (port {port} libéré)",
+    "no ./build serve running in this checkout": "aucun ./build serve en cours dans ce dossier",
+    # test
+    "style": "style",
+    "every language assembled": "assemblage de chaque langue",
+    "personal data": "données personnelles",
+    "All checks passed: {names}": "Tout est vérifié : {names}",
+    # lean
+    "Lean: off in build.toml ([steps] lean)": "Lean : désactivé dans build.toml ([steps] lean)",
+    "Lean: removing the copy of the packages of this checkout (shared: {path})":
+        "Lean : suppression de la copie des paquets de ce dossier (partagés : {path})",
+    "Lean: the packages of this checkout become the shared ones: {path}":
+        "Lean : les paquets de ce dossier deviennent les paquets partagés : {path}",
+    "Lean: downloading the compiled Mathlib (once)":
+        "Lean : téléchargement de Mathlib compilée (une seule fois)",
+    "Lean: checking the library…": "Lean : vérification de la bibliothèque…",
+    "Lean: {n} declarations checked": "Lean : {n} déclarations vérifiées",
+    # notebooks and Python
+    "stopped Quarto's Julia server, started in {path} (removed)":
+        "serveur Julia de Quarto arrêté, lancé dans {path} (supprimé)",
+    "no practical work with a pyproject.toml": "aucun TP avec un pyproject.toml",
+    "Python: creating the environment {name} ({packages})":
+        "Python : création de l'environnement {name} ({packages})",
+    # data, clean, prune
+    "Julia is off in build.toml ([steps] julia)": "Julia est désactivé dans build.toml ([steps] julia)",
+    "no experiments (code/experiments)": "aucune expérience (code/experiments)",
+    "experiment: {name}": "expérience : {name}",
+    "out/, the built sites and the generated pages removed":
+        "out/, les sites construits et les pages générées sont supprimés",
+    "no shared Lean packages": "aucun paquet Lean partagé",
+    "no shared Python environments": "aucun environnement Python partagé",
+    "{name}  {size} GB, unused for {days} days": "{name}  {size} Go, inutilisé depuis {days} jours",
+    "removed": "supprimé",
+    "would be removed": "serait supprimé",
+}}
+
+
+def drifted(root: Path) -> list[str]:
+    """The submodules whose checkout is not at the commit that the repository pins, usually
+    after a `git pull`. Empty outside git."""
+    try:
+        r = subprocess.run(["git", "submodule", "status"], cwd=root, capture_output=True,
+                           text=True, check=False)
+    except OSError:
+        return []
+    return [line[1:].split()[1] for line in r.stdout.splitlines() if line.startswith("+")]
+
+
+class Report:
+    """The messages of one command."""
+
+    def __init__(self, language: str = "en", verbose: bool = False):
+        self.language = language
+        self.verbose = verbose
+        self.compact = False        # serve: say nothing of a site that is already up to date
+        self.heading: str | None = None  # printed with the first line under it
+        self.warnings: list[dict] = []
+        self.shown: list[dict] = []      # the warnings already given
+        self.started = time.time()
+
+    def tr(self, text: str, **values) -> str:
+        return TRANSLATIONS.get(self.language, {}).get(text, text).format(**values)
+
+    def language_name(self, code: str) -> str:
+        return LANGUAGES.get(self.language, LANGUAGES["en"]).get(code, code)
+
+    def duration(self, seconds: float) -> str:
+        seconds = round(seconds)
+        if seconds < 1:
+            return self.tr("less than 1 s")
+        return f"{seconds // 60} min {seconds % 60:02d} s" if seconds >= 60 else f"{seconds} s"
+
+    def restart(self) -> None:
+        """A new build in the same command (serve): only its new warnings are given."""
+        self.warnings = []
+        self.started = time.time()
+
+    # ------------------------------------------------ the parts
+
+    def part(self, title: str, language: str | None = None) -> None:
+        """What is built now; `language`, a code, when there are several."""
+        self.heading = self.tr(title) + (f" · {self.language_name(language)}" if language else "")
+        if not self.compact:
+            self._heading()
+
+    def _heading(self) -> None:
+        if self.heading:
+            console.step(f"\n{self.heading}")
+            self.heading = None
+
+    def result(self, text: str, seconds: float | None = None) -> None:
+        """Something is built (or checked)."""
+        self._heading()
+        spent = "" if seconds is None else self.duration(seconds)
+        line = f"{text:<42}  " + console.paint(f"{spent:>12}", "grey") if spent else text
+        print(f"  {console.paint('✓', 'green')} {line}", flush=True)
+
+    def note(self, text: str) -> None:
+        """A line of less importance."""
+        self._heading()
+        console.muted(f"  {text}")
+
+    def detail(self, text: str) -> None:
+        """Only with --verbose."""
+        if self.verbose:
+            self.note(text)
+
+    # ------------------------------------------------ the warnings
+
+    def drift(self, root: Path) -> None:
+        names = drifted(root)
+        if names:
+            console.warning("⚠ " + self.tr("Submodules not at the pinned version: {names}",
+                                           names=", ".join(names)), prefix=False)
+            console.warning("  " + self.tr("To align them: git submodule update --init"),
+                            prefix=False)
+
+    def warn(self, warnings: list[dict]) -> None:
+        """Keep the warnings of an assembly: {text}, and for a group {untranslated, file}."""
+        for w in warnings:
+            if w not in self.warnings:
+                self.warnings.append(w)
+
+    def give_warnings(self, stopped: bool = False) -> None:
+        """The warnings not given yet, each once, those of a same kind together. A build that
+        stopped may not have found them all: those given before stay known."""
+        new = [w for w in self.warnings if w not in self.shown]
+        self.shown = (self.shown if stopped else []) + (new if stopped else self.warnings)
+        if not new:
+            return
+        def line(text):
+            console.warning(text, prefix=False)
+        sys.stdout.flush()
+        line("\n⚠ " + (self.tr("1 warning") if len(new) == 1
+                       else self.tr("{n} warnings", n=len(new))))
+        codes = dict.fromkeys(w["untranslated"] for w in new if w.get("untranslated"))
+        for code in codes:
+            line("  " + self.tr("Not translated into {language}:",
+                                language=self.language_name(code)))
+            for w in new:
+                if w.get("untranslated") == code:
+                    line(f"    {w['file']}")
+        for w in new:
+            if not w.get("untranslated"):
+                line(f"  {w['text']}")
+
+    # ------------------------------------------------ the end
+
+    def done(self, results: list[tuple[str, str]]) -> None:
+        """The end of a build: its warnings, its time, and where to find each result."""
+        self.give_warnings()
+        console.ok("\n✓ " + self.tr("Done in {time}",
+                                    time=self.duration(time.time() - self.started)))
+        rows = [(self.tr(what), where) for what, where in results]
+        width = max((len(what) for what, _ in rows), default=0)
+        for what, where in rows:
+            print(f"  {what:<{width}}  {where}", flush=True)
