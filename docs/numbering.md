@@ -144,7 +144,8 @@ Dans l'ordre du cours : les parties et leurs chapitres, puis les TD, les TP et l
 | `activities[].summary` | texte | son résumé |
 | `activities[].page` | texte | sa page du site |
 | `activities[].image` | texte | sa vignette |
-| `activities[].url` | texte, facultatif | son adresse complète, pour le PDF ; absente si `metadata.toml` n'a pas `site` |
+| `activities[].short` | texte, facultatif | son adresse courte : `a/<short>/`, une page qui renvoie à l'activité |
+| `activities[].url` | texte, facultatif | son adresse complète (la courte quand il y a `short`), pour le PDF ; absente si `metadata.toml` n'a pas `site` |
 
 ## Changer le format
 

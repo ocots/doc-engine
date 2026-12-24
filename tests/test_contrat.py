@@ -119,6 +119,7 @@ Une phrase avant l'exercice.""")
 name = "atelier"
 about = "def:objet"
 type = "manipulate"
+short = "reglage"
 minutes = 5
 title = { fr = "L'atelier", en = "The workshop" }
 summary = { fr = "On règle.", en = "Try it." }

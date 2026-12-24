@@ -26,6 +26,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from . import contribute, home
+from . import activities
 from .resources import Resources, index_entries
 from .status import Status
 from .tree import DOCUMENTS, AssemblyError, Tree
@@ -538,10 +539,13 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
         (render / "generated").mkdir(exist_ok=True)
         shutil.copyfile(source, render / "generated" / f"logo{source.suffix}")
         logo = f"generated/logo{source.suffix}"
+    short = activities.redirects(shared.activity_list, render)
     (render / "_quarto-generated.yml").write_text(
         GENERATED
         + f"project:\n  output-dir: {output_dir}\n  render:\n"
         + "".join(f"    - {p}\n" for p in pages)
+        # added to the resources of the course's _quarto.yml
+        + (f"  resources:\n    - /{activities.SHORT}/\n" if short else "")
         + f"lang: {language}\n"
         # the author in every page, as <meta name="author"> (the footer of ocots-style reads
         # it); author-meta and not author, which Quarto would also show under each title

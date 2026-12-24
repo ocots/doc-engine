@@ -66,7 +66,8 @@ class TestActivities(unittest.TestCase):
     def test_the_pdf_has_a_footnote_at_the_end_of_the_paragraph_before(self):
         tex = render(self.assembled(), "poly.qmd", "latex")
         self.assertRegex(tex, r"Une phrase avant l'exercice\.\\footnote\{À faire sur le site : "
-                              r"L'atelier \\& co,\s+\\url\{" + URL + r"\}\.\}")
+                              r"L'atelier \\& co\.\\\\ \\href\{" + URL + r"\}"
+                              r"\{\\nolinkurl\{exemple\.org/cours/activites/atelier\.html\}\}\}")
         self.assertNotIn("On peut essayer", tex)
         self.assertNotIn("activite-corps", tex)
 

@@ -353,9 +353,10 @@
    "minutes": 5,
    "title": "L'atelier",
    "summary": "On règle.",
+   "short": "reglage",
    "page": "activites/atelier.html",
    "image": "activites/atelier.svg",
-   "url": "https://exemple.org/cours/activites/atelier.html"
+   "url": "https://exemple.org/cours/a/reglage"
   }
  ],
  "index": [

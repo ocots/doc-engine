@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace as Obj
 
-from assembler.activities import ActivityError, load, markdown, unknown
+from assembler.activities import ActivityError, load, markdown, numbering, redirects, unknown
 from assembler.lang import words
 
 ONE = '''
@@ -98,6 +98,37 @@ class TestActivities(unittest.TestCase):
     def test_a_missing_page_is_refused(self):
         with self.assertRaisesRegex(ActivityError, "no file render/activites/game.html"):
             load(self.course(ONE, files=()), "fr")
+
+    def test_the_short_address_is_the_one_printed(self):
+        root = self.course(ONE + 'short = "play-it"\n')
+        meta = {"site": "https://example.org/c/", "language": "fr"}
+        one, = numbering(load(root, "fr"), tree(), meta)
+        self.assertEqual(one["url"], "https://example.org/c/a/play-it")
+        self.assertEqual(one["page"], "activites/game.html")
+        plain, = numbering(load(self.course(ONE), "fr"), tree(), meta)
+        self.assertEqual(plain["url"], "https://example.org/c/activites/game.html")
+
+    def test_the_redirect_pages(self):
+        root = self.course(ONE + 'short = "play-it"\n')
+        render = root / "render"
+        own = render / "a/kept/index.html"  # written by hand: never removed
+        own.parent.mkdir(parents=True)
+        own.write_text("mine")
+        self.assertTrue(redirects(load(root, "fr"), render))
+        page = render / "a/play-it/index.html"
+        self.assertIn('url=../../activites/game.html"', page.read_text())
+        self.assertFalse(redirects(load(self.course(ONE), "fr"), render))
+        self.assertFalse(page.parent.exists())
+        self.assertEqual(own.read_text(), "mine")
+
+    def test_a_short_address_is_refused(self):
+        for bad, message in [
+            (ONE + 'short = "Play it"\n', "lower-case"),
+            (ONE + 'short = "../x"\n', "lower-case"),
+            (TWO.replace("minutes = ", 'short = "same"\nminutes = '), "already used"),
+        ]:
+            with self.subTest(bad), self.assertRaisesRegex(ActivityError, message):
+                load(self.course(bad), "fr")
 
     def test_unknown_statement(self):
         activities = load(self.course(ONE.replace("def:b", "def:zzz")), "fr")
