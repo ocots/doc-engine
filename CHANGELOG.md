@@ -4,6 +4,19 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Changed
+
+- **Visible change** (PDF): a reference with a name is one link, name and number (« Théorème 1.3.1 », « page 9 »), as on the site. Headings are unchanged.
+- **Visible change** (PDF): the footnote of an activity gives its address on a line of its own, without `https://`, instead of cutting it in the middle of a sentence.
+
+### Added
+
+- `short` in `content/activities.toml` (optional): the PDF prints `<site>/a/<short>`, a page that the assembler writes in `render/a/` and that sends to the activity. A course adds `render/a/` to its `.gitignore`.
+
+---
+
 ## v0.11.0 — 2026-12-24
 
 ### Added

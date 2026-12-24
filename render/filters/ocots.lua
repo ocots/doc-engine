@@ -115,6 +115,12 @@ local function wrap(open, items, close)
   return out
 end
 
+-- A reference in LaTeX: the name and the number are one link, as on the site.
+local function named_ref(name, label)
+  return "\\hyperref[" .. label .. "]{" .. name .. "~\\ref*{" .. label .. "}}"
+end
+
+
 local function concat(...)
   local out = pandoc.List()
   for _, l in ipairs({ ... }) do out:extend(l) end
@@ -251,7 +257,7 @@ local function Cite(cite)
     if n then
       -- an exercise this tutorial includes: its number here
       if is_latex then
-        out:insert(latex(r.name .. "~\\ref{" .. c.id .. "}"))
+        out:insert(latex(named_ref(r.name, c.id)))
       else
         out:insert(pandoc.Link(r.name .. " " .. string.format("%d", n), "#" .. c.id, "",
                                { class = "ocots-ref" }))
@@ -270,7 +276,7 @@ local function Cite(cite)
       if r.kind == "equation" then
         out:insert(latex("\\eqref{" .. c.id .. "}"))
       else
-        out:insert(latex(r.name .. "~\\ref{" .. c.id .. "}"))
+        out:insert(latex(named_ref(r.name, c.id)))
       end
     elseif omitted(c.id) and view ~= "slides" then
       out:insert(pandoc.Span(ref_text(r), { class = "ocots-ref-omitted",
@@ -619,7 +625,7 @@ local function render_proof(label, variants, d)
       local body = qed_here(pandoc.List(variants[d.variants[1]]))
       if d.appendix then
         body:insert(pandoc.Para({ pandoc.Str(S["proof-in-appendix"]), pandoc.Space(),
-          latex(S.appendix .. "~\\ref{app:" .. label .. "}"), pandoc.Str(".") }))
+          latex(named_ref(S.appendix, "app:" .. label)), pandoc.Str(".") }))
       end
       out:extend(wrap(latexb("\\begin{proof}[" .. S.proof .. "]"), body, latexb("\\end{proof}")))
     end
@@ -1304,7 +1310,7 @@ local function quiz_about(div)
   local e = label and entries[label]
   if not e then return nil end
   local target = is_html and pandoc.Link(ref_text(e), ref_href(label, e), "", { class = "ocots-ref" })
-    or latex(e.name .. "~\\ref{" .. label .. "}")
+    or latex(named_ref(e.name, label))
   return pandoc.Para({ pandoc.Str(S["quiz-again"]), pandoc.Space(), target, pandoc.Str(".") })
 end
 
@@ -1343,15 +1349,18 @@ local function quiz_latex(div)
   local n = #quiz_answers + 1
   local name = S.quiz .. " " .. n
   local function mark(what) return latex("\\phantomsection\\label{ocots-" .. what .. "-" .. n .. "}") end
-  local function page(what) return latex("~\\pageref{ocots-" .. what .. "-" .. n .. "}") end
+  local function page(what)
+    local target = "ocots-" .. what .. "-" .. n
+    return latex("\\hyperref[" .. target .. "]{" .. S["quiz-page"] .. "~\\pageref*{" .. target .. "}}")
+  end
   local out = lead_words({ mark("quiz"), pandoc.Str(point_after(name)) }, asked)
   if several(choices) then out:insert(pandoc.Para({ pandoc.Emph(S["quiz-several"]) })) end
   out:insert(pandoc.BulletList(choices:map(function(c)
     return { pandoc.Plain(concat({ pandoc.Str("☐"), pandoc.Space() }, c.text)) }
   end)))
   out:insert(pandoc.Para({ latex("\\hspace*{\\fill}{\\small "), pandoc.Str(S.answer:gsub("%s*:$", "")),
-                           pandoc.Space(), pandoc.Str(S["quiz-page"]), page("answer"), latex(".}") }))
-  local text = lead_words({ mark("answer"), pandoc.Str(name .. ", " .. S["quiz-page"]), page("quiz"),
+                           pandoc.Space(), page("answer"), latex(".}") }))
+  local text = lead_words({ mark("answer"), pandoc.Str(name .. ","), pandoc.Space(), page("quiz"),
                             pandoc.Str(".") }, answer)
   text:insert(pandoc.BulletList(choices:map(function(c)
     local tick = pandoc.List({ pandoc.Str(c.right and "☒" or "☐"), pandoc.Space() })
@@ -1574,8 +1583,8 @@ local function lean_appendix_blocks()
     mark = "`\\ocotsleanmark{app:lean}`{=latex}", axioms = code_list(lean_setting.axioms) })))
   for _, a in ipairs(lean_appendix) do
     local r = entries[a.label]
-    local line = pandoc.List({ latex("\\medskip\\noindent\\textbf{" .. r.name .. "~\\ref{" .. a.label
-                                     .. "}}\\label{lean:" .. a.label .. "}\\quad ") })
+    local line = pandoc.List({ latex("\\medskip\\noindent\\textbf{" .. named_ref(r.name, a.label)
+                                     .. "}\\label{lean:" .. a.label .. "}\\quad ") })
     for i, d in ipairs(a.lean.declarations) do
       if i > 1 then line:insert(pandoc.Str("; ")) end
       -- the file, below the directory given in the introduction when it is there
@@ -1990,8 +1999,8 @@ local function title_inlines(title)
   return out
 end
 
--- « À faire sur le site : Atelier ε–N, https://… » ; on paper the address is printed, on a
--- slide the title is the link.
+-- « À faire sur le site : Atelier ε–N. » ; on paper the address follows on a line of its own,
+-- without its scheme, on a slide the title is the link.
 local function activity_note(list, printed)
   local out = pandoc.List({ pandoc.Str(S["activity-note"]), pandoc.Space() })
   for i, a in ipairs(list) do
@@ -2000,7 +2009,11 @@ local function activity_note(list, printed)
     local address = is_html and a.page or a.url
     if printed or not address then
       out:extend(title)
-      if address then out:extend({ pandoc.Str(","), pandoc.Space(), pandoc.Link(address, address) }) end
+      if address then
+        out:extend({ pandoc.Str("."), pandoc.LineBreak(),
+                     latex("\\href{" .. address .. "}{\\nolinkurl{" .. address:gsub("^https?://", "") .. "}}") })
+        return out
+      end
     else
       out:insert(pandoc.Link(title, address, "", is_html and { target = "_blank" } or {}))
     end

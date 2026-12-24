@@ -128,7 +128,8 @@ class TestPoly(unittest.TestCase):
                       self.tex)
 
     def test_les_renvois(self):
-        self.assertIn("Définition~\\ref{def:objet}", self.tex)
+        # le nom et le numéro font un seul lien
+        self.assertIn("\\hyperref[def:objet]{Définition~\\ref*{def:objet}}", self.tex)
 
     def test_qedhere_quand_la_preuve_finit_par_une_equation(self):
         # régression : le symbole de fin de preuve passait seul sur sa ligne
