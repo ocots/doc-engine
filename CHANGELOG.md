@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Changed
+
+- When a command run by `./build` fails, the output shown is always limited (25 lines, 60 for the checks of the style and of the numbering), and when that cuts it, all of it is in `out/internal/failed.log`: no need to run the build again to read the rest. The colour codes of Quarto no longer appear outside a terminal. For ocourses/demo-course.dev#203.
+
+---
+
 ## v0.9.0 — 2026-12-24
 
 ### Changed
