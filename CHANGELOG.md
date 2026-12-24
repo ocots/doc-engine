@@ -4,7 +4,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
-## Unreleased
+## v0.9.0 — 2026-12-24
 
 ### Changed
 
@@ -14,7 +14,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ### Added
 
-- The long steps of `./build` are followed live on a terminal: what is being built, how far it is and since when, on one line that is then replaced by the result. It needs the Python package `rich`, which stays optional: without it the output is the same as in a file or a CI, and `./build` ends with the command that installs it. For ocourses/demo-course.dev#206.
+- The long steps of `./build` are followed live on a terminal: what is being built, how far it is and since when, on one line that is then replaced by the result. It needs the Python package `rich`, which stays optional: without it the output is the same as in a file or a CI, and `./build`, on a terminal, ends with the command that installs it. For ocourses/demo-course.dev#206.
 - `./build` warns when submodules are not at the commit that the repository pins, usually after a `git pull`, and gives the command that aligns them. It changes nothing and does not stop.
 - `assemble.py --messages <file>`: its warnings and its summary in JSON instead of on the terminal.
 
