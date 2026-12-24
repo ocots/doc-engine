@@ -90,10 +90,14 @@ class Warning_(str):
     """A warning, with the page it concerns (None: the whole publication)."""
 
     page: str | None
+    # a file without its translation: the language and the file, for ./build to group them
+    untranslated: str | None
+    file: str | None
 
-    def __new__(cls, text: str, page: str | None = None):
+    def __new__(cls, text: str, page: str | None = None, untranslated: str | None = None,
+                file: str | None = None):
         w = str.__new__(cls, text)
-        w.page = page
+        w.page, w.untranslated, w.file = page, untranslated, file
         return w
 
 

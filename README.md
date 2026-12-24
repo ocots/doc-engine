@@ -71,7 +71,7 @@ The message that invites the readers to contribute is generated as soon as `cont
 
 | Here | What it is |
 |---|---|
-| `build.py`, `settings.py`, `assembler/`, `console.py`, `check_numbering.py`, `search_index.py`, `publish.py`, `reproduce.py`, `tikz2svg.sh` | the commands and the assembler |
+| `build.py`, `settings.py`, `assembler/`, `report.py`, `console.py`, `check_numbering.py`, `search_index.py`, `publish.py`, `reproduce.py`, `tikz2svg.sh` | the commands and the assembler |
 | `render/` | the pandoc filter, the LaTeX templates, the scripts of the pages |
 | `lean/query.lean` | the status of the declarations of a Lean library, for `./build lean` |
 | `views/` | the default views |

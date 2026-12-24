@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import console
+import report
 import search_index
 import settings
 from assembler import quarto  # search_index puts the assembler on the path
@@ -67,7 +68,7 @@ def stop_stale_julia_server() -> None:
             cwd = next((l[1:] for l in out.splitlines() if l.startswith("n")), "")
         if cwd and (cwd.endswith(" (deleted)") or not Path(cwd).exists()):
             subprocess.run(["kill", pid], check=False)
-            say(f"tp: stopped Quarto's Julia server, started in {cwd} (removed)")
+            say(tr("stopped Quarto's Julia server, started in {path} (removed)", path=cwd))
 
 
 def quarto_julia() -> None:
@@ -159,6 +160,13 @@ class Site:
 # Where Quarto writes the PDFs and notebooks, before ./build copies them into out/.
 SCRATCH = "_build"
 
+# What this command says; main() gives it the language of the document.
+REPORT = report.Report()
+
+
+def tr(text: str, **values) -> str:
+    return REPORT.tr(text, **values)
+
 
 class BuildError(Exception):
     pass
@@ -229,8 +237,9 @@ def say_ok(msg: str):
     console.ok(msg)
 
 
-def run(cmd: list[str], cwd: Path = ROOT, quiet: bool = True, env: dict | None = None) -> None:
-    """Run a command; on failure, show the end of its output and stop. Quarto is run again when it
+def run(cmd: list[str], cwd: Path = ROOT, quiet: bool = True, env: dict | None = None,
+        tail: int | None = 25) -> None:
+    """Run a command; on failure, show the end of its output (`tail` lines, None: all) and stop. Quarto is run again when it
     crashes (assembler/quarto.py)."""
     def once() -> subprocess.CompletedProcess:
         return subprocess.run(cmd, cwd=cwd, env={**ENV, **(env or {})}, text=True,
@@ -239,11 +248,17 @@ def run(cmd: list[str], cwd: Path = ROOT, quiet: bool = True, env: dict | None =
     r = quarto.again(once, console.warning) if cmd[0] == "quarto" else once()
     if r.returncode != 0:
         if quiet and r.stdout:
-            tail = "\n".join(r.stdout.rstrip().splitlines()[-25:])
+            lines = r.stdout.rstrip().splitlines()
+            shown = lines if tail is None else lines[-tail:]
             console.rule(stream=sys.stderr)
-            console.muted(tail, stream=sys.stderr)
+            console.muted("\n".join(shown), stream=sys.stderr)
             console.rule(stream=sys.stderr)
         raise BuildError(f"failed: {' '.join(cmd)}")
+
+
+def run_detail(cmd: list[str]) -> None:
+    """Run a tool whose output matters only when it fails, and then all of it; --verbose shows it."""
+    run(cmd, quiet=not REPORT.verbose, tail=None)
 
 
 # ---------------------------------------------------------------- steps
@@ -271,10 +286,10 @@ def theme() -> None:
         raise BuildError("render/ocots-style is missing: git submodule update --init")
     own = style_tokens(tomllib.loads((ROOT / "content/metadata.toml").read_text()))
     cmd = [sys.executable, str(STYLE / "bin/ocots-style")]
-    run(cmd + ["build", *own], quiet=False)
-    run(cmd + ["lint", *own, "--root", str(ROOT), *STYLE_LINT], quiet=False)
-    run(cmd + ["styleguide", *own, "render/style.qmd", "--note",
-               "This page is in the review build only."], quiet=False)
+    run_detail(cmd + ["build", *own])
+    run_detail(cmd + ["lint", *own, "--root", str(ROOT), *STYLE_LINT])
+    run_detail(cmd + ["styleguide", *own, "render/style.qmd", "--note",
+                      "This page is in the review build only."])
 
 
 def style_tokens(meta: dict) -> list[str]:
@@ -306,11 +321,20 @@ def assemble(edition: str, language: str | None = None, output: str = SCRATCH,
         _themed = True
     lean_status()
     assembly = assembly_dir(edition, language)
+    messages = INTERNAL / "messages.json"  # its warnings, given once at the end of the build
+    messages.parent.mkdir(parents=True, exist_ok=True)
+    messages.unlink(missing_ok=True)
     r = subprocess.run([sys.executable, "tools/assembler/assemble.py", "--edition", edition,
+                        "--messages", str(messages),
                         *(["--language", language] if language else []),
                         "--assembly-dir", str(assembly),
                         "--output-dir", output, *(["--review"] if review else [])],
                        cwd=ROOT, check=False)
+    if messages.exists():
+        said = json.loads(messages.read_text())
+        REPORT.warn(said["warnings"])
+        if said["summary"]:
+            REPORT.detail(said["summary"])
     if r.returncode != 0:
         raise BuildError("the assembler stopped (see the errors above)")
     return assembly
@@ -356,10 +380,12 @@ def share_lean_packages() -> None:
         shared.parent.mkdir(parents=True, exist_ok=True)
         if packages.exists():
             if shared.exists():
-                step(f"lean: removing the copy of the packages of this checkout (shared: {shared})")
+                step(tr("Lean: removing the copy of the packages of this checkout (shared: {path})",
+                        path=shared))
                 shutil.rmtree(packages)
             else:
-                step(f"lean: the packages of this checkout become the shared ones: {shared}")
+                step(tr("Lean: the packages of this checkout become the shared ones: {path}",
+                        path=shared))
                 shutil.move(str(packages), str(shared))
         shared.mkdir(exist_ok=True)
         packages.parent.mkdir(exist_ok=True)
@@ -370,9 +396,10 @@ def share_lean_packages() -> None:
 def prune(days: int = 60, dry_run: bool = False) -> None:
     """Remove the folders of the stores (Lean packages, Python environments) not used for
     DAYS days (a later build creates or downloads them again)."""
-    for label, store in (("Lean packages", LEAN_STORE), ("Python environments", PYTHON_STORE)):
+    for none, store in ((tr("no shared Lean packages"), LEAN_STORE),
+                        (tr("no shared Python environments"), PYTHON_STORE)):
         if not store.exists():
-            say(f"prune: no shared {label}")
+            say(none)
             continue
         for d in sorted(store.iterdir()):
             used = d / ".used"
@@ -381,8 +408,9 @@ def prune(days: int = 60, dry_run: bool = False) -> None:
             size = sum(f.stat().st_size for f in d.rglob("*")
                        if f.is_file() and not f.is_symlink()) / 2**30
             old = age > days
-            say(f"prune: {d.name}  {size:.2f} GB, unused for {age:.0f} days"
-                + (" -> removed" if old and not dry_run else " -> would be removed" if old else ""))
+            say(tr("{name}  {size} GB, unused for {days} days", name=d.name, size=f"{size:.2f}",
+                   days=f"{age:.0f}")
+                + (f" -> {tr('would be removed') if dry_run else tr('removed')}" if old else ""))
             if old and not dry_run:
                 shutil.rmtree(d)
 
@@ -406,7 +434,7 @@ def lean_status(force: bool = False) -> None:
     """
     if not build_settings().lean:
         if force:
-            say("lean: off in build.toml ([steps] lean)")
+            say(tr("Lean: off in build.toml ([steps] lean)"))
         return
     share_lean_packages()
     fp = fingerprint(lean_sources())
@@ -418,8 +446,9 @@ def lean_status(force: bool = False) -> None:
     manifest = json.loads((LEAN / "lake-manifest.json").read_text())
     needs_mathlib = any(p["name"] == "mathlib" for p in manifest["packages"])
     if needs_mathlib and not (LEAN / ".lake/packages/mathlib/.lake/build").exists():
-        step("lean: downloading the compiled Mathlib (once)")
+        step(tr("Lean: downloading the compiled Mathlib (once)"))
         run(["lake", "exe", "cache", "get"], cwd=LEAN, quiet=False)
+    REPORT.note(tr("Lean: checking the library…"))
     run(["lake", "build"], cwd=LEAN)
     lakefile = tomllib.loads((LEAN / "lakefile.toml").read_text())
     roots = [r for lib in lakefile.get("lean_lib", [])
@@ -454,8 +483,8 @@ def lean_status(force: bool = False) -> None:
     LEAN_STATUS.write_text(json.dumps({
         "fingerprint": fp, "toolchain": (LEAN / "lean-toolchain").read_text().strip(),
         "mathlib": mathlib, "declarations": decls}, indent=1, ensure_ascii=False))
-    step(f"lean: {len(decls)} declarations checked in {time.time() - t:.0f} s "
-        f"-> {LEAN_STATUS.relative_to(ROOT)}")
+    REPORT.result(tr("Lean: {n} declarations checked", n=len(decls)), time.time() - t)
+    REPORT.detail(str(LEAN_STATUS.relative_to(ROOT)))
 
 
 # Les figures du site sont agrandies d'autant (tools/tikz2svg.sh) : leur texte garde, relativement
@@ -488,12 +517,18 @@ def figures() -> None:
         svg = out / f"{tex.stem}.svg"
         if not svg.exists() or svg.stat().st_mtime < max(tex.stat().st_mtime, newest_shared):
             run(["tools/tikz2svg.sh", str(tex), str(svg), width, str(FIGURE_SCALE)])
-            step(f"figure: {svg.relative_to(ROOT)}")
+            REPORT.result(tr("figure {name}", name=tex.stem))
     (out / "data").mkdir(parents=True, exist_ok=True)
     for csv in (ROOT / "data").glob("*.csv"):
         target = out / "data" / csv.name
         if not target.exists() or target.read_bytes() != csv.read_bytes():
             shutil.copyfile(csv, target)
+
+
+def part(title: str, language: str | None) -> None:
+    """Say what is built now, with its language when the document has several."""
+    several = len(build_languages()) > 1
+    REPORT.part(title, language_code(language) if several else None)
 
 
 def documents(edition: str, language: str | None) -> list[dict]:
@@ -508,6 +543,7 @@ def build_pdf(drafts: bool = False, language: str | None = None) -> Path:
     published (content/structure.toml). The drafts edition writes <name>-drafts.pdf.
     """
     edition = "dev" if drafts else "public"
+    part("PDF, teachers' edition" if drafts else "PDF", language)
     assembly = assemble(edition, language)
     out = pdf_dir(language)
     out.mkdir(parents=True, exist_ok=True)
@@ -523,9 +559,9 @@ def build_pdf(drafts: bool = False, language: str | None = None) -> Path:
         rendered = RENDER / SCRATCH / f"{name}.pdf"
         shutil.copyfile(rendered, target)
         rendered.unlink()  # the sites get the PDFs of their own edition (build_site)
-        step(f"pdf ({edition} edition): {target.relative_to(ROOT)} ({time.time() - t:.0f} s)")
-        run([sys.executable, "tools/check_numbering.py", f"render/{name}.aux",
-             str(assembly / "numbering.json"), *doc["files"]], quiet=False)
+        run_detail([sys.executable, "tools/check_numbering.py", f"render/{name}.aux",
+                    str(assembly / "numbering.json"), *doc["files"]])
+        REPORT.result(target.name, time.time() - t)
         shutil.copyfile(RENDER / f"{name}.aux", assembly / f"{name}.aux")
         first = first or target
     return first
@@ -616,11 +652,11 @@ def lock_python(upgrade: bool = False) -> None:
     folders = [f.parent for f in sorted((ROOT / "content").rglob("pyproject.toml"))
                if ".venv" not in f.parts]
     if not folders:
-        say("lock: no practical work with a pyproject.toml")
+        say(tr("no practical work with a pyproject.toml"))
     for folder in folders:
         need_uv(folder)
         run(["uv", "lock", "-q", *(["--upgrade"] if upgrade else []), "--project", str(folder)])
-        step(f"lock: {(folder / 'uv.lock').relative_to(ROOT)}")
+        REPORT.result(str((folder / "uv.lock").relative_to(ROOT)))
 
 
 def export_requirements(folder: Path, target: Path) -> None:
@@ -657,7 +693,8 @@ def python_env(folder: Path) -> str:
         env.parent.mkdir(parents=True, exist_ok=True)
         packages = [f"{folder.relative_to(ROOT)}/uv.lock"] if locked \
             else [*PYTHON_BASE, *requirements]
-        step(f"python: creating the environment {env.name} ({', '.join(packages)})")
+        REPORT.note(tr("Python: creating the environment {name} ({packages})", name=env.name,
+                       packages=", ".join(packages)))
         reqfile = folder / "requirements.txt"
         try:
             if locked:
@@ -736,6 +773,7 @@ def build_tp(drafts: bool = False, language: str | None = None) -> None:
     the Project.toml (and Manifest.toml) of the practical work and its other files.
     """
     edition = "dev" if drafts else "public"
+    part("Notebooks, teachers' edition" if drafts else "Notebooks", language)
     assemble(edition, language)
     quarto_julia()
     out = tp_dir(language)
@@ -767,9 +805,8 @@ def build_tp(drafts: bool = False, language: str | None = None) -> None:
                 shutil.copyfile(f, target)
         if python and python_locked(source):
             export_requirements(source, folder / "requirements.txt")
-        archive = shutil.make_archive(str(out / notebook), "zip", out, notebook)
-        step(f"tp ({edition} edition): {folder.relative_to(ROOT)}/{notebook}.ipynb, "
-            f"{Path(archive).relative_to(ROOT)} ({time.time() - t:.0f} s)")
+        shutil.make_archive(str(out / notebook), "zip", out, notebook)
+        REPORT.result(notebook, time.time() - t)
 
 
 def site_pages(docs: list[dict]) -> list[str]:
@@ -821,6 +858,7 @@ def build_site(site: Site, full: bool = False, only: list[str] | None = None) ->
     """Render the pages of a site whose inputs changed (among `only`); return their number.
     A translation has its own site, copied into <code>/ of the site of the course's language."""
     language = site.language
+    part("Review site" if site.review else "Public site", language)
     assembly = assemble(site.edition, language, site.folder, site.review)
     pdfs = pdf_dir(language)
     tps = tp_dir(language)
@@ -831,15 +869,17 @@ def build_site(site: Site, full: bool = False, only: list[str] | None = None) ->
     state = json.loads(site.state.read_text()) if site.state.exists() and not full else {}
     bricks = json.loads((assembly / "numbering.json").read_text())["bricks"]
     t = time.time()
-    rendered = []
-    for page in pages:
-        fp = fingerprint(page_inputs(page, bricks, assembly))
-        html = site.output / (page.removesuffix(".qmd") + ".html")
-        if full or state.get(page) != fp or not html.exists():
-            run(["quarto", "render", page, "--profile", site.profile], cwd=RENDER,
-                env=quarto_env(page_doc(page, docs)))
-            rendered.append(page)
-        state[page] = fp
+    prints = {page: fingerprint(page_inputs(page, bricks, assembly)) for page in pages}
+    todo = [page for page in pages if full or state.get(page) != prints[page]
+            or not (site.output / (page.removesuffix(".qmd") + ".html")).exists()]
+    if len(todo) > 1:  # a single page is named when it is done
+        REPORT.note(tr("{todo} of {total} pages to render", todo=len(todo), total=len(pages)))
+    for page in todo:
+        started = time.time()
+        run(["quarto", "render", page, "--profile", site.profile], cwd=RENDER,
+            env=quarto_env(page_doc(page, docs)))
+        REPORT.detail(f"{page.removesuffix('.qmd')} ({time.time() - started:.0f} s)")
+    state |= prints
     site.state.parent.mkdir(parents=True, exist_ok=True)
     site.state.write_text(json.dumps(state, indent=1))
     try:  # the numbered statements in the search index (tools/search_index.py)
@@ -863,17 +903,22 @@ def build_site(site: Site, full: bool = False, only: list[str] | None = None) ->
         if found:
             shutil.copyfile(found, site.output / f"{doc['name']}.pdf")
             pdf = pdf or found
-    names = ", ".join(p.removesuffix(".qmd") for p in rendered) or "none"
-    step(f"{site.name}: {len(rendered)} of {len(pages)} pages rendered ({names}) "
-        f"in {time.time() - t:.1f} s -> {site.output.relative_to(ROOT)}")
-    if not pdf:
-        say(f"{site.name}: no PDF yet for its link (./build pdf)")
+    if len(todo) == 1:
+        REPORT.result(tr("1 page rendered: {name}", name=todo[0].removesuffix(".qmd")),
+                      time.time() - t)
+    elif todo:
+        REPORT.result(tr("{n} pages rendered", n=len(todo)), time.time() - t)
+    elif not REPORT.compact:
+        REPORT.result(tr("1 page, up to date") if len(pages) == 1
+                      else tr("{total} pages, all up to date", total=len(pages)))
+    if not pdf and not REPORT.compact:
+        REPORT.note(tr("no PDF yet for its link: ./build pdf"))
     if language:  # the site of a translation: in <code>/ of the site
         shutil.rmtree(site.home, ignore_errors=True)
         shutil.copytree(site.output, site.home)
         drop_activities(site.home, json.loads((assembly / "numbering.json").read_text()))
-        step(f"{site.name}: copied to {site.home.relative_to(ROOT)}")
-    return len(rendered)
+        REPORT.detail(f"-> {site.home.relative_to(ROOT)}")
+    return len(todo)
 
 
 def build_sites(review: bool, language: str | None = None, full: bool = False,
@@ -1027,7 +1072,7 @@ def stop(only: str | None = None) -> list[int]:
         else:
             os.kill(pid, signal.SIGTERM)
         (SERVERS / f"{name}.json").unlink(missing_ok=True)
-        step(f"stop: ./build serve {name} stopped (port {info['port']} freed)")
+        step(tr("./build serve {name} stopped (port {port} freed)", name=name, port=info["port"]))
         ports.append(info["port"])
     return ports
 
@@ -1047,24 +1092,31 @@ def serve(review: bool, port: int, open_browser: bool, language: str | None = No
     pidfile = SERVERS / f"{which}.json"
     pidfile.write_text(json.dumps({"pid": os.getpid(), "port": server.port}))
     url = f"http://localhost:{server.port}/"
-    what = "the review build" if review else "the site as published"
+    what = tr("the review build") if review else tr("the site as published")
     if server.port != port:
-        say(f"serve: port {port} is in use (another ./build serve still running?): "
-            f"port {server.port} instead")
-    say(f"serve: {what} at {url} ; building it first. Ctrl-C to stop.")
+        say(tr("port {port} is in use (another ./build serve still running?): "
+               "port {other} instead", port=port, other=server.port))
+    step(tr("{what} · {url} · Ctrl-C to stop", what=what, url=url))
+
+    def now_is(text: str) -> str:
+        return f"{time.strftime('%H:%M:%S')}  {text}"
 
     def rebuild() -> bool:
         try:
             build_sites(review, language)
             server.version += 1
+            REPORT.give_warnings()
+            console.ok("\n" + now_is("✓ " + tr("up to date ({time})", time=REPORT.duration(
+                time.time() - REPORT.started))))
             return True
         except BuildError as e:
-            console.error(f"{e} (the browser shows the last good build)")
+            REPORT.give_warnings(stopped=True)
+            console.error(f"{e} ({tr('the browser shows the last good build')})")
             return False
 
     try:
         rebuild()
-        say(f"serve: {what} at {url} (rebuilt on every change of the sources)")
+        REPORT.compact = True
         if open_browser:
             open_url(url)
         before = snapshot()
@@ -1078,10 +1130,12 @@ def serve(review: bool, port: int, open_browser: bool, language: str | None = No
             changed = sorted(set(now) ^ set(before) | {f for f in now if before.get(f) != now[f]})
             before = now
             shown = ", ".join(str(Path(f).relative_to(ROOT)) for f in changed[:3])
-            step(f"\nchanged: {shown}{' …' if len(changed) > 3 else ''}")
+            step("\n" + now_is(tr("changed: {files}",
+                                   files=shown + (" …" if len(changed) > 3 else ""))))
+            REPORT.restart()
             rebuild()
     except KeyboardInterrupt:
-        step("\nserve: stopped")
+        step("\n" + tr("Stopped"))
     finally:
         server.httpd.shutdown()
         server.httpd.server_close()
@@ -1110,6 +1164,7 @@ def check_quarto() -> None:
 def test() -> None:
     """Check the repository. The tests of the engine and of the style are run by their own CI."""
     on = build_settings()
+    REPORT.part("Checks")
     lean_status()  # its fingerprint covers every source: nothing to do again when it is the same
     check_quarto()
     if on.personal_data:
@@ -1119,23 +1174,25 @@ def test() -> None:
     for language in build_languages()[:-1]:  # the skeleton of every translation
         assemble("dev", language)
     assemble("dev")  # the links of the statements and the axioms of the Lean library
-    done = ["style", "every language assembled", *(["personal data"] if on.personal_data else []),
+    done = [tr("style"), tr("every language assembled"), *([tr("personal data")] if on.personal_data else []),
             *(["Julia"] if on.julia else []), *(["Lean"] if on.lean else [])]
-    say_ok(f"tests: {', '.join(done)}, all passed")
+    REPORT.give_warnings()
+    say_ok("\n✓ " + tr("All checks passed: {names}", names=", ".join(done)))
+
 
 
 def data() -> None:
     if not build_settings().julia:
-        say("data: Julia is off in build.toml ([steps] julia)")
+        say(tr("Julia is off in build.toml ([steps] julia)"))
         return
     exp = ROOT / "code/experiments"
     if not exp.exists():
-        say("data: no experiments (code/experiments)")
+        say(tr("no experiments (code/experiments)"))
         return
     run(["julia", "--project=.", "-e", "using Pkg; Pkg.instantiate()"], cwd=exp)
     for script in sorted(exp.glob("*.jl")):
         if script.name != "common.jl":
-            step(f"experiment: {script.name}")
+            step(tr("experiment: {name}", name=script.name))
             run(["julia", "--project=.", script.name], cwd=exp, quiet=False)
 
 
@@ -1154,7 +1211,7 @@ def clean() -> None:
         for f in ROOT.glob(pattern):
             if f.is_file():
                 f.unlink()
-    step("clean: out/, the built sites and the generated pages removed")
+    step(tr("out/, the built sites and the generated pages removed"))
 
 
 # The commands: (group, name, summary, details). The help is written once, here.
@@ -1247,6 +1304,7 @@ Typical use:
 The students' edition has only what content/structure.toml publishes; the teachers'
 edition (--drafts, the review build) has the drafts and every solution.
 ./build help <command>     the details and options of a command
+--verbose anywhere shows the details: the tools of the style, each page, each assembly
 --no-color anywhere disables color (NO_COLOR=1 does the same)"""
 
 
@@ -1263,8 +1321,32 @@ def overview() -> str:
     return "\n".join(out) + "\n" + HELP_TAIL
 
 
+def document_language() -> str:
+    """The language of the messages: the document's; English when its metadata cannot be read
+    (the command that needs them says why)."""
+    try:
+        return course_languages()[0]
+    except (OSError, tomllib.TOMLDecodeError):
+        return "en"
+
+
+def results(what: str, only: str | None) -> list[tuple[str, str]]:
+    """Where to find what a command built, or how to look at it."""
+    if what in ("pdf", "tp"):
+        folder = pdf_dir if what == "pdf" else tp_dir
+        folders = [folder(language) for language in build_languages(only)]
+        return [("PDF" if what == "pdf" else "Notebooks",
+                 "  ".join(f"{f.relative_to(ROOT)}/" for f in folders if f.exists()))]
+    return {"site": [("Public site", "./build serve site")],
+            "review": [("Review site", "./build serve")],
+            "slides": [("Slides", "./build open slides")]}[what]
+
+
 def main(argv=None) -> int:
+    global REPORT
     argv = sys.argv[1:] if argv is None else list(argv)
+    verbose = "--verbose" in argv  # anywhere, as --no-color
+    argv = [a for a in argv if a != "--verbose"]
     if "--no-color" in argv:  # anywhere, for every command and the tools they run
         argv = [a for a in argv if a != "--no-color"]
         console.disable()
@@ -1313,18 +1395,25 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        REPORT = report.Report(document_language(), verbose)
+        if args.command in ("pdf", "tp", "site", "review", "slides", "all", "serve", "test"):
+            REPORT.drift(ROOT)
         if args.command == "pdf":
             for language in build_languages(args.lang):
                 pdf = build_pdf(args.drafts, language)
+            REPORT.done(results("pdf", args.lang))
             if args.open:
                 open_file(pdf)
         elif args.command == "tp":
             for language in build_languages(args.lang):
                 build_tp(args.drafts, language)
+            REPORT.done(results("tp", args.lang))
         elif args.command in ("site", "review"):
             build_sites(args.command == "review", args.lang, full=args.full)
+            REPORT.done(results(args.command, args.lang))
         elif args.command == "slides":
             build_sites(False, args.lang, only=["slides.qmd"])
+            REPORT.done(results("slides", args.lang))
             if args.open:
                 open_document("slides", False, args.lang)
         elif args.command == "all":
@@ -1333,11 +1422,13 @@ def main(argv=None) -> int:
                 build_tp(language=language)
             build_sites(False, args.lang)
             build_sites(True, args.lang)
+            REPORT.done([row for what in ("pdf", "tp", "site", "review")
+                         for row in results(what, args.lang)])
         elif args.command == "serve":
             serve(args.which == "review", args.port, args.open, args.lang)
         elif args.command == "stop":
             if not stop():
-                say("stop: no ./build serve running in this checkout")
+                say(tr("no ./build serve running in this checkout"))
         elif args.command == "open":
             open_document(args.name, args.drafts, args.lang)
         elif args.command == "lean":
@@ -1353,6 +1444,7 @@ def main(argv=None) -> int:
         elif args.command == "prune":
             prune(args.days, args.dry_run)
     except BuildError as e:
+        REPORT.give_warnings()
         console.error(f"{e}")
         return 1
     return 0
