@@ -38,6 +38,14 @@ from assembler.views import check_references, decide_all, load_view  # noqa: E40
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def read_toml(root: Path, name: str) -> dict:
+    """A TOML file of content/; one that cannot be read is named."""
+    try:
+        return tomllib.loads((root / "content" / name).read_text())
+    except tomllib.TOMLDecodeError as e:
+        raise ValueError(f"content/{name}: {e}") from None
+
+
 def languages(meta: dict, language: str | None) -> dict:
     """The metadata in one language: the course is written in `language`; `translations`
     lists the other languages; a table [<code>] gives the title, subtitle... translated."""
@@ -116,9 +124,8 @@ def main(argv=None) -> int:
     args.lean = args.lean or root / "out/internal/lean/status.json"
 
     try:
-        structure = tomllib.loads((root / "content/structure.toml").read_text())
-        meta = languages(tomllib.loads((root / "content/metadata.toml").read_text()),
-                         args.language)
+        structure = read_toml(root, "structure.toml")
+        meta = languages(read_toml(root, "metadata.toml"), args.language)
         notations = root / "content/notations.toml"
         entries = load_notations(notations, meta["language"]) if notations.exists() else []
         games = activities.load(root, meta["language"])

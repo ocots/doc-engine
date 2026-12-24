@@ -4,6 +4,18 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- A faulty source is refused with a message that names the file, instead of being accepted or ending in a Python traceback:
+  - a `status` that is missing or misspelt in `content/structure.toml` (a misspelt one left the file out of the public edition without a word), and the misspelt `solutions` of a tutorial;
+  - a block `:::` that is never closed, with the line where it opens (it took everything up to the end of the file);
+  - a file of `content/structure.toml` that does not exist;
+  - a `structure.toml` or `metadata.toml` that is not valid TOML.
+
+---
+
 ## v0.7.1 — 2026-12-24
 
 ### Fixed
