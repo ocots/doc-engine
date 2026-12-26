@@ -23,12 +23,12 @@ WORDS = {
                 "[{page}](formalisation.html))",
         "models": "**models**, which satisfy the hypotheses of a statement, and "
                   "**counter-models**, which show that one of them cannot be removed",
-        "code": "computations that you can run again, in the practical works",
+        "code": "computations that you can run again, in the practicals",
         "caveat": "Lean checks the proofs, not that the formal statement says the same as the "
-                  "text. The author does not systematically review this: comparing the two is a "
-                  "good way to contribute.",
-        "reproduce": "The page [{file}]({url}) of the public repository says how to do it again "
-                     "on your machine.",
+                  "text. The author does not systematically review this correspondence: "
+                  "comparing the two is a good way to contribute.",
+        "reproduce": "The page [{file}]({url}) of the public repository says how to redo "
+                     "everything on your machine.",
         "pull-requests": "This repository is written by a publication tool: nothing is changed in "
                          "it by hand, and a pull request cannot be merged here as it is. The author "
                          "carries the change over to the source and credits its author.",
