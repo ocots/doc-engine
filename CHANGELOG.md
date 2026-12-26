@@ -8,7 +8,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ### Changed
 
-- The page "How this course is made" and the message to the readers, in English: five sentences reworded, closer to the French text. For ocourses/demo-course.dev#168.
+- The page "How this course is made" the message to the readers and the page on reproduction, in English: six sentences reworded, closer to the French text. For ocourses/demo-course.dev#168.
 
 ---
 
