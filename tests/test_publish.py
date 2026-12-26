@@ -77,6 +77,26 @@ class TestCheckTree(unittest.TestCase):
         (self.tree / "site/td-1.html").write_text('<div class="ocots-solution">?</div>')
         self.assertIn("(exercice inconnu)", self.check())
 
+    def test_a_script_that_looks_for_solutions(self):
+        # the script of the pages (render/ocots-style/assets/chrome.html) names the attribute
+        script = ("<script>page.querySelectorAll('[data-solution-of=\"' + CSS.escape(el.id) + "
+                  "'\"] [class=\"ocots-solution\"]')</script>")
+        page = self.tree / "site/td-1.html"
+        page.write_text(script + "<p>Le TD, sans corrigé.</p>")
+        self.assertEqual(self.check(), "")
+        # and it does not hide the solution that follows it
+        page.write_text(script + SOLUTION.format("exo:premier"))
+        self.assertIn("site/td-1.html : corrigé non publié dans le site (exo:premier)",
+                      self.check())
+        page.write_text(script + '<div class="ocots-solution">?</div>')
+        self.assertIn("(exercice inconnu)", self.check())
+
+    def test_a_solution_in_a_comment(self):
+        # not displayed, but in the source of the page
+        (self.tree / "site/td-1.html").write_text(f"<!-- {SOLUTION.format('exo:premier')} -->")
+        self.assertIn("site/td-1.html : corrigé non publié dans le site (exo:premier)",
+                      self.check())
+
     def test_une_donnee_personnelle(self):
         (self.tree / "site/liste.csv").write_text("nom,prenom,note\nDupont,Jean,12\n")
         self.assertIn("données personnelles", self.check())

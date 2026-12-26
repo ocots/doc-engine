@@ -35,17 +35,13 @@ import shutil
 import subprocess
 import sys
 import tomllib
+from html.parser import HTMLParser
 from pathlib import Path
 
 import console
 import reproduce
 import settings
 from reproduce import contribute
-
-# un corrigé dans une page du site, et l'exercice dont il est la réponse
-# (render/filters/ocots/exercises.lua : answer_inline, render_exercise)
-SOLUTION_HTML = re.compile(r'class="[^"]*\bocots-solution\b')
-SOLUTION_OF = re.compile(r'data-solution-of="([^"]+)"')
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
@@ -264,6 +260,36 @@ def build_tree() -> Path:
     return TREE
 
 
+class Solutions(HTMLParser):
+    """The solutions in a page of the site, and the exercises they answer
+    (render/filters/ocots/exercises.lua: answer_inline, render_exercise).
+
+    Only the tags count: a script may name the same attribute, to look for solutions. The
+    comments are read as the page: they are not displayed, but they are published.
+    """
+
+    def __init__(self, html: str) -> None:
+        super().__init__()
+        self.exercises: set[str] = set()
+        self.found = False
+        self.feed(html)
+        self.close()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        for name, value in attrs:
+            if name == "data-solution-of":
+                self.found = True
+                if value:
+                    self.exercises.add(value)
+            elif name == "class" and re.search(r"\bocots-solution\b", value or ""):
+                self.found = True
+
+    def handle_comment(self, data: str) -> None:
+        inside = Solutions(data)
+        self.exercises |= inside.exercises
+        self.found |= inside.found
+
+
 def check_tree(tree: Path, root: Path = ROOT) -> list[str]:
     """Ce qui ne doit jamais être publié (root : le dépôt du cours, son structure.toml et
     l'assemblage public de sa langue)."""
@@ -303,10 +329,9 @@ def check_tree(tree: Path, root: Path = ROOT) -> list[str]:
             expected.setdefault(f["page"], set()).update(
                 x for x in f.get("exercises", {}) if x in solved)
     for f in (tree / "site").rglob("*.html"):
-        html = f.read_text(errors="replace")
-        shown = set(SOLUTION_OF.findall(html))
-        unknown = len(SOLUTION_HTML.findall(html)) > 0 and not shown
-        extra = shown - expected.get(f.name, set())
+        solutions = Solutions(f.read_text(errors="replace"))
+        unknown = solutions.found and not solutions.exercises
+        extra = solutions.exercises - expected.get(f.name, set())
         if extra or unknown:
             errors.append(f"{f.relative_to(tree)} : corrigé non publié dans le site ("
                           f"{', '.join(sorted(extra)) or 'exercice inconnu'})")
