@@ -166,6 +166,23 @@ class TestPoly(unittest.TestCase):
         self.assertIn("\\notarow{\\abs{x}}{valeur absolue de $x$}", text)
 
 
+class TestGuillemets(unittest.TestCase):
+    def test_the_spaces_inside_guillemets_do_not_break(self):
+        # regression: a line of the lecture notes ended with a guillemet alone
+        def change(content):
+            chapter = content / "1-chap/chap.qmd"
+            text = chapter.read_text()
+            before = "Une phrase avant l'exercice."
+            assert text.count(before) == 1
+            chapter.write_text(text.replace(before, (
+                "Dire « aussi près », « tend vers $0$ », « *penché* » et (« fin »). " + before)))
+        root = assemble("public", change)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        tex = " ".join(render(root, "poly.qmd", "latex").split())
+        self.assertIn(r"Dire «~aussi près~», «~tend vers \(0\)~», «~\emph{penché}~» et "
+                      "(«~fin~»).", tex)
+
+
 class TestTd(unittest.TestCase):
     def test_l_enonce_sans_corrige(self):
         root = Cours.root("dev")
@@ -1603,6 +1620,11 @@ class TestExplorer(unittest.TestCase):
         self.assertEqual(tex.count("Le modèle, "), 1)
         for absent in ("Le contre-modèle.", "Explorer", "Lean"):
             self.assertNotIn(absent, tex)
+
+    def test_qedhere_at_the_end_of_an_example(self):
+        # regression: the square of an example stood alone on the line below its text
+        tex = render(self.root, "poly.qmd", "latex", "top-level-division=chapter")
+        self.assertRegex(tex, r"La\s+note\.\}\. \\qedhere\s*\\end\{example\}")
 
     def test_la_recherche_a_une_entree_par_modele(self):
         # sans les entrées de l'index, dont l'adresse peut être celle d'un exemple

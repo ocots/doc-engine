@@ -8,7 +8,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ### Changed
 
+- **Visible change** (PDF): the solutions of a tutorial say so in their title ("TD 1 — Suites réelles — Corrigé"), as those of an exam. In English the word is "Solutions" for both, the one of the link on the site; an exam had "Solution". For ocourses/demo-course.dev#166.
 - `build.py` is split into five modules, with no change to the commands nor to what they build: `host.py` (the folders and languages of the host repository, the commands run, the messages), `environments.py` (Python and Julia), `lean_library.py`, `server.py` (`./build serve`), and `build.py` (the command line, the PDFs, the notebooks, the sites). `from build import main` is unchanged; code that takes another name from `build` may have to import it from its new module. For ocourses/demo-course.dev#176.
+
+### Fixed
+
+- PDF: two activities placed after the same paragraph share one footnote. They had one each, whose marks side by side read as one number ("23" for 2 and 3). For ocourses/demo-course.dev#166.
+- PDF: the spaces inside « … » do not break, so a guillemet is no longer alone at the end of a line. For ocourses/demo-course.dev#166.
+- PDF: the square that ends an example is on the last line of its text, as in a proof; it stood alone on the line below. For ocourses/demo-course.dev#166.
 
 ---
 

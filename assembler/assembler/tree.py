@@ -41,7 +41,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
-from . import proglang, quarto
+from . import quarto
 
 # Kind of a brick, from the prefix of its label: kind, display name, counter.
 PREFIXES = {
@@ -376,14 +376,6 @@ def page_of(label: str) -> str:
 
 # ---------------------------------------------------------------- the tree
 
-def roman(n: int) -> str:
-    out = ""
-    for v, s in ((10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")):
-        while n >= v:
-            out, n = out + s, n - v
-    return out
-
-
 def translated(file: str, language: str) -> str:
     """The name of the translation of a content file: suites.qmd -> suites.en.qmd."""
     p = Path(file)
@@ -436,21 +428,6 @@ def check_translation(root: Path, original: str, translation: str):
                         f"with '{extra}', {shorter} stops")
 
 
-def check_structure(structure: dict) -> None:
-    """The settings of structure.toml that decide what is published, checked for every edition:
-    a misspelt one must not leave a file out silently. Those of an exam: exams.declared."""
-    parts = structure.get("part", [])
-    entries = [*structure.get("section", []), *parts,
-               *(s for part in parts for s in part.get("section", [])),
-               *(t for kind in DOCUMENTS if kind != "exam" for t in structure.get(kind, []))]
-    for e in entries:
-        if "status" not in e:
-            raise AssemblyError(f"{e['file']}: status is missing: 'published' or 'draft'")
-        for key in ("status", "solutions"):
-            if e.get(key, "draft") not in ("published", "draft"):
-                raise AssemblyError(f"{e['file']}: {key} '{e[key]}' is not 'published' or 'draft'")
-
-
 def build_tree(root: Path, structure: dict, edition: str, names: dict | None = None,
                division: str = "section", translation: str | None = None) -> Tree:
     """Read the files of the edition in order, collect the bricks and number them.
@@ -462,359 +439,25 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
     "chapter" (a course: \\chapter in LaTeX, its headers ## are its sections). The files
     may be grouped in parts ([[part]]) or stand at the top level ([[section]]).
     """
-    from . import exams, models, quiz
+    from . import edition as editions
+    from . import exams, models
     from .lang import NAMES
-    names = names or NAMES["en"]
+    from .numbering import Numbering
+    from .reading import FileReader
     if division not in ("section", "chapter"):
         raise AssemblyError(f"content/metadata.toml: division '{division}' is not "
                             "'section' or 'chapter'")
-    check_structure(structure)
-    # the LaTeX counters of the two levels of headers of a file
-    top, sub = ("chapter", "section") if division == "chapter" else ("section", "subsection")
-    files: list[dict] = []
-
-    def chapter(s: dict, kind: str = "section") -> dict:
-        # the solutions of the exercises of a chapter: in the public edition by default
-        # (solutions = "draft": the teachers' edition only)
-        solutions = s.get("solutions", "published")
-        out = {"file": s["file"], "label": s["id"], "kind": kind, "status": s["status"],
-               "short": s.get("short", ""), "solutions": solutions,
-               "with_solutions": edition == "dev" or solutions == "published"}
-        if s.get("slides"):  # the slides of the chapter, a file of their own (slides.py)
-            if not (root / "content" / s["slides"]).exists():
-                raise AssemblyError(f"{s['file']}: no slides file content/{s['slides']}")
-            out["slides"] = s["slides"]
-        return out
-
-    for s in structure.get("section", []):
-        if edition == "dev" or s["status"] == "published":
-            files.append(chapter(s))
-    # Tutorials (td), practical works (tp) and exams: documents of their own, after the course.
-    tds: list[dict] = []
-    for kind in DOCUMENTS:
-        for t in structure.get(kind, []):
-            exam = {}
-            if kind == "exam":  # checked even when it is a draft, which it is by default
-                exam, t = exams.declared(t), {"status": "draft", **t}
-            if edition == "dev" or t["status"] == "published":
-                # their solutions are in the public edition only when published
-                solutions = edition == "dev" or t.get("solutions", "draft") == "published"
-                entry = {"file": t["file"], "label": t["id"], "kind": kind,
-                         "status": t["status"], "short": t.get("short", ""),
-                         "solutions": "published" if t.get("solutions") == "published"
-                         else "draft", "with_solutions": solutions, **exam}
-                if kind == "tp":
-                    entry["programming-languages"] = proglang.declared(
-                        t.get("programming-languages"), t["file"])
-                elif "programming-languages" in t:
-                    raise AssemblyError(f"{t['file']}: programming-languages is for "
-                                        "a practical work (tp)")
-                tds.append(entry)
-    if files and structure.get("part"):
-        raise AssemblyError("content/structure.toml: sections at the top level and parts "
-                            "cannot be mixed")
-    for part in structure.get("part", []):
-        sections = [s for s in part.get("section", [])
-                    if edition == "dev" or s["status"] == "published"]
-        if edition != "dev" and part["status"] != "published":
-            continue
-        files.append(chapter(part, "part"))
-        for s in sections:
-            files.append(chapter(s))
-    files += tds
-
-    for f in files:
-        if not (root / "content" / f["file"]).exists():
-            raise AssemblyError(f"content/structure.toml: no file content/{f['file']}")
-
+    files = editions.files_of(root, structure, edition)
     if translation:
-        for f in files:
-            tr = translated(f["file"], translation)
-            if (root / "content" / tr).exists():
-                check_translation(root, f["file"], tr)
-                f["translation-of"], f["file"] = f["file"], tr
-            else:
-                f["untranslated"] = True
-            if f.get("slides"):  # the slides: translated on their own
-                tr = translated(f["slides"], translation)
-                if (root / "content" / tr).exists():
-                    f["slides-of"], f["slides"] = f["slides"], tr
-
-    # The exercises the tutorials include. A tutorial whose solutions are published
-    # publishes theirs, even when their chapter keeps its own solutions for the teachers.
+        editions.translate(root, files, translation)
     asts = {f["file"]: read_ast(root / "content" / f["file"]) for f in files}
-    published_solutions: set[str] = set()
-    for f in tds:
-        if f["kind"] == "td" and f["solutions"] == "published":
-            published_solutions |= {attr(b)[2][INCLUDE] for b in asts[f["file"]]
-                                    if b["t"] == "Div" and INCLUDE in attr(b)[2]}
-
-    c = dict(part=0, section=0, subsection=0, theorem=0, remark=0, example=0,
-             equation=0, figure=0, exercise=0, td=0, tp=0, exam=0)
-    entries: dict[str, Entry] = {}
-    bricks: list[Brick] = []
-    loose_refs: dict[str, set[str]] = {}
-    flows: dict[str, list[tuple[str, str]]] = {}
-    placed: dict[str, str] = {}
-
-    def add(entry: Entry):
-        if entry.label in entries:
-            raise AssemblyError(f"label defined twice: {entry.label}")
-        entries[entry.label] = entry
-
+    published = editions.published_solutions(files, asts)
+    numbering = Numbering(names or NAMES["en"], division)
+    tree = Tree([], numbering.entries, files, {})
     for f in files:
-        blocks = asts[f["file"]]
-        if stray_fences(blocks):
-            raise AssemblyError(f"{f['file']}: a line ':::' is read as text: a fenced div "
-                                "must be preceded by a blank line")
-        if f["kind"] == "tp":
-            languages = f["programming-languages"]
-            stem = f["label"].replace(":", "-")
-            f["programming-pages"] = {x: f"{stem}-{x}.html" for x in languages}
-            page = f["programming-pages"][languages[0]]
-            proglang.validate_source((root / "content" / f["file"]).read_text(),
-                                     languages, f["file"])
-        else:
-            page = page_of(f["label"])
-        f["page"] = page
-        loose: set[str] = set()
-        flow: list[tuple[str, str]] = []
-        flows[f["file"]] = flow
-        section_label: str | None = None
-
-        def number_equations(fragment, file=f["file"]):
-            for lab in equation_labels(fragment):
-                c["equation"] += 1
-                add(Entry(lab, "equation", "", f"{c['section']}.{c['equation']}",
-                          "equation", c["equation"], page, file))
-
-        is_td = f["kind"] in DOCUMENTS
-        if f["kind"] == "td":
-            f["exercises"] = {}
-        if f["kind"] == "exam":
-            f.update(exams.read(f["file"], blocks))
-        else:
-            exams.refuse_points(f["file"], blocks)
-        if is_td:  # a tutorial is a document of its own: numbered apart
-            saved = dict(c)
-            c.update(section=0, subsection=0, theorem=0, remark=0, example=0, equation=0,
-                     exercise=0)
-        for b in blocks:
-            if b["t"] == "Header":
-                flow.append(("header", attr(b)[0]))
-            elif b["t"] == "RawBlock" and IGNORE_RE.search(b["c"][1]):
-                m = IGNORE_RE.search(b["c"][1])
-                flow.append(("ignore", f"{m.group(1)} {m.group(2)}".strip()))
-            elif (brick_kind(b)[0] is None and b["t"] != "RawBlock"
-                  and not activities_in(b)):  # an activity is on the site only: no text
-                flow.append(("text", ""))
-            if b["t"] == "Header" and is_td:
-                ident, _, _ = attr(b)
-                level = b["c"][0]
-                if level == 1:
-                    kind = f["kind"]
-                    if ident != f["label"]:
-                        raise AssemblyError(f"{f['file']}: the title must be "
-                                            f"{{#{f['label']}}}")
-                    c[kind] += 1
-                    f.setdefault("number", str(c[kind]))  # an exam: its year and its session
-                    add(Entry(ident, kind, names[kind], f["number"], None, None, page,
-                              f["file"]))
-                    f["title"] = stringify(b["c"][2])
-                elif level == 2:  # its sections: \section of the class ocots-td; an exam: its parts
-                    c["section"] += 1
-                    add(Entry(ident, "section", names["part" if f["kind"] == "exam" else "section"], str(c["section"]), "section",
-                              c["section"], page, f["file"]))
-                continue
-            if b["t"] == "Header":
-                ident, _, _ = attr(b)
-                level = b["c"][0]
-                if level == 1 and f["kind"] == "part":
-                    c["part"] += 1
-                    add(Entry(ident, "part", names["part"], roman(c["part"]), "part", c["part"],
-                              page, f["file"]))
-                    f["title"] = stringify(b["c"][2])
-                elif level == 1:
-                    c["section"] += 1
-                    c.update(subsection=0, theorem=0, remark=0, example=0, equation=0,
-                             exercise=0)
-                    if division == "chapter":  # the figures of a book: per chapter
-                        c["figure"] = 0
-                    add(Entry(ident, "section", names[division], str(c["section"]), top,
-                              c["section"], page, f["file"]))
-                    f["title"] = stringify(b["c"][2])
-                    f["number"] = str(c["section"])
-                    section_label = ident
-                elif level == 2:
-                    c["subsection"] += 1
-                    if division == "chapter":  # as the template: Théorème 1.2.3 in a book
-                        c.update(theorem=0, remark=0, example=0, exercise=0)
-                    add(Entry(ident, "section", names["section"],
-                              f"{c['section']}.{c['subsection']}", sub, c["subsection"], page,
-                              f["file"]))
-                if f["kind"] == "part" and level == 1 and ident != f["label"]:
-                    raise AssemblyError(f"{f['file']}: the part header must be {f['label']}")
-                continue
-
-            for name in activities_in(b):
-                if b["t"] != "Div" or attr(b)[2].get(ACTIVITY) != name:
-                    raise AssemblyError(f"{f['file']}: activity {name}: placed between the "
-                                        "blocks of a chapter, not inside one")
-                if not b["c"][1]:
-                    raise AssemblyError(f"{f['file']}: activity {name}: a sentence must bring it")
-                if name in placed:
-                    raise AssemblyError(f"{f['file']}: activity {name}: placed twice")
-                placed[name] = f["file"]
-            kind, label = brick_kind(b)
-            if quiz.quizzes_in(b):
-                if kind or not quiz.is_quiz(b):
-                    raise AssemblyError(f"{f['file']}: a quiz is placed between the blocks of a "
-                                        "chapter, not inside one")
-                if f["kind"] in DOCUMENTS:
-                    raise AssemblyError(f"{f['file']}: a quiz is in a chapter or its slides, not "
-                                        "in a tutorial, a practical work or an exam")
-                about = quiz.check(f["file"], b)
-                loose |= cited_labels(b) | ({about} if about else set())
-                number_equations(b)
-                continue
-            if kind is None and b["t"] == "Div" and INCLUDE in attr(b)[2]:
-                target = attr(b)[2][INCLUDE]
-                if f["kind"] != "td":
-                    raise AssemblyError(f"{f['file']}: only a tutorial includes an exercise "
-                                        f"({target})")
-                if b["c"][1]:
-                    raise AssemblyError(f"{f['file']}: the inclusion of {target} is empty: the "
-                                        "exercise is written in its chapter")
-                e = entries.get(target)
-                if e is None or e.kind != "exercise":
-                    known = target in _labels_of_drafts(root, structure, asts)
-                    raise AssemblyError(
-                        f"{f['file']}: {target} is not an exercise of the course"
-                        + (" in this edition (its chapter is a draft)" if known else ""))
-                if target in f["exercises"]:
-                    raise AssemblyError(f"{f['file']}: {target} is included twice")
-                f["exercises"][target] = len(f["exercises"]) + 1
-                flow.append(("brick", target))
-                continue
-            if f["kind"] == "td" and kind in ("exercise", "solution"):
-                target = label.split(":", 1)[1] if kind == "solution" else label
-                raise AssemblyError(
-                    f"{f['file']}: {label}: an exercise of a tutorial is also in the course. "
-                    f"Write it, with its solution, in a chapter, and include it here: "
-                    f'::: {{{INCLUDE}="{target}"}}')
-            if kind == "solution":
-                raise AssemblyError(
-                    f"{f['file']}: {label}: a solution is written in its exercise, as "
-                    f"::: {ANSWER} divs after the questions they answer")
-            if kind is None and answers_in(b):
-                raise AssemblyError(f"{f['file']}: an ::: {ANSWER} div outside an exercise")
-            if kind not in (None, "exercise") and answers_in(b):
-                raise AssemblyError(f"{label}: only an exercise has ::: {ANSWER} divs")
-            if kind is None:
-                loose |= cited_labels(b)
-                number_equations(b)
-                if b["t"] == "Div" and any(brick_kind(x)[0] for x in b["c"][1]):
-                    raise AssemblyError(f"{f['file']}: a brick inside a plain div")
-                continue
-
-            if (kind == "solution" and not f.get("with_solutions", True)
-                    and label.split(":", 1)[1] not in published_solutions):
-                continue  # not in this edition: the students' one
-            model = models.attachment(b, kind, label)
-            collected = model.get("place") == "collection"
-            hyps = models.hypotheses(b, label)
-            if hyps and kind not in STATEMENTS:
-                raise AssemblyError(f"{label}: only a statement names its hypotheses (.hyp)")
-            if collected and equation_labels(b):
-                raise AssemblyError(f"{label}: an example of the collection takes no number, nor "
-                                    "do its equations: no \\label in it")
-            if not collected:  # the collection is not in the text
-                flow.append(("brick", label))
-            title, variants = split_brick(b, label)
-            for blocks_ in variants.values():
-                if any(brick_kind(x)[0] for x in blocks_):
-                    raise AssemblyError(f"{label}: a brick cannot contain another brick")
-            answers = answers_in(b) if kind == "exercise" else []
-            if answers and list(variants) != ["full"]:
-                raise AssemblyError(f"{label}: an exercise with answers has no variants; "
-                                    "the short version of a solution is written in each answer")
-            if any(answers_in(a["c"][1]) for a in answers):
-                raise AssemblyError(f"{label}: an answer inside an answer")
-            refs = {v: cited_labels(without_answers(bl)) | cited_labels(title)
-                    for v, bl in variants.items()}
-            figure = None
-            if kind == "figure":
-                from .figures import figure_files
-                if list(variants) != ["full"]:
-                    raise AssemblyError(f"{label}: the variants of a figure are its "
-                                        "renderings; its caption has no variants")
-                figure = figure_files(root, label)
-                renderings = ["static"] + (["interactive"] if "ojs" in figure else [])
-                refs = {v: refs["full"] for v in renderings}
-                variants = dict.fromkeys(renderings)
-            lean = attr(b)[2].get("lean", "").split()
-            lean_note = LEAN_NOTE in variants
-            if (lean or lean_note) and kind not in STATEMENTS and not model:
-                raise AssemblyError(f"{label}: only a statement, or a model of one (of=...), can "
-                                    "be linked to Lean")
-            if lean_note and not lean:
-                raise AssemblyError(f"{label}: a {LEAN_NOTE} without lean declarations")
-            for name in lean:
-                if not LEAN_NAME_RE.match(name):
-                    raise AssemblyError(f"{label}: '{name}' is not a Lean name")
-            if len(set(lean)) != len(lean):
-                raise AssemblyError(f"{label}: a Lean declaration is given twice")
-            variants.pop(LEAN_NOTE, None)
-            brick = Brick(label, kind, f["file"], page, section_label, list(variants),
-                          title=stringify(title), refs=refs,
-                          target=label.split(":", 1)[1] if kind in ("proof", "solution")
-                          else None,
-                          figure=figure, lean=lean, lean_note=lean_note, of=model.get("of"),
-                          drops=model.get("drops"), place=model.get("place"), hypotheses=hyps)
-            bricks.append(brick)
-            # its answers: the brick of its solution, when this edition has it
-            if answers and (f.get("with_solutions", True)
-                            or label in published_solutions):
-                flow.append(("brick", f"solution:{label}"))
-                refs = solution_refs(answers, label)
-                bricks.append(Brick(f"solution:{label}", "solution", f["file"], page,
-                                    section_label, list(refs), refs=refs, target=label))
-            if brick.numbered:
-                kind_, _, counter = PREFIXES[label.split(":", 1)[0]]
-                name = names[kind_]
-                c[counter] += 1
-                within = (f"{c['section']}.{c['subsection']}" if division == "chapter"
-                          else str(c["section"]))
-                number = ((f"{c['section']}.{c['figure']}" if division == "chapter"
-                           else str(c["figure"])) if counter == "figure"  # a book: 1.2
-                          else str(c[counter]) if is_td  # Exercice 3 of a tutorial
-                          else f"{within}.{c[counter]}")
-                add(Entry(label, kind, name, number, counter, c[counter], page, f["file"]))
-            elif kind == "prose":
-                add(Entry(label, "prose", "", "", None, None, page, f["file"]))
-            number_equations(b)
-        loose_refs[f["file"]] = loose
-        if is_td:
-            if "title" not in f:
-                raise AssemblyError(f"{f['file']}: a tutorial starts with its title "
-                                    f"# ... {{#{f['label']}}}")
-            counts = {k: c[k] for k in DOCUMENTS}
-            c.clear()
-            c.update(saved)
-            c.update(counts)
-
-    models.check(bricks)
-    tree = Tree(bricks, entries, files, loose_refs, flows, placed)
+        FileReader(root, f, tree, numbering, published,
+                   lambda: editions.exercises_of_drafts(root, structure, asts)
+                   ).read(asts[f["file"]])
+    models.check(tree.bricks)
     exams.check_paper(tree)
     return tree
-
-
-def _labels_of_drafts(root: Path, structure: dict, asts: dict) -> set[str]:
-    """The exercises of the chapters left out of this edition, for a clearer error."""
-    found: set[str] = set()
-    for s in structure.get("section", []) + [x for p in structure.get("part", [])
-                                             for x in p.get("section", [])]:
-        if s["file"] not in asts:
-            found |= {brick_kind(b)[1] for b in read_ast(root / "content" / s["file"])
-                      if brick_kind(b)[0] == "exercise"}
-    return found
