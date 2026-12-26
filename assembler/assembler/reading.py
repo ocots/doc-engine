@@ -30,6 +30,7 @@ from .tree import (
     brick_kind,
     cited_labels,
     equation_labels,
+    in_file,
     page_of,
     solution_refs,
     split_brick,
@@ -60,13 +61,15 @@ class FileReader:
         f = self.f
         if stray_fences(blocks):
             raise AssemblyError(f"{self.file}: a line ':::' is read as text: a fenced div "
-                                "must be preceded by a blank line")
+                                "must be preceded by a blank line, and written "
+                                '::: {#label .class key="value"}')
         self._set_page()
         self.tree.flow[self.file] = self.flow
         if f["kind"] == "td":
             f["exercises"] = {}
         if f["kind"] == "exam":
-            f.update(exams.read(self.file, blocks))
+            with in_file(self.file):
+                f.update(exams.read(self.file, blocks))
         else:
             exams.refuse_points(self.file, blocks)
         if self.is_document:
@@ -111,7 +114,8 @@ class FileReader:
                 if kind is None:
                     self._text(b)
                 else:
-                    self._brick(b, kind, label)
+                    with in_file(self.file):
+                        self._brick(b, kind, label)
 
     def _note_flow(self, b: dict) -> None:
         """The sequence of the blocks, for the conventions; the bricks add themselves."""
@@ -144,6 +148,9 @@ class FileReader:
             if ident != f["label"]:
                 raise AssemblyError(f"{self.file}: the part header must be {f['label']}")
         elif level == 1:
+            if ident != f["label"]:
+                raise AssemblyError(f"{self.file}: the title must be {{#{f['label']}}}, its id "
+                                    "in content/structure.toml")
             f["title"] = stringify(b["c"][2])
             self.numbering.chapter(f, ident)
             self.section_label = ident

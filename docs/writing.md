@@ -2,7 +2,7 @@
 
 This guide is for the person who writes the text in `content/`: every block the engine knows, with an example to copy. The examples are the files of one small course, in the order of the guide; the line above each one names its file. The test [`tests/test_writing.py`](../tests/test_writing.py) assembles them, so that they stay right.
 
-The text is [Pandoc Markdown](https://pandoc.org/MANUAL.html#pandocs-markdown), as Quarto reads it. The engine adds blocks that have a label: it numbers them, checks the references, and decides what the site, the PDF and the slides show. When something is wrong, `./build` stops and names the file.
+The text is [Pandoc Markdown](https://pandoc.org/MANUAL.html#pandocs-markdown), as Quarto reads it. The engine adds blocks that have a label: it numbers them, checks the references, and decides what the site, the PDF and the slides show. When something is wrong, `./build` stops and names the file. A misspelt class, attribute or key is refused, with the word to write.
 
 | I want to write | Section |
 |---|---|
@@ -107,6 +107,7 @@ The terms of @eq:inverse decrease.
 ```
 
 - **A reference** is `@` and the label: `@thm:monotone`, `@eq:inverse`, `@sec:convergence`. The engine writes the name and the number. A reference to a label that does not exist is an error.
+- **A formula** is between two `$`, with no space just inside them. A dollar sign in the text is written `\$`.
 - **An equation** has a number only when it has a `\label{eq:...}`.
 - **A citation** is `[@key]`, with the key of an entry of `content/references.bib`. A key has no colon.
 - **The index**: `[text]{.idxdef}` where a word is defined, `[text]{.idx}` where it is used. `entry="..."` gives the entry when it is not the text itself, with `!` before a subentry (`entry="Sequence!bounded"`) and `@` after a sort key.
@@ -138,7 +139,7 @@ A block starts with `:::` and its label in braces, and ends with `:::`. **There 
 | `exo:` | exercise | its own |
 | `p:` | a paragraph that a view can leave out | none |
 
-After the prefix, a name of letters, digits, `-` and `_`. A label is used once in the whole document. A block with another prefix is an error. A title is optional: a header on the first line of the block.
+After the prefix, a name of letters without accents, digits, `-` and `_`. A label is used once in the whole document. A block with another prefix is an error. A title is optional: a header on the first line of the block.
 
 <!-- file: sequences/sequences.qmd -->
 ```markdown

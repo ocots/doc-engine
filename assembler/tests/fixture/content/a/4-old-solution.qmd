@@ -1,4 +1,4 @@
-# Old solutions {#sec:old}
+# Old solutions {#sec:old-solution}
 
 ::: {#exo:old}
 A question.

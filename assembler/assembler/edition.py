@@ -21,11 +21,24 @@ from .tree import (
     read_ast,
     translated,
 )
+from .vocabulary import hint
+
+# What structure.toml may say of a file: for all of them, then for one kind.
+KEYS = {"id", "file", "status", "short", "solutions"}
+KEYS_OF = {
+    "section": KEYS | {"slides"},
+    "part": KEYS | {"slides", "section"},
+    "td": KEYS,
+    "tp": KEYS | {"programming-languages"},
+    "exam": KEYS | {"year", "session"},
+}
+WHERE = "content/structure.toml"
 
 
 def check_structure(structure: dict) -> None:
     """The settings of structure.toml that decide what is published, checked for every edition:
     a misspelt one must not leave a file out silently. Those of an exam: exams.declared."""
+    _check_entries(structure)
     parts = structure.get("part", [])
     entries = [*structure.get("section", []), *parts,
                *(s for part in parts for s in part.get("section", [])),
@@ -36,6 +49,40 @@ def check_structure(structure: dict) -> None:
         for key in ("status", "solutions"):
             if e.get(key, "draft") not in ("published", "draft"):
                 raise AssemblyError(f"{e['file']}: {key} '{e[key]}' is not 'published' or 'draft'")
+
+
+def _check_entries(structure: dict) -> None:
+    """The tables of structure.toml and their keys: none unknown, a label and a file each."""
+    for table in structure:
+        if table not in KEYS_OF:
+            raise AssemblyError(f"{WHERE}: unknown table '{table}': {hint(table, KEYS_OF)}")
+    seen: dict[str, str] = {}
+    for kind in KEYS_OF:
+        _check_table(structure.get(kind, []), kind, kind, seen)
+
+
+def _check_table(entries: list, kind: str, name: str, seen: dict[str, str]) -> None:
+    if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
+        raise AssemblyError(f"{WHERE}: a {kind} is declared by [[{name}]], with two brackets")
+    for i, e in enumerate(entries, 1):
+        which = next((e[k] for k in ("file", "id") if isinstance(e.get(k), str)), f"number {i}")
+        where = f"{WHERE}: [[{name}]] {which}"
+        for key in e:
+            if key == "programming-languages" and kind != "tp":
+                raise AssemblyError(f"{where}: programming-languages is for a practical work (tp)")
+            if key not in KEYS_OF[kind]:
+                raise AssemblyError(f"{where}: unknown key '{key}': {hint(key, KEYS_OF[kind])}")
+        for key in ("id", "file"):
+            if not isinstance(e.get(key), str) or not e[key].strip():
+                raise AssemblyError(f"{where}: {key} is missing"
+                                    + (" (the label of the title of the file)" if key == "id"
+                                       else ""))
+        if e["id"] in seen:
+            raise AssemblyError(f"{where}: the id {e['id']} is already the one of "
+                                f"{seen[e['id']]}")
+        seen[e["id"]] = e["file"]
+        if kind == "part":
+            _check_table(e.get("section", []), "section", "part.section", seen)
 
 
 def files_of(root: Path, structure: dict, edition: str) -> list[dict]:
@@ -97,9 +144,6 @@ def _documents(structure: dict, edition: str) -> list[dict]:
             if kind == "tp":
                 entry["programming-languages"] = proglang.declared(
                     t.get("programming-languages"), t["file"])
-            elif "programming-languages" in t:
-                raise AssemblyError(f"{t['file']}: programming-languages is for "
-                                    "a practical work (tp)")
             out.append(entry)
     return out
 

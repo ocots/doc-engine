@@ -140,7 +140,8 @@ def _title_slide_partial(root: Path, render: Path, meta: dict) -> bool:
         return False
     catalogue_path = root / "template/institutions.json"
     if not catalogue_path.is_file():
-        raise AssemblyError("metadata.toml: institution: no file template/institutions.json")
+        raise AssemblyError("content/metadata.toml: institution: no file "
+                            "template/institutions.json")
     try:
         catalogue = json.loads(catalogue_path.read_text())
     except json.JSONDecodeError as e:
@@ -614,7 +615,7 @@ class _RenderWriter:
             return ""
         source = self.root / "content" / name
         if not source.is_file():
-            raise AssemblyError(f"metadata.toml: logo = {name!r}: no file content/{name}")
+            raise AssemblyError(f"content/metadata.toml: logo = {name!r}: no file content/{name}")
         (self.render / "generated").mkdir(exist_ok=True)
         shutil.copyfile(source, self.render / "generated" / f"logo{source.suffix}")
         return f"generated/logo{source.suffix}"
@@ -750,7 +751,7 @@ def _illustration(root: Path, render: Path, meta: dict) -> str:
         return ""
     source = root / "content" / meta["illustration"]
     if not source.is_file():
-        raise AssemblyError(f"metadata.toml: illustration = {meta['illustration']!r}: no file "
+        raise AssemblyError(f"content/metadata.toml: illustration = {meta['illustration']!r}: no file "
                             f"content/{meta['illustration']}")
     (render / "generated").mkdir(exist_ok=True)
     shutil.copyfile(source, render / "generated" / f"illustration{source.suffix}")

@@ -9,7 +9,8 @@ calculée depuis git, comme pour un article :
 
 L'année universitaire est celle de content/metadata.toml (`year`). Le journal des versions,
 pour les étudiants, est content/journal.md : un build de version exige l'entrée de sa
-version (« ## X.Y.Z ») ; un build de développement sans entrée « ## À venir » est averti.
+version (« ## X.Y.Z ») ; un build de développement sans entrée « ## À venir » (en anglais :
+« ## Unreleased ») est averti.
 """
 
 from __future__ import annotations
@@ -94,7 +95,8 @@ def compute(meta: dict, version: str | None, after: str | None,
     elif version and version not in ENTRY.findall(journal):
         errors.append(f"content/{JOURNAL}: no entry '## {version}' for this version")
     elif not version and not UPCOMING.search(journal):
-        warnings.append(f"content/{JOURNAL}: no entry '## À venir' for what changed "
+        upcoming = "À venir" if language == "fr" else "Unreleased"
+        warnings.append(f"content/{JOURNAL}: no entry '## {upcoming}' for what changed "
                         "since the last version")
     return status, errors, warnings
 

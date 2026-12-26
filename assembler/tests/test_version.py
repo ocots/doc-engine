@@ -58,6 +58,9 @@ class TestVersion(unittest.TestCase):
     def test_developpement_sans_entree_a_venir(self):
         _, _, warnings = compute(META, None, None, "# Journal\n\n## 0.1.0\n")
         self.assertEqual(len(warnings), 1)
+        self.assertIn("'## À venir'", warnings[0])
+        _, _, warnings = compute(META | {"language": "en"}, None, None, "# J\n\n## 0.1.0\n")
+        self.assertIn("'## Unreleased'", warnings[0])
 
 
 if __name__ == "__main__":

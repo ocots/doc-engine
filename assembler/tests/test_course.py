@@ -147,7 +147,7 @@ class TestTutorials(unittest.TestCase):
         tree = self.tree()
         sol = next(b for b in tree.bricks if b.kind == "solution")
         sol.target = "exo:missing"
-        self.assertIn("solution:exo:one: solution of an unknown exercise",
+        self.assertIn("a/3-exercises.qmd: solution:exo:one: solution of an unknown exercise",
                       check_references(tree))
 
 
