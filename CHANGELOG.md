@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Changed
+
+- The page "How this course is made" and the message to the readers, in English: five sentences reworded, closer to the French text. For ocourses/demo-course.dev#168.
+
+---
+
 ## v0.13.0 — 2026-12-26
 
 ### Added
