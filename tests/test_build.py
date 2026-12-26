@@ -691,6 +691,30 @@ class TestFigures(unittest.TestCase):
         self.assertIn("usage:", r.stderr)
 
 
+class TestTogether(unittest.TestCase):
+    """host.run_together: the figures, compiled side by side."""
+
+    def test_the_results_come_in_order(self):
+        done = []
+        # the first one is the slowest
+        host.run_together([[sys.executable, "-c", f"import time; time.sleep({t})"]
+                           for t in (0.3, 0, 0)], done.append)
+        self.assertEqual(done, [0, 1, 2])
+
+    def test_only_the_first_failure_is_shown(self):
+        done, err = [], io.StringIO()
+        cmds = [[sys.executable, "-c", code] for code in
+                ("", "print('first'); raise SystemExit(1)", "print('second'); raise SystemExit(1)")]
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(err), \
+                tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(host, "FAILURE_LOG", Path(tmp) / "failed.log"), \
+                self.assertRaisesRegex(host.BuildError, "first"):
+            host.run_together(cmds, done.append)
+        self.assertEqual(done, [0])
+        self.assertIn("first", err.getvalue())
+        self.assertNotIn("second", err.getvalue())
+
+
 class TestMessages(unittest.TestCase):
     def test_information_a_un_prefixe_standard(self):
         out = io.StringIO()

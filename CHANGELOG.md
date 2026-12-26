@@ -12,6 +12,10 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 - The guide [`docs/writing.md`](docs/writing.md) covers every word the engine knows: all the keys of `metadata.toml`, `short` in `structure.toml`, `synonyms`, the notations and the macros. A test refuses a new class, attribute or key of `metadata.toml` that the guide does not have. For ocourses/demo-course.dev#176.
 
+### Changed
+
+- The figures of the site are compiled side by side, as many at a time as the computer has cores, and no longer one by one: the first build of a course with many figures is shorter. For ocourses/demo-course.dev#176.
+
 ### Fixed
 
 - Without `content/macros.tex` or `content/references.bib`, `./build` says which file is missing, and that it may be empty. The PDF stopped in LaTeX, on packages to install. For ocourses/demo-course.dev#176.

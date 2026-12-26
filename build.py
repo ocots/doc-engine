@@ -226,12 +226,21 @@ def figures() -> None:
     out = host.RENDER / "generated"
     out.mkdir(parents=True, exist_ok=True)
     width = figure_width(TOKENS)
+    old = []
     for tex in sorted((host.ROOT / "content/figures").glob("*.tex")):
         svg = out / f"{tex.stem}.svg"
         if not svg.exists() or svg.stat().st_mtime < max(tex.stat().st_mtime, newest_shared):
-            with console.progress(tr("figure {name}", name=tex.stem)):
-                host.run(["tools/tikz2svg.sh", str(tex), str(svg), width, str(FIGURE_SCALE)])
-            host.REPORT.result(tr("figure {name}", name=tex.stem))
+            old.append((tex, svg))
+    if old:
+        def text(i: int) -> str:
+            return tr("figure {name}", name=old[i][0].stem)
+
+        with console.progress(text(0), len(old)) as update:
+            def done(i: int) -> None:
+                host.REPORT.result(text(i))
+                update(text(min(i + 1, len(old) - 1)), i + 1)
+            host.run_together([["tools/tikz2svg.sh", str(tex), str(svg), width, str(FIGURE_SCALE)]
+                               for tex, svg in old], done)
     (out / "data").mkdir(parents=True, exist_ok=True)
     for csv in (host.ROOT / "data").glob("*.csv"):
         target = out / "data" / csv.name
