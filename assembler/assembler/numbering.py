@@ -40,7 +40,8 @@ class Numbering:
     def add(self, f: dict, label: str, kind: str, name: str = "", number: str = "",
             counter: str | None = None, value: int | None = None) -> None:
         if label in self.entries:
-            raise AssemblyError(f"label defined twice: {label}")
+            raise AssemblyError(f"{f['file']}: label defined twice: {label} (first in "
+                                f"{self.entries[label].file})")
         self.entries[label] = Entry(label, kind, name, number, counter, value,
                                     f["page"], f["file"])
 

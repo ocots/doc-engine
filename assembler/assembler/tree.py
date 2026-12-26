@@ -37,11 +37,13 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
-from . import quarto
+from . import quarto, vocabulary
 
 # Kind of a brick, from the prefix of its label: kind, display name, counter.
 PREFIXES = {
@@ -170,13 +172,76 @@ CELL_FENCE = re.compile(r"^(\s*`{3,})\{([A-Za-z][\w-]*)([^}]*)\}", re.MULTILINE)
 UNCLOSED = re.compile(r"Div at line (\d+) column \d+ unclosed")
 
 
-def read_ast(path: Path) -> list:
+@contextmanager
+def in_file(file: str) -> Iterator[None]:
+    """An error raised here names the file."""
     try:
-        blocks = json.loads(_pandoc_json(CELL_FENCE.sub(r"\1{.\2\3}", path.read_text())))["blocks"]
-        walk(blocks, check_prefix)
+        yield
     except AssemblyError as e:
-        raise AssemblyError(f"{path.name}: {e}") from None
+        text = str(e)
+        raise AssemblyError(text if text.startswith(file) else f"{file}: {text}") from None
+
+
+def content_name(path: Path) -> str:
+    """The name of a file as structure.toml gives it: its path in content/."""
+    folders = path.parts[:-1]
+    if "content" not in folders:
+        return path.name
+    return "/".join(path.parts[len(folders) - folders[::-1].index("content"):])
+
+
+def read_ast(path: Path) -> list:
+    text = CELL_FENCE.sub(r"\1{.\2\3}", path.read_text())
+    with in_file(content_name(path)):
+        blocks = json.loads(_pandoc_json(text))["blocks"]
+        walk(blocks, check_prefix)
+        walk(blocks, check_words)
+        check_dollars(blocks, text)
     return blocks
+
+
+def check_words(node: dict) -> None:
+    """Refuse a label that pandoc does not read as one, and a misspelt class or attribute: the
+    block would be left in the text as a plain one, without number nor message."""
+    if node.get("t") not in ("Div", "Header", "Span"):
+        return
+    ident, classes, kvs = node["c"][0] if node["t"] == "Span" else attr(node)
+    if node["t"] == "Div":
+        for word in classes:  # ::: {rem:x}, ::: rem:x, ::: {#rem:x
+            name = word.strip("{}#")
+            if word[0] in "{#" or name.split(":", 1)[0] in PREFIXES and ":" in name:
+                raise AssemblyError(f"'::: {word}' is not the opening of a block: write "
+                                    + (f"::: {{#{name}}}" if ":" in name
+                                       else "::: {#label} or ::: {.class}"))
+    if node["t"] != "Span" and ":" in ident and not LABEL_RE.match(ident):
+        raise AssemblyError(f"'{ident}' is not a label: after the prefix, a name of letters "
+                            "without accents, digits, '-' and '_'")
+    if wrong := vocabulary.misspelt(classes, kvs):
+        raise AssemblyError(f"{ident}: {wrong}" if ident else wrong)
+
+
+def check_dollars(blocks: list, text: str) -> None:
+    """Refuse a dollar sign read as text: a formula without its end, or with a space inside its
+    signs. The one the author wants in the text is written \\$."""
+    if _with_dollar(blocks) and (found := _with_dollar(
+            json.loads(_pandoc_json(text.replace("\\$", "")))["blocks"])):
+        start = stringify(found["c"])
+        start = start[:60].rstrip() + "…" if len(start) > 60 else start
+        raise AssemblyError(f"a '$' is read as text in the paragraph \u201c{start}\u201d: a formula "
+                            "is not closed, or has a space just inside its $ (a dollar sign is "
+                            "written \\$)")
+
+
+def _with_dollar(blocks: list) -> dict | None:
+    """The first paragraph with a dollar sign in its text."""
+    found: list[dict] = []
+
+    def visit(n):
+        if n.get("t") in ("Para", "Plain"):
+            walk(n["c"], lambda x: found.append(n)
+                 if x.get("t") == "Str" and "$" in x["c"] else None)
+    walk(blocks, visit)
+    return found[0] if found else None
 
 
 def check_prefix(node: dict) -> None:
@@ -414,8 +479,10 @@ def skeleton(blocks: list) -> list[str]:
 
 
 def check_translation(root: Path, original: str, translation: str):
-    a = skeleton(read_ast(root / "content" / original))
-    b = skeleton(read_ast(root / "content" / translation))
+    with in_file(original):
+        a = skeleton(read_ast(root / "content" / original))
+    with in_file(translation):
+        b = skeleton(read_ast(root / "content" / translation))
     if a == b:
         return
     for i, (x, y) in enumerate(zip(a, b)):

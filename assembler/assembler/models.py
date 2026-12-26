@@ -65,13 +65,13 @@ def check(bricks: list) -> None:
             continue
         target = by_label.get(b.of)
         if target is None or target.kind not in STATEMENTS:
-            raise AssemblyError(f"{b.label}: of: {b.of} is not a statement of this edition")
+            raise AssemblyError(f"{b.file}: {b.label}: of: {b.of} is not a statement of this edition")
         if target.file != b.file:
-            raise AssemblyError(f"{b.label}: a model is in the file of its statement: {b.of} is "
+            raise AssemblyError(f"{b.file}: {b.label}: a model is in the file of its statement: {b.of} is "
                                 f"in {target.file}")
         if b.drops and b.drops not in target.hypotheses:
             names = ", ".join(target.hypotheses) or "none"
-            raise AssemblyError(f"{b.label}: drops: {b.of} has no hypothesis {b.drops} "
+            raise AssemblyError(f"{b.file}: {b.label}: drops: {b.of} has no hypothesis {b.drops} "
                                 f"(named: {names})")
 
 

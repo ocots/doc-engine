@@ -65,6 +65,10 @@ def read_slides(root: Path, tree: Tree) -> tuple[dict[str, dict[str, str | None]
         name = f["slides"]
         blocks = read_ast(root / "content" / name)
         included: dict[str, str | None] = {}
+        for b in blocks:
+            if b["t"] == "Header" and b["c"][0] == 1 and attr(b)[0] != f["label"]:
+                errors.append(f"{name}: the title must be {{#{f['label']}}}, the one of its "
+                              "chapter")
 
         def visit(blocks: list, inside: set[str], name=name, included=included):
             for b in blocks:

@@ -219,11 +219,11 @@ def check_references(tree: Tree) -> list[str]:
     for b in tree.bricks:
         for v, refs in b.refs.items():
             for ref in sorted(refs - known):
-                errors.append(unknown(f"{b.label} ({v})", ref))
+                errors.append(unknown(f"{b.file}: {b.label} ({v})", ref))
         if b.kind == "proof" and b.target not in known:
-            errors.append(f"{b.label}: proof of an unknown statement")
+            errors.append(f"{b.file}: {b.label}: proof of an unknown statement")
         if b.kind == "solution" and not (b.target in known and b.target.startswith("exo:")):
-            errors.append(f"{b.label}: solution of an unknown exercise")
+            errors.append(f"{b.file}: {b.label}: solution of an unknown exercise")
     for file, refs in tree.loose_refs.items():
         for ref in sorted(refs - known):
             errors.append(unknown(file, ref))

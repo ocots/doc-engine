@@ -1,4 +1,4 @@
-# Stray {#sec:stray}
+# Stray {#sec:stray-answer}
 
 :::: answer
 An answer of nothing.

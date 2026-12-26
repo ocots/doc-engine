@@ -28,12 +28,13 @@ from assembler import activities, engine, lean  # noqa: E402
 from assembler import status as work_status  # noqa: E402
 from assembler.contribute import Means  # noqa: E402
 from assembler.figures import unused_files  # noqa: E402
-from assembler.lang import NATIVE, words  # noqa: E402
+from assembler.lang import NAMES, NATIVE, words  # noqa: E402
 from assembler.license import load as load_license  # noqa: E402
 from assembler.notations import load as load_notations  # noqa: E402
 from assembler.outputs import write_assembly, write_render  # noqa: E402
 from assembler import resources as course_resources  # noqa: E402
 from assembler.tree import AssemblyError, build_tree  # noqa: E402
+from assembler.vocabulary import closest  # noqa: E402
 from assembler.views import check_references, decide_all, load_view  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -45,6 +46,41 @@ def read_toml(root: Path, name: str) -> dict:
         return tomllib.loads((root / "content" / name).read_text())
     except tomllib.TOMLDecodeError as e:
         raise ValueError(f"content/{name}: {e}") from None
+
+
+# The keys of metadata.toml that the engine reads: a key close to one of them is misspelt. An
+# unknown one is left alone: a repository may have keys of its own.
+METADATA = {
+    "title", "subtitle", "short-title", "abstract", "about", "language", "translations",
+    "division", "pdf", "year", "institution", "repository", "site", "julia", "logo",
+    "illustration", "model", "author", "license", "reproduce", "conventions",
+}
+
+
+def check_metadata(meta: dict) -> None:
+    """What the engine needs of metadata.toml, and its misspelt keys."""
+    where = "content/metadata.toml"
+    for name, table in [("", meta), *((f"[{k}] ", v) for k, v in meta.items()
+                                      if k in NAMES and isinstance(v, dict))]:
+        for key in table:
+            if near := closest(key, METADATA):
+                raise ValueError(f"{where}: {name}unknown key '{key}': did you mean '{near}'?")
+    if not isinstance(meta.get("title"), str) or not meta["title"].strip():
+        raise ValueError(f'{where}: title is missing (title = "...")')
+    authors = meta.get("author", [])
+    if not isinstance(authors, list) or not all(isinstance(a, dict) for a in authors):
+        raise ValueError(f"{where}: an author is declared by [[author]], with two brackets")
+    for i, author in enumerate(authors, 1):
+        if not isinstance(author.get("name"), str) or not author["name"].strip():
+            raise ValueError(f'{where}: [[author]] number {i}: name is missing (name = "...")')
+    translations = meta.get("translations", [])
+    if not isinstance(translations, list):
+        raise ValueError(f'{where}: translations is a list of languages (["fr"]), not '
+                         f"{translations!r}")
+    for code in translations:
+        if code not in NAMES:
+            raise ValueError(f"{where}: translations: {code!r} is not one of "
+                             + ", ".join(sorted(NAMES)))
 
 
 def languages(meta: dict, language: str | None) -> dict:
@@ -139,7 +175,9 @@ def main(argv=None) -> int:
 
     try:
         structure = read_toml(root, "structure.toml")
-        meta = languages(read_toml(root, "metadata.toml"), args.language)
+        meta = read_toml(root, "metadata.toml")
+        check_metadata(meta)
+        meta = languages(meta, args.language)
         notations = root / "content/notations.toml"
         entries = load_notations(notations, meta["language"]) if notations.exists() else []
         games = activities.load(root, meta["language"])
@@ -248,10 +286,14 @@ def main(argv=None) -> int:
                    shared)
     assembly_rel = Path(os.path.relpath(assembly, root / "render")).as_posix()
     engine.install(root / "render")
-    write_render(root, assembly, assembly_rel, tree, meta, status,
-                 style=args.edition == "dev", output_dir=args.output_dir, review=args.review,
-                 edition=args.edition, about=about, license=license,
-                 resources=shared)
+    try:
+        write_render(root, assembly, assembly_rel, tree, meta, status,
+                     style=args.edition == "dev", output_dir=args.output_dir,
+                     review=args.review, edition=args.edition, about=about, license=license,
+                     resources=shared)
+    except AssemblyError as e:  # a file that a page needs: a logo, an illustration
+        console.error(f"{e}")
+        return 1
     n = sum(1 for b in tree.bricks)
     msg = (f"assembled {args.edition}: {len(tree.files)} files, {n} bricks, "
            f"{len(tree.entries)} labels, {len(views)} views, {len(warnings)} warnings"

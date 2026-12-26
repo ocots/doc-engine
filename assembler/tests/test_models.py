@@ -108,7 +108,7 @@ class TestModels(unittest.TestCase):
     def test_a_reference_to_the_collection(self):
         tree = self.build(("An example of nothing.", "See @exa:n."))
         self.assertEqual(check_references(tree), [
-            'exa:one (full): exa:n is in the collection: it has no number to refer to '
+            's.qmd: exa:one (full): exa:n is in the collection: it has no number to refer to '
             '(place="prose" gives it one)'])
 
     def test_only_the_site_has_the_collection(self):

@@ -4,6 +4,25 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Changed
+
+- **A source may be refused that was accepted before**: a mistake that the engine left in the text, or left out, without a word is now an error of `./build`. For ocourses/demo-course.dev#176.
+  - A class or an attribute one or two letters away from one of the engine (`::: answr`, `plcae=`, `proof_of=`), with the word to write. The other classes and attributes are accepted as before.
+  - A label not written as one (`::: {rem:x}`, `::: rem:x`, a missing brace, an accent).
+  - A `$` read as text: a formula not closed, or with a space just inside its signs. A dollar sign is written `\$`.
+  - The title of a chapter or of its slides without the label of `structure.toml`.
+  - In `structure.toml` and `activities.toml`, an unknown table or key (`solution = "draft"` published the solutions); in `metadata.toml`, a key close to a known one, and a language of `translations` that the engine does not have.
+- The messages about a block name its file, by its path in `content/`; a label defined twice says where the first one is. For ocourses/demo-course.dev#176.
+
+### Fixed
+
+- A message instead of a Python traceback: an entry of `structure.toml` without `id` or `file`, `[td]` for `[[td]]`, no `title` in `metadata.toml`, an author without `name`, a logo, an illustration or an institution whose file is missing. For ocourses/demo-course.dev#176.
+- The warning about the changelog asks for "## Unreleased" in a work in English, for "## À venir" in French. For ocourses/demo-course.dev#176.
+
+---
+
 ## v0.16.3 — 2026-12-26
 
 ### Fixed
