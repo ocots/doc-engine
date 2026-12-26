@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- `publish.py` no longer takes a script of the pages for an unpublished solution: it refused the tree of a course that has no unpublished solution. It now reads the tags of the pages, and their comments. For ocourses/demo-course.dev#186.
+
+---
+
 ## v0.19.0 — 2026-12-26
 
 ### Added
