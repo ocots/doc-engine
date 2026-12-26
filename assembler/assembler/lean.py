@@ -1,8 +1,8 @@
 """Lean: link the statements to their declarations, and check their status.
 
 A statement declares its declarations once, `lean="AdjointMethod.hasFDerivAt_reduced"`. The
-status of every declaration of the library is computed by `./build lean` (tools/build.py runs
-`lake build`, then tools/lean/query.lean) and written to out/internal/lean/status.json:
+status of every declaration of the library is computed by `./build lean`
+(tools/lean_library.py runs `lake build`, then tools/lean/query.lean) and written to out/internal/lean/status.json:
 
     {"toolchain": "leanprover/lean4:v4.35.0", "mathlib": "v4.35.0",
      "declarations": {"<name>": {"kind", "module", "file", "first", "last", "axioms", "code",

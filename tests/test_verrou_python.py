@@ -19,6 +19,8 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build  # noqa: E402
+import environments  # noqa: E402
+import host  # noqa: E402
 import publish  # noqa: E402
 
 FAKE_UV = f"""#!{sys.executable}
@@ -57,11 +59,11 @@ class Verrou(unittest.TestCase):
         self.uv.write_text(FAKE_UV)
         self.uv.chmod(0o755)
         self.store = self.root / "store"
-        for p in (mock.patch.object(build, "ROOT", self.root),
-                  mock.patch.object(build, "PYTHON_STORE", self.store),
-                  mock.patch.object(build, "_checked_locks", set()),
+        for p in (mock.patch.object(host, "ROOT", self.root),
+                  mock.patch.object(environments, "PYTHON_STORE", self.store),
+                  mock.patch.object(environments, "_checked_locks", set()),
                   mock.patch.dict(os.environ, {"PATH": str(self.bin)}),
-                  mock.patch.dict(build.ENV, {"PATH": str(self.bin)})):
+                  mock.patch.dict(host.ENV, {"PATH": str(self.bin)})):
             p.start()
             self.addCleanup(p.stop)
 
@@ -78,8 +80,8 @@ class Verrou(unittest.TestCase):
 
     def refused(self) -> str:
         with contextlib.redirect_stderr(io.StringIO()), \
-                self.assertRaises(build.BuildError) as e:
-            build.python_env(self.folder)
+                self.assertRaises(host.BuildError) as e:
+            environments.python_env(self.folder)
         return str(e.exception)
 
 
@@ -111,20 +113,20 @@ class TestEnvironnement(Verrou):
         self.build("lock")
 
     def test_cree_depuis_le_verrou_puis_reutilise(self):
-        python = build.python_env(self.folder)
+        python = environments.python_env(self.folder)
         self.assertTrue(python.startswith(str(self.store)))
         self.assertIn("--frozen", self.calls("sync")[0])
-        self.assertEqual(build.python_env(self.folder), python)
+        self.assertEqual(environments.python_env(self.folder), python)
         self.assertEqual(len(self.calls("sync")), 1)
 
     def test_la_cle_suit_le_verrou(self):
-        first = build.python_env(self.folder)
+        first = environments.python_env(self.folder)
         lock = self.folder / "uv.lock"
         text = lock.read_text()
         lock.write_text(text + '[[package]]\nname = "numpy"\n')
-        self.assertNotEqual(build.python_env(self.folder), first)
+        self.assertNotEqual(environments.python_env(self.folder), first)
         lock.write_text(text)
-        self.assertEqual(build.python_env(self.folder), first)
+        self.assertEqual(environments.python_env(self.folder), first)
 
     def test_un_verrou_perime(self):
         (self.folder / "stale").touch()
@@ -154,7 +156,7 @@ class TestEnvironnement(Verrou):
         for name in ("pyproject.toml", "uv.lock"):
             (self.folder / name).unlink()
         (self.folder / "requirements.txt").write_text("numpy\n")
-        self.assertFalse(build.python_locked(self.folder))
+        self.assertFalse(environments.python_locked(self.folder))
 
 
 class TestArchive(Verrou):
@@ -174,13 +176,13 @@ class TestArchive(Verrou):
             (render / build.SCRATCH).mkdir(parents=True, exist_ok=True)
             (render / build.SCRATCH / f"{name}.ipynb").write_text('{"cells": []}')
         (self.root / "content/macros.tex").write_text("")
-        with (mock.patch.object(build, "RENDER", render),
+        with (mock.patch.object(host, "RENDER", render),
               mock.patch.object(build, "part"), mock.patch.object(build, "assemble"),
-              mock.patch.object(build, "quarto_julia"),
-              mock.patch.object(build, "quarto_env", return_value={}),
-              mock.patch.object(build, "documents", return_value=[doc]),
-              mock.patch.object(build, "tp_dir", return_value=self.root / "out"),
-              mock.patch.object(build, "run", quarto),
+              mock.patch.object(environments, "quarto_julia"),
+              mock.patch.object(environments, "quarto_env", return_value={}),
+              mock.patch.object(host, "documents", return_value=[doc]),
+              mock.patch.object(host, "tp_dir", return_value=self.root / "out"),
+              mock.patch.object(host, "run", quarto),
               contextlib.redirect_stdout(io.StringIO())):
             build.build_tp()
         self.out = self.root / "out" / name

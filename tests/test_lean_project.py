@@ -17,7 +17,8 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import build  # noqa: E402
+import host  # noqa: E402
+import lean_library  # noqa: E402
 import reproduce  # noqa: E402
 
 PROJECT = Path(__file__).parent / "lean"
@@ -40,17 +41,20 @@ class TestLeanProject(unittest.TestCase):
         cls.root = Path(tempfile.mkdtemp(prefix="ocots-lean-")).resolve()
         cls.addClassCleanup(shutil.rmtree, cls.root, ignore_errors=True)
         shutil.copytree(PROJECT, cls.root / "lean")
-        shutil.copytree(build.ENGINE / "lean", cls.root / "tools/lean")
+        shutil.copytree(host.ENGINE / "lean", cls.root / "tools/lean")
         (cls.root / "build.toml").write_text(
             "schema = 1\n[steps]\nlean = true\njulia = false\n[checks]\npersonal-data = true\n")
         cls.status_file = cls.root / "out/status.json"
-        for name, value in (("ROOT", cls.root), ("LEAN", cls.root / "lean"),
-                            ("LEAN_STATUS", cls.status_file), ("LEAN_STORE", cls.root / "store")):
-            p = mock.patch.object(build, name, value)
+        for module, name, value in (
+                (host, "ROOT", cls.root),
+                (lean_library, "LEAN", cls.root / "lean"),
+                (lean_library, "LEAN_STATUS", cls.status_file),
+                (lean_library, "LEAN_STORE", cls.root / "store")):
+            p = mock.patch.object(module, name, value)
             p.start()
             cls.addClassCleanup(p.stop)
         with contextlib.redirect_stdout(io.StringIO()):
-            build.lean_status()
+            lean_library.lean_status()
         cls.status = json.loads(cls.status_file.read_text())
 
     def parts(self, name):
@@ -118,8 +122,8 @@ class TestLeanProject(unittest.TestCase):
         self.assertIn("unfinished: uses [sorryAx]", r.stdout)
 
     def test_it_is_done_again_only_when_a_source_changes(self):
-        with mock.patch.object(build, "run") as run:
-            build.lean_status()
+        with mock.patch.object(host, "run") as run:
+            lean_library.lean_status()
             run.assert_not_called()
 
 

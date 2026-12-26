@@ -24,6 +24,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build  # noqa: E402
+import host  # noqa: E402
 import check_numbering  # noqa: E402
 import search_index  # noqa: E402
 from assembler.lang import words  # noqa: E402  (chemin posé par search_index)
@@ -231,8 +232,8 @@ class TestContrat(unittest.TestCase):
 
     def test_le_build_le_lit(self):
         # la page d'une figure est refaite quand le tracé ou les données de celle-ci changent
-        with (mock.patch.object(build, "ROOT", self.root),
-              mock.patch.object(build, "RENDER", self.root / "render"),
+        with (mock.patch.object(host, "ROOT", self.root),
+              mock.patch.object(host, "RENDER", self.root / "render"),
               mock.patch.object(build, "GLOBAL_INPUTS", [])):
             inputs = build.page_inputs("chap-un.qmd", self.example["bricks"], self.assembly)
         for name in ("content/figures/essai.tex", "content/figures/essai.ojs",
