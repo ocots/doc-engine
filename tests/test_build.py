@@ -269,6 +269,51 @@ class TestServeur(unittest.TestCase):
                 server.httpd.server_close()
 
 
+class TestServeRebuilds(unittest.TestCase):
+    """The loop of ./build serve. Quarto is replaced by a function that counts the builds, the
+    clock by one that stops the server (Ctrl-C) after a few looks at the files."""
+
+    def builds(self, during_first_build) -> list[str]:
+        """What the source said at each build."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / "content").mkdir()
+            source = root / "content/chapter.qmd"
+            source.write_text("before")
+            built = []
+            looks = []
+
+            def build_sites(review, language=None):
+                built.append(source.read_text())
+                if len(built) == 1:
+                    during_first_build(source)
+
+            def sleep(seconds):
+                looks.append(seconds)
+                if len(looks) > 6:
+                    raise KeyboardInterrupt
+
+            with (mock.patch.object(build, "ROOT", root),
+                  mock.patch.object(build, "WATCHED", ["content"]),
+                  mock.patch.object(build, "SERVERS", root / "serve"),
+                  mock.patch.object(build.Site, "home", root / "site"),
+                  mock.patch.object(build, "build_sites", build_sites),
+                  mock.patch.object(build.time, "sleep", sleep),
+                  contextlib.redirect_stdout(io.StringIO())):
+                build.serve(review=True, port=free_port(), open_browser=False)
+            return built
+
+    def test_a_file_saved_during_the_first_build_is_built(self):
+        def save(source: Path) -> None:
+            source.write_text("after")
+            os.utime(source, (0, 0))  # another date, whatever the precision of the file system
+
+        self.assertEqual(self.builds(save), ["before", "after"])
+
+    def test_without_a_change_there_is_one_build(self):
+        self.assertEqual(self.builds(lambda source: None), ["before"])
+
+
 class TestStop(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

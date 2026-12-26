@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- `./build serve` builds again when a file is saved during its first build; the change was ignored until the next save.
+
+---
+
 ## v0.12.0 — 2026-12-24
 
 ### Changed
