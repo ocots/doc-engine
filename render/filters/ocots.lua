@@ -82,7 +82,7 @@ local include_exercises = course.include_exercises
 local quiz_answers_blocks = quiz.quiz_answers_blocks
 local review_block, Div = render.review_block, render.Div
 local Header, langs_beside_title = titles.Header, titles.langs_beside_title
-local page_titles, tp_pages = titles.page_titles, titles.tp_pages
+local page_titles, tp_pages, discuss_data = titles.page_titles, titles.tp_pages, titles.discuss_data
 local appendix_blocks = appendix.appendix_blocks
 local slide_blocks, mathjax_hub_for_slides = slides.slide_blocks, slides.mathjax_hub_for_slides
 local beamer_blocks = beamer.beamer_blocks
@@ -265,6 +265,8 @@ local function Pandoc(doc)
     doc.blocks:insert(page_titles(numbering.files))
     local pages = tp_pages(numbering.files)
     if pages then doc.blocks:insert(pages) end
+    -- not in the review build: its drafts have no page on the public site
+    if numbering.discuss and not state.review then doc.blocks:insert(discuss_data(numbering.discuss)) end
   end
   return doc
 end

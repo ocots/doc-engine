@@ -6,7 +6,7 @@ body:
     attributes:
       label: Version
       description: The one shown on the home page of the site and at the start of the PDF.
-  - type: input
+  - type: textarea
     id: place
     attributes:
       label: Where

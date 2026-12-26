@@ -6,6 +6,11 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ## Unreleased
 
+### Added
+
+- Every page of a site with a public repository (`repository` in `content/metadata.toml`) holds what the button "Suggest or report" needs: the version, the issue forms, and the statements, examples, figures and exercises of the page with their Lean links (`script#ocots-discuss`). The button and its window come from design-tokens; with a version that does not have them, nothing changes. `numbering.json` has a new optional object `discuss`. For ocourses/demo-course.dev#213.
+- In the issue forms, the field "Where" takes several lines, one per statement chosen. For ocourses/demo-course.dev#213.
+
 ### Fixed
 
 - `publish.py` no longer takes a script of the pages for an unpublished solution: it refused the tree of a course that has no unpublished solution. It now reads the tags of the pages, and their comments. For ocourses/demo-course.dev#186.

@@ -345,6 +345,16 @@
    }
   ]
  },
+ "discuss": {
+  "version": "développement",
+  "source": "https://github.com/o/c/blob/HEAD/",
+  "search": "https://github.com/o/c/issues?q=",
+  "forms": {
+   "error": "https://github.com/o/c/issues/new?template=1-erreur.yml",
+   "question": "https://github.com/o/c/issues/new?template=4-suggestion.yml"
+  },
+  "address": "https://exemple.org/cours/"
+ },
  "activities": [
   {
    "name": "atelier",

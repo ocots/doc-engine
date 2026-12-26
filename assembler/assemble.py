@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import console  # noqa: E402
-from assembler import activities, engine, lean  # noqa: E402
+from assembler import activities, contribute, engine, lean  # noqa: E402
 from assembler import status as work_status  # noqa: E402
 from assembler.contribute import Means  # noqa: E402
 from assembler.figures import unused_files  # noqa: E402
@@ -286,7 +286,7 @@ def main(argv=None) -> int:
         old_view.unlink()
     write_assembly(assembly, tree, views, decisions, warnings,
                    lean_links, lean.summary(lean_status) if lean_links else {}, status, lang,
-                   shared)
+                   shared, contribute.discuss(meta, status))
     assembly_rel = Path(os.path.relpath(assembly, root / "render")).as_posix()
     engine.install(root / "render")
     try:

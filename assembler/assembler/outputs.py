@@ -48,7 +48,7 @@ def write_assembly(out: Path, tree: Tree, views: dict[str, View],
                    decisions: dict[str, dict[str, Decision]], warnings: list[str],
                    lean_links: dict[str, dict] | None = None, lean_setting: dict | None = None,
                    status: Status | None = None, lang: dict | None = None,
-                   resources: Resources | None = None):
+                   resources: Resources | None = None, discuss: dict | None = None):
     lean_links = lean_links or {}
     out.mkdir(parents=True, exist_ok=True)
     if status:
@@ -71,6 +71,8 @@ def write_assembly(out: Path, tree: Tree, views: dict[str, View],
         numbering["lean"] = lean_setting
     if lang:
         numbering["lang"] = lang
+    if discuss:  # the button "Suggest or report" (contribute.py)
+        numbering["discuss"] = discuss
     if resources and resources.activity_list:
         numbering["activities"] = resources.activity_list
     if resources and resources.marks:  # the entries of the index, for the search of the site

@@ -1,6 +1,8 @@
 """The message to the readers (assembler/contribute.py)."""
 
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 
 from assembler import contribute
 from assembler.contribute import Means
@@ -45,6 +47,45 @@ class TestSection(unittest.TestCase):
                  if l.startswith("- ")]
         self.assertTrue(all(l.endswith(" ;") for l in lines[:-1]))
         self.assertTrue(lines[-1].endswith("."))
+
+
+class TestDiscuss(unittest.TestCase):
+    META = {"repository": "org/work", "language": "fr", "original-language": "fr"}
+    RELEASED = SimpleNamespace(version="1.2.0", after=None)
+
+    def discuss(self, status=RELEASED, **meta):
+        return contribute.discuss(self.META | meta, status)
+
+    def test_nothing_without_a_public_repository(self):
+        self.assertIsNone(self.discuss(repository=""))
+
+    def test_the_forms_exist(self):
+        folder = Path(__file__).resolve().parents[2] / "publication/issues"
+        for original in ("fr", "en"):
+            forms = self.discuss(**{"original-language": original})["forms"]
+            self.assertEqual(set(forms), {"error", "question"})
+            for address in forms.values():
+                start, name = address.split("?template=")
+                self.assertEqual(start, "https://github.com/org/work/issues/new")
+                text = (folder / original / name).read_text()
+                # the fields that the button fills: the place has one line per statement chosen
+                self.assertIn("  - type: input\n    id: version\n", text)
+                self.assertIn("  - type: textarea\n    id: place\n", text)
+
+    def test_the_version_in_the_language_of_the_forms(self):
+        self.assertEqual(self.discuss()["version"], "1.2.0")
+        later = SimpleNamespace(version=None, after="v0.3.0")
+        self.assertEqual(self.discuss(later)["version"], "développement, après 0.3.0")
+        self.assertEqual(self.discuss(later, language="en")["version"],
+                         "développement, après 0.3.0")
+        self.assertEqual(self.discuss(None, **{"original-language": "en"})["version"],
+                         "development")
+
+    def test_the_address_of_the_pages_of_each_language(self):
+        self.assertNotIn("address", self.discuss())
+        site = "https://exemple.org/work"
+        self.assertEqual(self.discuss(site=site)["address"], site + "/")
+        self.assertEqual(self.discuss(site=site + "/", language="en")["address"], site + "/en/")
 
 
 if __name__ == "__main__":

@@ -120,7 +120,7 @@ Dans l'ordre du cours : les parties et leurs chapitres, puis les TD, les TP et l
 | `lang.alternates[].prefix` | texte | le chemin d'une page vers la même page dans cette langue |
 | `lang.alternates[].missing` | liste, facultatif | les pages que cette langue n'a pas : le lien mène à son accueil |
 
-## `lean`, `index`, `citations`, `activities` : facultatifs
+## `lean`, `discuss`, `index`, `citations`, `activities` : facultatifs
 
 | Champ | Type | Sens |
 |---|---|---|
@@ -128,6 +128,14 @@ Dans l'ordre du cours : les parties et leurs chapitres, puis les TD, les TP et l
 | `lean.toolchain` | texte | la version de Lean |
 | `lean.mathlib` | texte | celle de Mathlib |
 | `lean.axioms` | liste | les axiomes admis |
+| `discuss` | objet, facultatif | ce qu'il faut au bouton « Proposer ou signaler » (`assembler/contribute.py`) ; présent si `metadata.toml` a `repository` |
+| `discuss.version` | texte | la version, telle qu'elle s'écrit dans une issue |
+| `discuss.source` | texte | le début de l'adresse d'un fichier du dépôt public |
+| `discuss.search` | texte | le début de l'adresse d'une recherche dans ses issues |
+| `discuss.forms` | objet | les adresses des formulaires |
+| `discuss.forms.error` | texte | celui d'une erreur |
+| `discuss.forms.question` | texte | celui d'une question ou d'une idée |
+| `discuss.address` | texte, facultatif | le début de l'adresse d'une page du site dans cette langue ; absent si `metadata.toml` n'a pas `site` |
 | `index` | liste, facultatif | les marques de l'index que le site montre (`assembler/resources.py`) |
 | `index[].entry` | texte | l'entrée, sous-entrée comprise (« Limite, unicité ») |
 | `index[].href` | texte | la page et l'ancre : l'énoncé qui contient la marque, sinon la marque elle-même |

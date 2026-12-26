@@ -607,6 +607,52 @@ class TestTitresComplets(unittest.TestCase):
         self.assertNotIn("ocots-page-titles", render(Cours.root("public"), "poly.qmd", "latex"))
 
 
+class TestProposerOuSignaler(unittest.TestCase):
+    # ce qu'il faut au bouton « Proposer ou signaler » (demo-course.dev#213), en JSON dans la
+    # page : le script d'ocots-style (explorer.html) en fait le bouton et l'adresse de l'issue
+    DONNEES = re.compile(r'<script type="application/json" id="ocots-discuss">(.*?)</script>')
+
+    @classmethod
+    def setUpClass(cls):
+        def change(content):
+            p = content / "metadata.toml"
+            p.write_text('repository = "o/c"\nsite = "https://exemple.org/c"\n' + p.read_text())
+
+        cls.cours = assemble("public", change)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.cours, ignore_errors=True)
+
+    def donnees(self, page: str) -> dict:
+        found = self.DONNEES.findall(render(self.cours, page, "html"))
+        self.assertEqual(len(found), 1, page)
+        return json.loads(found[0])
+
+    def test_les_enonces_de_la_page(self):
+        d = self.donnees("chap-un.qmd")
+        self.assertEqual(d["page"], "https://exemple.org/c/chap-un.html")
+        self.assertIn("template=1-erreur.yml", d["forms"]["error"])
+        self.assertEqual(d["items"]["thm:principal"]["name"], "Théorème 1.1.2")
+        self.assertEqual(d["items"]["thm:principal"]["title"], "Principal")
+
+    def test_chaque_cle_est_une_ancre_de_la_page(self):
+        for page in ("chap-un.qmd", "td-1.qmd"):
+            sortie = render(self.cours, page, "html")
+            cles = self.donnees(page)["items"]
+            self.assertTrue(cles)
+            for cle in cles:
+                self.assertIn(f'id="{cle}"', sortie, page)
+
+    def test_une_page_sans_enonce(self):
+        self.assertNotIn("items", self.donnees("index.qmd"))
+
+    def test_ni_sans_depot_public_ni_hors_du_site(self):
+        self.assertNotIn("ocots-discuss", render(Cours.root("public"), "chap-un.qmd", "html"))
+        self.assertNotIn("ocots-discuss", render(self.cours, "slides.qmd", "revealjs"))
+        self.assertNotIn("ocots-discuss", render(self.cours, "poly.qmd", "latex"))
+
+
 class TestAilleurs(unittest.TestCase):
     # « Ce chapitre ailleurs » sous « Sur cette page » : le polycopié et les transparents,
     # par les other-links de Quarto (revue de style, D4)
@@ -1489,6 +1535,8 @@ class TestLean(unittest.TestCase):
             status = content.parent / "out/internal/lean/status.json"
             status.parent.mkdir(parents=True)
             status.write_text(json.dumps(LEAN_STATUS))
+            meta = content / "metadata.toml"
+            meta.write_text('repository = "o/c"\n' + meta.read_text())
         cls.root = assemble("public", change)
         cls.addClassCleanup(shutil.rmtree, cls.root, ignore_errors=True)
 
@@ -1502,6 +1550,13 @@ class TestLean(unittest.TestCase):
         subprocess.run([sys.executable, str(ROOT / "tools/assembler/assemble.py"), "--root",
                         str(self.root), "--edition", "public"], check=True, capture_output=True)
         return render(self.root, "poly.qmd", "latex", "top-level-division=chapter")
+
+    def test_le_lien_lean_de_proposer_ou_signaler(self):
+        page = render(self.root, "chap-un.qmd", "html")
+        data = json.loads(TestProposerOuSignaler.DONNEES.search(page)[1])
+        self.assertEqual(data["items"]["thm:principal"]["lean"],
+                         ["https://github.com/o/c/blob/HEAD/lean/Essai/Abs.lean#L3-L5"])
+        self.assertNotIn("page", data)  # sans `site`, le script prend l'adresse de la page
 
     def test_sans_choix_le_poly_ne_montre_rien(self):
         tex = self.poly(None)

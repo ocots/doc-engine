@@ -52,7 +52,7 @@ The other keys are optional:
 | `illustration` | a file of `content/`, in the corner of the home page: a decoration, hidden on a phone |
 | `model` | the look of the site: `"poly"` (that of the PDF, the default), `"docs"` or `"sobre"`; the reader may choose another one |
 | `institution` | the logos of the PDF and of the slides: keys of `template/institutions.json`, separated by commas |
-| `repository` | the public repository, `"owner/name"`: where to report an error, and where the notebooks are opened from |
+| `repository` | the public repository, `"owner/name"`: where to report an error, and where the notebooks are opened from; every page then has the button "Suggest or report", which opens an issue with the version, the statements chosen and their links |
 | `site` | the address of the published site, for the links printed in the PDF |
 | `julia` | the version of Julia that runs the practical works |
 | `conventions` | the version of the conventions the work follows, `"X.Y.Z"` |

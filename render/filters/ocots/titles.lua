@@ -118,9 +118,40 @@ local function tp_pages(files)
   return html('<script type="application/json" id="ocots-tp-pages">' .. json .. "</script>")
 end
 
+-- What the button "Suggest or report" of the page needs: a JSON object that ocots-style
+-- (explorer.html) reads, the contract being tests/fixtures/discuss.html there. `discuss` is that of
+-- numbering.json (assembler/contribute.py); `items` has the statements, the examples, the figures
+-- and the exercises of the page, by key, in no order: the script takes that of the page, and leaves
+-- out what the page does not show.
+local not_listed = { proof = true, solution = true, prose = true }
+
+local function discuss_data(discuss)
+  local items, any = {}, false
+  for label, b in pairs(state.bricks) do
+    local r, n = state.entries[label], state.td_numbers and state.td_numbers[label]
+    if r and not not_listed[b.kind] and (n or b.page == state.recorded_page) then
+      local item = { name = r.name .. " " .. (n or r.number) }
+      if b.title ~= "" then item.title = b.title end
+      if b.lean then
+        item.lean = pandoc.List(b.lean.declarations):map(function(d)
+          return discuss.source .. d.file .. "#L" .. math.floor(d.first) .. "-L" .. math.floor(d.last)
+        end)
+      end
+      items[label] = item
+      any = true
+    end
+  end
+  local data = { version = discuss.version, forms = discuss.forms, search = discuss.search }
+  if discuss.address then data.page = discuss.address .. state.current_page end
+  if any then data.items = items end
+  local json = pandoc.json.encode(data):gsub("</", "<\\/")
+  return html('<script type="application/json" id="ocots-discuss">' .. json .. "</script>")
+end
+
 return {
   Header = Header,
   langs_beside_title = langs_beside_title,
   page_titles = page_titles,
   tp_pages = tp_pages,
+  discuss_data = discuss_data,
 }

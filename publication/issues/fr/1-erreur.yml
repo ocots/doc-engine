@@ -8,7 +8,7 @@ body:
       description: Celle qui est affichée sur la page d'accueil du site et au début du PDF.
     validations:
       required: true
-  - type: input
+  - type: textarea
     id: place
     attributes:
       label: Où
