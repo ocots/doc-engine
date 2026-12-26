@@ -1,6 +1,7 @@
-# Le corrigé d'un TD (classe ocots-td) : chaque corrigé suit son exercice.
+# The solutions of a tutorial (class ocots-td): each after its question, in its short version,
+# or whole when it has only one.
 [view]
 format = "latex"
 
 [defaults.solution]
-variant = "full"
+variant = "short"

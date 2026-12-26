@@ -5,6 +5,8 @@ words of the work's language.
 Run from the repository root: ./build test (they call `quarto pandoc`).
 """
 
+import shutil
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -181,6 +183,69 @@ class TestAnswers(unittest.TestCase):
         from assembler.tree import skeleton, read_ast
         sk = skeleton(read_ast(FIXTURE / "content/a/3-exercises.qmd"))
         self.assertIn("exo:one (full) answers=1", sk)
+
+
+SHORT = """:::: answer
+::::: {variant="short"}
+Short, see @def:a.
+:::::
+::::: {variant="full"}
+Whole, see @def:b.
+:::::
+::::
+"""
+
+
+class TestShortAnswers(unittest.TestCase):
+    """An answer may have a short version; the solution then has two variants."""
+
+    def tree(self, answers):
+        root = Path(tempfile.mkdtemp(prefix="ocots-short-"))
+        self.addCleanup(shutil.rmtree, root)
+        (root / "content").mkdir()
+        (root / "content/c.qmd").write_text(
+            "# C {#chap:c}\n\n::: {#def:a}\nA.\n:::\n\n::: {#def:b}\nB.\n:::\n\n"
+            "::: {#exo:e}\nDo it.\n\n" + answers + ":::\n")
+        return build_tree(root, {"section": [{"id": "chap:c", "file": "c.qmd",
+                                              "status": "published"}]},
+                          "dev", NAMES["fr"], "chapter")
+
+    def solution(self, answers):
+        return next(b for b in self.tree(answers).bricks if b.kind == "solution")
+
+    def refused(self, answers, message):
+        with self.assertRaises(AssemblyError) as err:
+            self.tree(answers)
+        self.assertIn(message, str(err.exception))
+
+    def test_one_version(self):
+        self.assertEqual(self.solution(":::: answer\nWhole.\n::::\n").variants, ["full"])
+
+    def test_two_versions_with_their_references(self):
+        sol = self.solution(SHORT)
+        self.assertEqual(sol.variants, ["short", "full"])
+        self.assertEqual(sol.refs, {"short": {"def:a"}, "full": {"def:b"}})
+
+    def test_an_answer_without_a_short_version_is_in_both(self):
+        sol = self.solution(SHORT + "\n:::: answer\nAlso @exo:e.\n::::\n")
+        self.assertEqual(sol.refs, {"short": {"def:a", "exo:e"}, "full": {"def:b", "exo:e"}})
+
+    def test_what_is_refused(self):
+        self.refused(SHORT.replace('"full"', '"long"'), "its variants are short and full")
+        self.refused(SHORT.replace('"full"', '"short"'), "appears twice")
+        self.refused(SHORT.replace(":::: answer\n", ":::: answer\nText.\n\n", 1),
+                     "contains only variant blocks")
+        self.refused(SHORT.replace(":::: answer\n", ":::: answer\n### Title\n\n", 1),
+                     "contains only variant blocks")
+        self.refused(SHORT.replace("Whole", "$$x \\label{eq:x}$$ Whole"), "labelled equation")
+
+    def test_a_translation_has_the_same_versions(self):
+        from assembler.tree import read_ast, skeleton
+        root = Path(tempfile.mkdtemp(prefix="ocots-short-"))
+        self.addCleanup(shutil.rmtree, root)
+        (root / "c.qmd").write_text("::: {#exo:e}\nDo it.\n\n" + SHORT + ":::\n")
+        self.assertEqual(skeleton(read_ast(root / "c.qmd")),
+                         ["exo:e (full) answers=1 answer 1 (short, full)"])
 
 
 class TestTranslations(unittest.TestCase):
