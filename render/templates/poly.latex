@@ -69,10 +69,10 @@ $endif$
 \author{$for(author)$$author$$sep$ \and $endfor$}
 \date{$if(year)$$year$$else$\today$endif$}
 \makeindex
-$if(top-level-division)$
-$else$
+$if(sections-alone)$
 % Files that are sections (division = "section"): the class numbers a section within a chapter,
-% and there is none.
+% and there is none. Written by the assembler (outputs.py): Quarto keeps top-level-division for
+% itself, and the template never sees it.
 \renewcommand{\thesection}{\arabic{section}}
 $endif$
 $if(work-status)$

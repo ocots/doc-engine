@@ -348,7 +348,7 @@ class _RenderWriter:
                  *([f"subtitle: {_yaml_str(self.subtitle)}"] if self.subtitle else []),
                  *([f"institution: {meta['institution']}"] if meta.get("institution") else []),
                  *([f"year: {_yaml_str(meta['year'])}"] if meta.get("year") else []),
-                 *(["top-level-division: chapter"] if self.chapters else []),
+                 "top-level-division: chapter" if self.chapters else "sections-alone: true",
                  *([f"work-status: {_yaml_str(self.poly_status)}"] if self.poly_status else []),
                  *([f"notice: {_yaml_str(notice_text)}"] if notice_text else []),
                  f"ocots-view: {self.pdf}",
