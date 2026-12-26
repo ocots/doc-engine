@@ -14,6 +14,7 @@ The text is [Pandoc Markdown](https://pandoc.org/MANUAL.html#pandocs-markdown), 
 | the slides of a chapter | [Slides](#slides) |
 | a tutorial, a practical work, an exam | [Tutorials, practical works and exams](#tutorials-practical-works-and-exams) |
 | the same text in another language | [Translations](#translations) |
+| the list of notations, a macro for the formulas | [Notations and macros](#notations-and-macros) |
 
 ## The files
 
@@ -40,6 +41,25 @@ name = "Author"
 ```
 
 A work that is not a course, such as a survey or a working paper, has `kind = "document"`: the site and the PDF then say "Start reading" and "How this document is made" instead of "Start the course" and "How this course is made". The rest is the same. Without tutorials, practical works or exams in `structure.toml`, the site shows no trace of them.
+
+The other keys are optional:
+
+| Key | What it is |
+|---|---|
+| `abstract` | the summary, under the title of the home page |
+| `about` | a short text of your own on the page "How this course is made" |
+| `logo` | a file of `content/`, at the top of the menu; without it, the initials of `short-title` |
+| `illustration` | a file of `content/`, in the corner of the home page: a decoration, hidden on a phone |
+| `model` | the look of the site: `"poly"` (that of the PDF, the default), `"docs"` or `"sobre"`; the reader may choose another one |
+| `institution` | the logos of the PDF and of the slides: keys of `template/institutions.json`, separated by commas |
+| `repository` | the public repository, `"owner/name"`: where to report an error, and where the notebooks are opened from |
+| `site` | the address of the published site, for the links printed in the PDF |
+| `julia` | the version of Julia that runs the practical works |
+| `conventions` | the version of the conventions the work follows, `"X.Y.Z"` |
+| `[license]` | `name` and `url` of the license of the text; `LICENSE.md` links to the same address |
+| `[reproduce.lean]`, `[reproduce.code]` | what the last full reproduction took, as measured: `date`, `machine`, `time`, `download`, `disk` |
+
+The table of a translation (`[fr]` above) may give any of the texts again: `title`, `subtitle`, `short-title`, `abstract`, `about`.
 
 `content/structure.toml` lists the files, in the order of the document. A file that is not in it is not in the document.
 
@@ -73,7 +93,7 @@ status = "draft"                             # "published" once the exam is over
 solutions = "draft"
 ```
 
-The chapters may be grouped in parts: `[[part]]`, with its own file, then its `[[part.section]]`.
+A file may also have `short = "..."`, a shorter title for the menu of the site. The chapters may be grouped in parts: `[[part]]`, with its own file, then its `[[part.section]]`.
 
 `content/journal.md` tells the students what changed; it is a page of the site. What is new goes under `## Unreleased`, which becomes `## X.Y.Z` when that version is published.
 
@@ -112,7 +132,7 @@ The terms of @eq:inverse decrease.
 - **A formula** is between two `$`, with no space just inside them. A dollar sign in the text is written `\$`.
 - **An equation** has a number only when it has a `\label{eq:...}`.
 - **A citation** is `[@key]`, with the key of an entry of `content/references.bib`. A key has no colon.
-- **The index**: `[text]{.idxdef}` where a word is defined, `[text]{.idx}` where it is used. `entry="..."` gives the entry when it is not the text itself, with `!` before a subentry (`entry="Sequence!bounded"`) and `@` after a sort key.
+- **The index**: `[text]{.idxdef}` where a word is defined, `[text]{.idx}` where it is used. `entry="..."` gives the entry when it is not the text itself, with `!` before a subentry (`entry="Sequence!bounded"`) and `@` after a sort key. `synonyms="limit point, cluster point"` gives other words, separated by commas, that the search of the site also finds.
 
 <!-- file: references.bib -->
 ```bibtex
@@ -489,4 +509,32 @@ Utiliser la @def:convergence sur une première suite.
 ::: {.further}
 Le @thm:monotone se passe de la limite.
 :::
+```
+
+## Notations and macros
+
+`content/notations.toml` is the list of notations: a page of the site and a page of the PDF. It is optional. The entries keep their order; each has its group and its description in every language of the document. A backslash is doubled, since the file is in TOML.
+
+<!-- file: notations.toml -->
+```toml
+[[notation]]
+symbol = "(u_n)"
+group.en = "Sequences"
+group.fr = "Suites"
+description.en = "sequence with terms $u_n$"
+description.fr = "suite de termes $u_n$"
+
+[[notation]]
+symbol = "\\abs{x}"
+group.en = "Numbers"
+group.fr = "Nombres"
+description.en = "absolute value of $x$"
+description.fr = "valeur absolue de $x$"
+```
+
+`content/macros.tex` holds the macros of the formulas, for the PDF and for the site. The file is required, as `content/references.bib` is; both may be empty.
+
+<!-- file: macros.tex -->
+```latex
+\providecommand{\abs}[1]{\left|#1\right|}
 ```

@@ -11,7 +11,9 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "assembler"))
+from assemble import METADATA  # noqa: E402
 from assembler.tree import PREFIXES  # noqa: E402
+from assembler.vocabulary import ATTRIBUTES, CLASSES  # noqa: E402
 
 from tests.test_filtre import assemble_run, render  # noqa: E402
 
@@ -40,6 +42,23 @@ def write(content: Path) -> None:
     pages.mkdir(parents=True)
     for name in ("band.html", "band.svg"):
         (pages / name).write_text("")
+
+
+class TestWords(unittest.TestCase):
+    """Every word that the engine knows is in the guide: a new one is documented."""
+
+    def missing(self, words, pattern: str) -> list[str]:
+        return [w for w in sorted(words) if not re.search(pattern.format(re.escape(w)), GUIDE)]
+
+    def test_attributes(self):
+        # solution-of: the old form of an answer, still read, not to be written any more
+        self.assertEqual(self.missing(ATTRIBUTES - {"solution-of"}, r"(?<![\w-]){}="), [])
+
+    def test_classes(self):
+        self.assertEqual(self.missing(CLASSES, r"(?:\.|::: ){}(?![\w-])"), [])
+
+    def test_metadata(self):
+        self.assertEqual(self.missing(METADATA, r"(?m)(?:^|`)\[*{}(?:\]|\.| =|`)"), [])
 
 
 class TestExamples(unittest.TestCase):
