@@ -4,6 +4,8 @@ The build engine shared by the author's documents, courses and articles: one sou
 
 **Used by** `ocourses/demo-course.dev`, the model course, from which the code comes. The courses and the research works that follow will use it too.
 
+To write the text of a document, read [`docs/writing.md`](docs/writing.md).
+
 ## In a repository that uses it
 
 This repository is the submodule `tools/`: the engine finds its host from its own place, and does not run from a clone of its own. The host writes:
@@ -76,6 +78,7 @@ The message that invites the readers to contribute is generated as soon as `cont
 | `lean/query.lean` | the status of the declarations of a Lean library, for `./build lean` |
 | `views/` | the default views |
 | `publication/` | what the public repository receives as it is: the script `reproduce`, the issue forms |
+| `docs/writing.md` | the guide for the person who writes: every block, with an example |
 | `docs/numbering.md` | the format of `numbering.json`, read by the filter, the search and the checks |
 | `example/` | a minimal host repository |
 | `tests/`, `assembler/tests/` | the tests, with a small course |
