@@ -560,22 +560,27 @@ def write_render(root: Path, assembly: Path, assembly_rel: str, tree: Tree, meta
 
 
 AUX_LABEL_PAGE = re.compile(r"^\\newlabel\{([^}]+)\}\{\{[^}]*\}\{([^}]*)\}")
+# written by render/templates/poly.latex
+AUX_PDF_PAGE = re.compile(r"^\\ocotspdfpage\{([^}]+)\}\{(\d+)\}")
 
 
-def _aux_pages(path: Path) -> dict[str, str]:
-    """The logical page of each label of a compiled PDF, empty before its first build."""
-    pages = {}
+def _aux_pages(path: Path) -> dict[str, tuple[str, str]]:
+    """The page of each label of a compiled PDF: the number printed on it, and its place in the
+    file ("" when the .aux does not have it). Empty before the first build."""
+    pages, places = {}, {}
     if not path.exists():
         return pages
     for line in path.read_text(errors="replace").splitlines():
         m = AUX_LABEL_PAGE.match(line)
         if m:
             pages[m.group(1)] = m.group(2)
-    return pages
+        elif m := AUX_PDF_PAGE.match(line):
+            places[m.group(1)] = m.group(2)
+    return {label: (page, places.get(label, "")) for label, page in pages.items()}
 
 
 def _pdf_pages(root: Path, assembly: Path, pdf: str, language: str,
-               edition: str) -> dict[str, str]:
+               edition: str) -> dict[str, tuple[str, str]]:
     """The pages of the PDF the site links to: those of its edition, or of the public
     edition in a review build which has no draft PDF."""
     pages = _aux_pages(assembly / f"{pdf}.aux")
@@ -598,13 +603,16 @@ def _other_links(links: list[tuple[str, str, str]], title: str) -> str:
 
 
 def _elsewhere(f: dict, pdf: str, strings: dict, chapters: bool,
-               pdf_pages: dict[str, str]) -> str:
+               pdf_pages: dict[str, tuple[str, str]]) -> str:
     """« Ce chapitre ailleurs », under « On this page »: the chapter in the lecture notes
     (PDF) and in the slides, at its first slide (revue de style, D4)."""
     label = f["label"]
     text = strings["poly"]
     if label in pdf_pages:
-        text = strings["poly-page"].format(page=pdf_pages[label])
+        page, place = pdf_pages[label]
+        # a PDF reader may count the pages of the file, front matter included: both numbers
+        key = "poly-page-pdf" if place and place != page else "poly-page"
+        text = strings[key].format(page=page, pdf=place)
     links = [(text, f"{pdf}.pdf#nameddest={label}", "file-earmark-pdf")]
     if f.get("slides"):  # its own slides: a section slides-<label> (render/filters/ocots.lua)
         links.append((strings["slides"], f"slides.html#/slides-{f['label'].replace(':', '-')}",

@@ -651,6 +651,19 @@ language:
         finally:
             shutil.rmtree(root, ignore_errors=True)
 
+    def test_the_page_in_the_pdf_file(self):
+        # the printed numbers start again at 1 after the front matter: both, when they differ
+        for place, text in (("13", "Polycopié, p. 7 (13 du PDF)"), ("7", "Polycopié, p. 7")):
+            def with_place(content, place=place):
+                self.avec_page_du_poly(content)
+                aux = content.parent / "out/internal/assembly/public/fr/poly.aux"
+                aux.write_text(aux.read_text() + f"\\ocotspdfpage{{chap:un}}{{{place}}}\n")
+            root = assemble("public", with_place)
+            try:
+                self.assertIn(f'text: "{text}"', (root / "render/chap-un.qmd").read_text())
+            finally:
+                shutil.rmtree(root, ignore_errors=True)
+
     def test_la_page_du_polycopie_dans_la_relecture(self):
         root = assemble("dev", self.avec_page_du_poly)
         try:
@@ -1249,6 +1262,24 @@ class TestAccueil(unittest.TestCase):
 
 
 class TestGabaritsPdf(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("pdflatex"), "pdflatex is not installed")
+    def test_the_poly_records_the_page_in_the_pdf_file(self):
+        # the block of the template, compiled in a small book with a front matter
+        text = (Path(__file__).parents[2] / "tools/render/templates/poly.latex").read_text()
+        block = re.search(r"\\makeatletter\n\\AddToHook\{begindocument\}.*?\\makeatother\n",
+                          text, re.S)[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "b.tex").write_text(
+                "\\documentclass[oneside]{book}\n" + block + "\\begin{document}\n\\frontmatter\n"
+                "a\\clearpage b\\clearpage\n\\mainmatter\n\\def\\name{chap:un}\n"
+                "\\chapter{Un}\\label{\\name}\n\\end{document}\n")
+            r = subprocess.run(["pdflatex", "-interaction=nonstopmode", "b.tex"], cwd=tmp,
+                               capture_output=True, text=True, check=False)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            aux = (Path(tmp) / "b.aux").read_text()
+        self.assertIn("\\newlabel{chap:un}{{1}{1}", aux)
+        self.assertIn("\\ocotspdfpage{chap:un}{3}", aux)
+
     def test_le_poly_cree_des_destinations_nommees(self):
         text = (Path(__file__).parents[2] / "tools/render/templates/poly.latex").read_text()
         option = "\\PassOptionsToPackage{destlabel}{hyperref}"
