@@ -14,6 +14,8 @@ import re
 import subprocess
 import sys
 import tomllib
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import console
@@ -147,11 +149,30 @@ def run(cmd: list[str], cwd: Path = ROOT, quiet: bool = True, env: dict | None =
                               stdout=subprocess.PIPE if quiet else None,
                               stderr=subprocess.STDOUT if quiet else None, check=False)
     r = quarto.again(once, console.warning) if cmd[0] == "quarto" else once()
+    _check(cmd, r, tail)
+
+
+def _check(cmd: list[str], r: subprocess.CompletedProcess, tail: int = 25) -> None:
     if r.returncode != 0:
         console.end_progress()
-        if quiet and r.stdout:
+        if r.stdout:
             show_failure(r.stdout, tail)
         raise BuildError(f"failed: {' '.join(cmd)}")
+
+
+def run_together(cmds: list[list[str]], done: Callable[[int], None]) -> None:
+    """Run commands that do not depend on each other, as many at a time as the computer has
+    cores. `done(i)` is called for each one, in their order. The first failure stops: it is the
+    only one shown, and the commands not started yet are not run."""
+    def once(cmd: list[str]) -> subprocess.CompletedProcess:
+        return subprocess.run(cmd, cwd=ROOT, env=ENV, text=True, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, check=False)
+    with ThreadPoolExecutor(os.cpu_count() or 1) as pool:
+        for i, r in enumerate(pool.map(once, cmds)):
+            if r.returncode != 0:
+                pool.shutdown(wait=False, cancel_futures=True)
+            _check(cmds[i], r)
+            done(i)
 
 
 def run_detail(cmd: list[str]) -> None:
