@@ -2132,6 +2132,21 @@ local function slides_with_activities(blocks)
   return out
 end
 
+-- The spaces inside « … » do not break in the PDFs: a guillemet is never alone at the end or
+-- at the start of a line. The sources keep an ordinary space.
+local function guillemets(inlines)
+  for i, x in ipairs(inlines) do
+    if x.t == "Space" or x.t == "SoftBreak" then
+      local before, after = inlines[i - 1], inlines[i + 1]
+      if (before and before.t == "Str" and before.text:match("«$"))
+         or (after and after.t == "Str" and after.text:match("^»")) then
+        inlines[i] = pandoc.Str("\u{a0}")
+      end
+    end
+  end
+  return inlines
+end
+
 local function Pandoc(doc)
   local meta = doc.meta
   view = pandoc.utils.stringify(meta["ocots-view"] or "")
@@ -2269,6 +2284,8 @@ local function Pandoc(doc)
     blocks:extend(final)
     if in_poly and index_used then blocks:insert(latexb("\\printindex")) end
     doc.blocks = blocks
+    -- last: a text read before (an index entry) has the spaces of the source
+    doc = doc:walk({ Inlines = guillemets })
   end
   if is_html and view == "slides" then mathjax_hub_for_slides() end
   if is_html and meta["ocots-macros"] then

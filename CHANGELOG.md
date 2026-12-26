@@ -13,6 +13,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 ### Fixed
 
 - PDF: two activities placed after the same paragraph share one footnote. They had one each, whose marks side by side read as one number ("23" for 2 and 3). For ocourses/demo-course.dev#166.
+- PDF: the spaces inside « … » do not break, so a guillemet is no longer alone at the end of a line. For ocourses/demo-course.dev#166.
 
 ---
 

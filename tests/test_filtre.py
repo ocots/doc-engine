@@ -166,6 +166,23 @@ class TestPoly(unittest.TestCase):
         self.assertIn("\\notarow{\\abs{x}}{valeur absolue de $x$}", text)
 
 
+class TestGuillemets(unittest.TestCase):
+    def test_the_spaces_inside_guillemets_do_not_break(self):
+        # regression: a line of the lecture notes ended with a guillemet alone
+        def change(content):
+            chapter = content / "1-chap/chap.qmd"
+            text = chapter.read_text()
+            before = "Une phrase avant l'exercice."
+            assert text.count(before) == 1
+            chapter.write_text(text.replace(before, (
+                "Dire « aussi près », « tend vers $0$ », « *penché* » et (« fin »). " + before)))
+        root = assemble("public", change)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        tex = " ".join(render(root, "poly.qmd", "latex").split())
+        self.assertIn(r"Dire «~aussi près~», «~tend vers \(0\)~», «~\emph{penché}~» et "
+                      "(«~fin~»).", tex)
+
+
 class TestTd(unittest.TestCase):
     def test_l_enonce_sans_corrige(self):
         root = Cours.root("dev")
