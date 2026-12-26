@@ -7,7 +7,8 @@ the words of the page itself, so that nothing is written twice:
 - a tutorial has its objectives (::: {.objectives});
 - any other page, its opening paragraph, before its first section.
 
-Only the first sentence is kept, and a long one is cut at a word. The picture of a chapter is
+Only the first sentence is kept, and a long one is cut at a word. When the paragraph announces a
+list ("you can:"), the items of the list are part of the sentence. The picture of a chapter is
 its first figure, as the site draws it.
 """
 
@@ -28,16 +29,36 @@ SPACES = ("Space", "SoftBreak", "LineBreak")
 
 # ---------------------------------------------------------------- the objective of a page
 
+def _with_list(blocks: list, i: int) -> list:
+    """The inlines of paragraph i, followed by the items of the list it announces, if any: "you
+    can:" says nothing alone. A comma joins two items when the first has no mark of its own."""
+    inlines = blocks[i]["c"]
+    following = blocks[i + 1] if i + 1 < len(blocks) else {"t": ""}
+    if following["t"] not in ("BulletList", "OrderedList") \
+            or not stringify(inlines).rstrip().endswith(":"):
+        return inlines
+    items = following["c"] if following["t"] == "BulletList" else following["c"][1]
+    texts = [item[0]["c"] for item in items if item and item[0]["t"] in ("Para", "Plain")]
+    out = list(inlines)
+    for k, text in enumerate(texts):
+        out += [{"t": "Space"}, *text]
+        if k < len(texts) - 1 and not stringify(text).rstrip().endswith((",", ";", *ENDS)):
+            out.append({"t": "Str", "c": ","})
+    return out
+
+
 def _opening(blocks: list) -> list:
     """The inlines of the paragraph that says what a page is for, [] when it has none."""
     for b in blocks:
         if b["t"] == "Div" and "objectives" in attr(b)[1]:
-            return next((x["c"] for x in b["c"][1] if x["t"] in ("Para", "Plain")), [])
-    for b in blocks:
+            inside = b["c"][1]
+            return next((_with_list(inside, i) for i, x in enumerate(inside)
+                         if x["t"] in ("Para", "Plain")), [])
+    for i, b in enumerate(blocks):
         if b["t"] == "Header" and b["c"][0] > 1 or brick_kind(b)[0]:
             return []
         if b["t"] == "Para":
-            return b["c"]
+            return _with_list(blocks, i)
     return []
 
 
