@@ -1208,11 +1208,11 @@ def serve(review: bool, port: int, open_browser: bool, language: str | None = No
             return False
 
     try:
+        before = snapshot()  # before the build: a file saved while it runs is built next
         rebuild()
         REPORT.compact = True
         if open_browser:
             open_url(url)
-        before = snapshot()
         while True:
             time.sleep(0.5)
             now = snapshot()
