@@ -2070,8 +2070,11 @@ local function paragraph_before(blocks)
   end
 end
 
+-- Two activities after the same paragraph share its footnote, one paragraph each: the marks
+-- of two footnotes side by side, 2 and 3, read as 23.
 local function place_activities(blocks)
   local out = pandoc.List()
+  local noted, notes  -- the last paragraph with a footnote, and the paragraphs of that footnote
   for _, b in ipairs(blocks) do
     local name = b.t == "Div" and b.attributes["activity"]
     if not name then
@@ -2084,8 +2087,15 @@ local function place_activities(blocks)
         out:insert(pandoc.Div(content, { id = "activite-" .. name, class = "activite-bloc" }))
       elseif a and is_latex then
         local note, before = activity_note({ a }, true), paragraph_before(out)
-        if before then before.content:insert(pandoc.Note({ pandoc.Para(note) }))
-        else out:insert(pandoc.Para(note)) end
+        if before and before == noted then
+          notes:insert(pandoc.Para(note))
+          before.content[#before.content] = pandoc.Note(notes)
+        elseif before then
+          noted, notes = before, pandoc.List({ pandoc.Para(note) })
+          before.content:insert(pandoc.Note(notes))
+        else
+          out:insert(pandoc.Para(note))
+        end
       end  -- not in this language, or a notebook: nothing
     end
   end

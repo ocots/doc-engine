@@ -10,6 +10,10 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 - **Visible change** (PDF): the solutions of a tutorial say so in their title ("TD 1 — Suites réelles — Corrigé"), as those of an exam. In English the word is "Solutions" for both, the one of the link on the site; an exam had "Solution". For ocourses/demo-course.dev#166.
 
+### Fixed
+
+- PDF: two activities placed after the same paragraph share one footnote. They had one each, whose marks side by side read as one number ("23" for 2 and 3). For ocourses/demo-course.dev#166.
+
 ---
 
 ## v0.15.0 — 2026-12-26
