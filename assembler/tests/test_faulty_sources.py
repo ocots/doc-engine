@@ -66,6 +66,18 @@ class TestBlocks(unittest.TestCase):
     def test_a_closed_block(self):
         self.assertIn("thm:x", self.tree("# A {#sec:a}\n\n::: {#thm:x}\nIts end.\n:::\n").entries)
 
+    def test_an_unknown_prefix(self):
+        for text in ("::: {#thn:x}\nA.\n:::\n",
+                     "::: {#thm:y}\n:::: {#thn:x}\nA.\n::::\n:::\n",
+                     "::: {.note}\n:::: {#thn:x}\nA.\n::::\n:::\n"):
+            with self.subTest(text), self.assertRaises(AssemblyError) as e:
+                self.tree("# A {#sec:a}\n\n" + text)
+            self.assertIn("a.qmd", str(e.exception))
+            self.assertIn("thn:x: unknown prefix 'thn:'", str(e.exception))
+
+    def test_a_label_without_prefix(self):
+        self.tree("# A {#sec:a}\n\n::: {#a-place}\nA.\n:::\n")
+
 
 class TestToml(unittest.TestCase):
     def test_a_toml_file_that_cannot_be_read_is_named(self):

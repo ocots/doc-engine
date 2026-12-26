@@ -8,10 +8,12 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ### Added
 
+- [`docs/writing.md`](docs/writing.md): the guide for the person who writes a document, every block with an example to copy. A test assembles the examples, which are the files of a small course.
 - The page of an activity may be translated: `render/activites/<name>.<code>.html` (`atelier-epsilon-n.en.html`) takes the place of `<name>.html` in the site of that language, at the same address. Without that file, the site of a translation serves `<name>.html`, as before.
 
 ### Changed
 
+- **A block with an unknown prefix is an error** (`::: {#thn:cauchy}` for `#thm:`), which names the file and lists the prefixes. It was left in the text without number nor message. A document that uses a prefix of its own on purpose has to rename it. For ocourses/demo-course.dev#176.
 - The page "How this course is made", the message to the readers and the page on reproduction, in English: six sentences reworded, closer to the French text. For ocourses/demo-course.dev#168.
 
 ---
