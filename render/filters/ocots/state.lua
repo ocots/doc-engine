@@ -21,6 +21,9 @@ return {
   -- the view and the page
   view = "",
   current_page = "",
+  -- The same page as numbering.json names it: a practical work has one page per programming
+  -- language, and its objects are recorded on the page of the first one.
+  recorded_page = "",
   decisions = {},
   slide_decisions = nil,       -- view-slides.json, for the cross-references of the slides
   lean_print = "none",         -- what a PDF shows of Lean: "none" | "mark" | "appendix"

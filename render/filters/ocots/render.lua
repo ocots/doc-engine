@@ -136,7 +136,7 @@ end
 local function review_block(numbering)
   local blocks = pandoc.List()
   for _, f in ipairs(numbering.files) do
-    if f.page == state.current_page and f.status == "draft" then
+    if f.page == state.recorded_page and f.status == "draft" then
       blocks:insert(pandoc.Para({ pandoc.Strong(S.draft), pandoc.Space(),
         pandoc.Str(S["draft-text"]) }))
     end
@@ -144,7 +144,7 @@ local function review_block(numbering)
   local items = pandoc.List()
   for _, w in ipairs(state.review.warnings) do
     local page = w.page ~= pandoc.json.null and w.page or "index.html"
-    if page == state.current_page then items:insert({ pandoc.Plain(w.text) }) end
+    if page == state.recorded_page then items:insert({ pandoc.Plain(w.text) }) end
   end
   if #items > 0 then
     blocks:insert(pandoc.Para(S.warnings))

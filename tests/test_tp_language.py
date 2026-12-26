@@ -150,5 +150,52 @@ class TestPagesDesLangages(unittest.TestCase):
         self.assertIsNone(self.pages(html))
 
 
+def with_an_exercise(content: Path) -> None:
+    """The practical work in two languages, with an exercise, a question and a reference."""
+    avec_tp_en_deux_langages(content)
+    f = content / "tp/tp1/tp1.qmd"
+    f.write_text(f.read_text() + """
+::: {#exo:essai}
+Un exercice.
+
+1. Première question.
+
+   :::: answer
+   Réponse à la première question.
+   ::::
+
+2. Seconde question.
+:::
+
+On revient sur l'@exo:essai.
+""")
+
+
+class TestTheSamePageInEachLanguage(unittest.TestCase):
+    """The page of the second language is the page of a practical work as the first is."""
+
+    @classmethod
+    def setUpClass(cls):
+        root = assemble("dev", with_an_exercise)
+        try:
+            cls.pages = {x: render(root, f"tp-1-{x}.qmd", "html") for x in ("julia", "python")}
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_the_answer_is_after_its_question(self):
+        for language, html in self.pages.items():
+            with self.subTest(language=language):
+                self.assertLess(html.index("Première question"),
+                                html.index("Réponse à la première question"))
+                self.assertLess(html.index("Réponse à la première question"),
+                                html.index("Seconde question"))
+
+    def test_a_reference_to_the_page_stays_on_the_page(self):
+        for language, html in self.pages.items():
+            with self.subTest(language=language):
+                self.assertIn('href="#exo:essai"', html)
+                self.assertNotIn('.html#exo:essai"', html)
+
+
 if __name__ == "__main__":
     unittest.main()

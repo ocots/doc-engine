@@ -26,7 +26,8 @@ ROOT = Path(__file__).resolve().parents[2]
 COURSE = Path(__file__).parent / "course"
 FILTER = ROOT / "tools/render/filters/ocots.lua"
 FAKE_QUARTO = Path(__file__).parent / "quarto.lua"
-INCLUDE = re.compile(r"\{\{< include \.\./(\S+) >\}\}")
+# a file of the course, or the source of a practical work in one programming language
+INCLUDE = re.compile(r"\{\{< include (\.\./\S+|proglang/\S+) >\}\}")
 
 
 def assemble_run(edition: str, change=None):
@@ -65,7 +66,7 @@ def render(root: Path, page: str, to: str, *meta: str) -> str:
     des métadonnées de plus (« clé=valeur »). Ce que le filtre ajoute par
     quarto.doc.include_text est écrit dans root/includes.txt."""
     render_dir = root / "render"
-    text = INCLUDE.sub(lambda m: (root / m.group(1)).read_text(),
+    text = INCLUDE.sub(lambda m: (render_dir / m.group(1)).read_text(),
                        (render_dir / page).read_text())
     generated = (render_dir / "_quarto-generated.yml").read_text()
     match = re.search(r'^ocots-assembly: ("(?:[^"\\]|\\.)*")$', generated, re.MULTILINE)

@@ -117,6 +117,12 @@ local function Pandoc(doc)
   end
   if is_html and meta["ocots-review"] then state.review = read_json(dir .. "/review.json") end
   state.current_page = pandoc.utils.stringify(meta["ocots-page"] or "")
+  state.recorded_page = state.current_page
+  for _, f in ipairs(numbering.files) do
+    for _, page in pairs(f["programming-pages"] or {}) do
+      if page == state.current_page then state.recorded_page = f.page end
+    end
+  end
   if meta["ocots-files"] then
     state.doc_files = {}
     for _, f in ipairs(meta["ocots-files"]) do state.doc_files[pandoc.utils.stringify(f)] = true end
@@ -126,15 +132,15 @@ local function Pandoc(doc)
     if f.kind == "section" or f.kind == "part" then state.course_files[f.file] = true end
   end
   for _, f in ipairs(numbering.files) do
-    if f.kind == "td" and (f.page == state.current_page or (state.doc_files and state.doc_files[f.file])) then
+    if f.kind == "td" and (f.page == state.recorded_page or (state.doc_files and state.doc_files[f.file])) then
       state.td_numbers = f.exercises or {}
       state.td_solutions = f.with_solutions
     end
     -- an exam is laid out as a tutorial, with exercises of its own
-    if f.kind == "exam" and (f.page == state.current_page or (state.doc_files and state.doc_files[f.file])) then
+    if f.kind == "exam" and (f.page == state.recorded_page or (state.doc_files and state.doc_files[f.file])) then
       state.td_numbers, state.exam = {}, f
     end
-    if f.kind == "tp" and (f.page == state.current_page or (state.doc_files and state.doc_files[f.file])) then
+    if f.kind == "tp" and (f.page == state.recorded_page or (state.doc_files and state.doc_files[f.file])) then
       state.tp_document = true
     end
   end

@@ -88,7 +88,7 @@ local function ref_href(label, r)
     if state.bricks[label] and on_slide(label) then return "#" .. slide_id(label) end
     return r.page .. "#" .. label  -- the site
   end
-  if r.page == state.current_page then return "#" .. label end
+  if r.page == state.recorded_page then return "#" .. label end
   return r.page .. "#" .. label
 end
 
