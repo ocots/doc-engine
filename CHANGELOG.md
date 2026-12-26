@@ -20,6 +20,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 - A message instead of a Python traceback: an entry of `structure.toml` without `id` or `file`, `[td]` for `[[td]]`, no `title` in `metadata.toml`, an author without `name`, a logo, an illustration or an institution whose file is missing. For ocourses/demo-course.dev#176.
 - The warning about the changelog asks for "## Unreleased" in a work in English, for "## À venir" in French. For ocourses/demo-course.dev#176.
+- **Visible change** (site): on the home page, the card of a tutorial or a practical work whose objectives announce a list ("At the end of this practical work, you can:") gives the items of the list, on the same line. It stopped at the colon.
 
 ---
 

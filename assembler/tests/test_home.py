@@ -108,6 +108,17 @@ class TestObjectives(Course):
             "chap:a": "What a is for.",      # chap:b opens on a section: it states none
             "td:td1": "Practise @exo:a.", "tp:tp1": "Compute $x_n$."})
 
+    def test_the_list_that_the_paragraph_announces(self):
+        root, tree = self.course(
+            td1="::: {.objectives}\nYou can:\n\n- compute $N$ of @exo:a;\n- measure it.\n\n"
+                "One hour.\n:::",
+            td2="::: {.objectives}\nYou can:\n\n1. compute\n2. measure\n:::",
+            tp1="A list follows.\n\n- not announced")
+        found = objectives(root, tree.files)
+        self.assertEqual(found["td:td1"], "You can: compute $N$ of @exo:a; measure it.")
+        self.assertEqual(found["td:td2"], "You can: compute, measure")
+        self.assertEqual(found["tp:tp1"], "A list follows.")
+
 
 class TestPicture(Course):
     def test_a_chapter_without_a_figure_and_a_tutorial_have_none(self):
