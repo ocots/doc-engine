@@ -43,7 +43,7 @@ import settings
 from reproduce import contribute
 
 # un corrigé dans une page du site, et l'exercice dont il est la réponse
-# (render/filters/ocots.lua : answer_inline, render_exercise)
+# (render/filters/ocots/exercises.lua : answer_inline, render_exercise)
 SOLUTION_HTML = re.compile(r'class="[^"]*\bocots-solution\b')
 SOLUTION_OF = re.compile(r'data-solution-of="([^"]+)"')
 

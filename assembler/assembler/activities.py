@@ -16,7 +16,7 @@ A chapter places an activity where it is useful, with the sentence that brings i
 
 The site shows the sentence and the card. A PDF has neither: it has a footnote, with the
 address of the activity, at the end of the paragraph before. The slides have this note on the
-first slide that shows the statement the activity is about (render/filters/ocots.lua).
+first slide that shows the statement the activity is about (render/filters/ocots/activities.lua).
 
     [[activity]]
     name = "atelier-epsilon-n"

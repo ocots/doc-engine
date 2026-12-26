@@ -98,7 +98,8 @@ STYLE_MODEL = host.RENDER / "_build/model.toml"
 STYLE_LINT = ["--web", "render/*.scss",
               "--web", "render/assets/*.html", "--web", "render/assets/*.js",
               "--web", "tools/render/assets/*.html",
-              "--web", "tools/render/filters/*.lua", "--web", "content/figures/*.ojs",
+              "--web", "tools/render/filters/*.lua",
+              "--web", "tools/render/filters/ocots/*.lua", "--web", "content/figures/*.ojs",
               "--tex", "content/figures/*.tex"]
 # tools/render/templates/poly.latex is not linted: the linter of design-tokens v0.2.0 takes the
 # class ocots-book for a colour (it knows only ocots-paper); see docs/pilote.md.

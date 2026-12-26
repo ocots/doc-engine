@@ -7,7 +7,7 @@ les fichiers du cours, calculés une fois. Il est écrit dans
 
 | Lecteur | Ce qu'il en fait |
 |---|---|
-| `render/filters/ocots.lua` | le rendu de chaque page et de chaque document |
+| `render/filters/ocots.lua` et ses modules (`render/filters/ocots/`) | le rendu de chaque page et de chaque document |
 | `tools/check_numbering.py` | compare les numéros imprimés dans le PDF à `entries` |
 | `tools/search_index.py` | ajoute les énoncés et l'index à la recherche du site |
 | `tools/build.py` | sait quelle page refaire quand une figure change |
