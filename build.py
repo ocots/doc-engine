@@ -926,15 +926,29 @@ def reasons(todo: list[str], state: dict, prints: dict, full: bool) -> str:
                      for kind, files in causes.items())
 
 
-def drop_activities(home: Path, numbering: dict) -> None:
-    """Remove from the site of a translation the pages of the activities without a title in its
-    language: Quarto copies the whole folder, and they would lead back to a card that is not there."""
+def place_activities(home: Path, numbering: dict, language: str | None) -> None:
+    """Give the site of a language its pages of activities: Quarto copies the whole folder into
+    every site. `<name>.<code>.html` is the page of a translation: there it takes the place of
+    `<name>.html`, so that an activity has the same address in every language, and it goes from the
+    other sites. The site of a translation also loses the activities without a title in its
+    language: they would lead back to a card that is not there."""
     folder = home / "activites"
+    if not folder.is_dir():
+        return
     shown = {a["name"] for a in numbering.get("activities", [])}
-    if not shown:
-        shutil.rmtree(folder, ignore_errors=True)
-    for page in folder.glob("*.html"):
-        if page.stem not in shown:
+    if language:
+        if not shown:
+            shutil.rmtree(folder)
+            return
+        for name in shown:
+            translated = folder / f"{name}.{language}.html"
+            if translated.exists():
+                translated.replace(folder / f"{name}.html")
+        for page in folder.glob("*.html"):
+            if page.stem not in shown:
+                page.unlink()
+    for code in course_languages()[1]:
+        for page in folder.glob(f"*.{code}.html"):
             page.unlink()
 
 
@@ -1009,7 +1023,8 @@ def build_site(site: Site, full: bool = False, only: list[str] | None = None) ->
     if language:  # the site of a translation: in <code>/ of the site
         shutil.rmtree(site.home, ignore_errors=True)
         shutil.copytree(site.output, site.home)
-        drop_activities(site.home, json.loads((assembly / "numbering.json").read_text()))
+    place_activities(site.home, json.loads((assembly / "numbering.json").read_text()), language)
+    if language:
         REPORT.detail(f"-> {site.home.relative_to(ROOT)}")
     return len(todo)
 
