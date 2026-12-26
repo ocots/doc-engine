@@ -1,17 +1,18 @@
-"""Les règles des conventions de rédaction (ocourses/conventions) vérifiées sur l'arbre.
+"""The writing rules of ocourses/conventions checked on the tree of bricks.
 
-Le pilote de ocourses/.github#2 (étape 4) : les règles qu'ocots-lint vérifiait sur le
-LaTeX, vérifiées ici sur les briques, sans expressions régulières sur le texte.
+The pilot of ocourses/.github#2 (step 4): the rules that ocots-lint checked on LaTeX,
+checked here on the bricks, without regular expressions on the text.
 
-  P2  enchaînement de boîtes sans texte entre elles (une preuve ou un corrigé suit sa
-      boîte : il ne compte pas) ; deux exceptions : une série d'exercices, et l'entrée
-      dans une remarque (ce qui en sort reste soumis à la règle)
-  P5  plus de trois remarques d'affilée : le contenu a quitté le fil
+  P2  boxes in a row without text between them (a proof or a solution follows its box: it
+      does not count); three exceptions: a series of exercises, the entry into a remark
+      (what comes out of it is still under the rule), and a series of examples that a text
+      introduces
+  P5  more than three remarks in a row: the content has left the thread
 
-Une exemption se pose avant les blocs concernés, avec sa raison :
-    <!-- ocots-lint: ignore P5 — quatre remarques indépendantes et optionnelles -->
+An exemption comes before the blocks it is about, with its reason:
+    <!-- ocots-lint: ignore P5 — four independent and optional remarks -->
 
-Ce sont des avertissements : la version de relecture les montre sur la page concernée.
+These are warnings: the review build shows them on the page they are about.
 """
 
 from __future__ import annotations
@@ -31,12 +32,15 @@ def check(tree: Tree) -> list[str]:
         ignored: set[str] = set()
         previous: Brick | None = None   # the last box, with no text since
         remarks: list[str] = []
+        after_text = False              # text (not a header) since the last box
+        introduced = False              # the current series of examples follows a text
         for kind, value in flow:
             if kind == "ignore":
                 ignored.add(value.split()[0])
                 continue
             if kind != "brick":  # text or header: the thread goes on
                 previous = None
+                after_text = kind == "text"
                 _remarks(remarks, ignored, file, page, warnings)
                 remarks, ignored = [], set()
                 continue
@@ -45,12 +49,17 @@ def check(tree: Tree) -> list[str]:
                 continue
             if b.kind not in BOXES:  # a figure, a paragraph of prose: part of the thread
                 previous = None
+                after_text = True
                 continue
-            exception = (b.kind == "remark"
-                         or (previous is not None and previous.kind == b.kind == "exercise"))
+            same = previous is not None and previous.kind == b.kind
+            if b.kind == "example" and not same:
+                introduced = after_text
+            after_text = False
+            exception = (b.kind == "remark" or (same and b.kind == "exercise")
+                         or (same and b.kind == "example" and introduced))
             if previous is not None and not exception and "P2" not in ignored:
-                warnings.append(Warning_(f"P2 — {previous.label} puis {b.label} : deux boîtes "
-                                         "sans texte entre elles (conventions, P2)",
+                warnings.append(Warning_(f"P2 — {previous.label} then {b.label}: two boxes "
+                                         "without text between them (conventions, P2)",
                                          page.get(file)))
             previous = b
             if b.kind == "remark":
@@ -64,6 +73,7 @@ def check(tree: Tree) -> list[str]:
 
 def _remarks(remarks, ignored, file, page, warnings):
     if len(remarks) > 3 and "P5" not in ignored:
-        warnings.append(Warning_(f"P5 — {len(remarks)} remarques d'affilée ({remarks[0]} à "
-                                 f"{remarks[-1]}) : le contenu a quitté le fil (conventions, P5)",
+        warnings.append(Warning_(f"P5 — {len(remarks)} remarks in a row ({remarks[0]} to "
+                                 f"{remarks[-1]}): the content has left the thread "
+                                 "(conventions, P5)",
                                  page.get(file)))

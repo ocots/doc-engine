@@ -4,6 +4,15 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Changed
+
+- P2 no longer warns for examples in a row that a text introduces. Without that text (a header or another box comes before them), it still does.
+- The warnings P2 and P5 are in English.
+
+---
+
 ## v0.12.1 — 2026-12-26
 
 ### Fixed

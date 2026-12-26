@@ -1,4 +1,4 @@
-"""Tests des règles des conventions vérifiées sur l'arbre (assembler/conventions.py)."""
+"""Tests of the writing rules checked on the tree (assembler/conventions.py)."""
 
 import tempfile
 import unittest
@@ -20,38 +20,49 @@ def warnings(text: str) -> list[str]:
 
 
 def box(label: str) -> str:
-    return f"::: {{#{label}}}\nTexte.\n:::\n\n"
+    return f"::: {{#{label}}}\nText.\n:::\n\n"
 
 
 class TestP2(unittest.TestCase):
-    def test_deux_boites_collees(self):
+    def test_two_boxes_in_a_row(self):
         self.assertEqual(warnings(box("def:a") + box("prop:b")), ["P2"])
 
-    def test_une_phrase_entre_les_deux(self):
-        self.assertEqual(warnings(box("def:a") + "Une phrase.\n\n" + box("prop:b")), [])
+    def test_a_sentence_between_them(self):
+        self.assertEqual(warnings(box("def:a") + "A sentence.\n\n" + box("prop:b")), [])
 
-    def test_une_preuve_ne_compte_pas(self):
-        proof = '::: {proof-of="prop:b"}\nPreuve.\n:::\n\n'
+    def test_a_proof_does_not_count(self):
+        proof = '::: {proof-of="prop:b"}\nProof.\n:::\n\n'
         self.assertEqual(warnings(box("prop:b") + proof + box("cor:c")), ["P2"])
 
-    def test_exceptions(self):
+    def test_exercises_and_remarks(self):
         self.assertEqual(warnings(box("exo:a") + box("exo:b")), [])
         self.assertEqual(warnings(box("thm:a") + box("rem:b")), [])
-        # ce qui sort d'une remarque reste soumis à la règle
+        # what comes out of a remark is still under the rule
         self.assertEqual(warnings(box("rem:a") + box("def:b")), ["P2"])
 
+    def test_examples_introduced_together(self):
+        three = box("exa:a") + box("exa:b") + box("exa:c")
+        self.assertEqual(warnings("Three examples show it.\n\n" + three), [])
+        # nothing introduces them: a header is not a sentence, nor is another box
+        self.assertEqual(warnings(three), ["P2", "P2"])
+        self.assertEqual(warnings("Text.\n\n## S {#sec:s}\n\n" + three), ["P2", "P2"])
+        self.assertEqual(warnings("Text.\n\n" + box("def:d") + three), ["P2"] * 3)
+        # what follows the series is still under the rule
+        self.assertEqual(warnings("Two examples.\n\n" + box("exa:a") + box("exa:b")
+                                  + box("def:d")), ["P2"])
+
     def test_exemption(self):
-        self.assertEqual(warnings("<!-- ocots-lint: ignore P2 — raison -->\n\n"
+        self.assertEqual(warnings("<!-- ocots-lint: ignore P2 — reason -->\n\n"
                                   + box("def:a") + box("prop:b")), [])
 
 
 class TestP5(unittest.TestCase):
-    def test_quatre_remarques(self):
+    def test_four_remarks(self):
         self.assertEqual(warnings("".join(box(f"rem:{i}") for i in range(4))), ["P5"])
         self.assertEqual(warnings("".join(box(f"rem:{i}") for i in range(3))), [])
 
     def test_exemption(self):
-        self.assertEqual(warnings("<!-- ocots-lint: ignore P5 — raison -->\n\n"
+        self.assertEqual(warnings("<!-- ocots-lint: ignore P5 — reason -->\n\n"
                                   + "".join(box(f"rem:{i}") for i in range(4))), [])
 
 
