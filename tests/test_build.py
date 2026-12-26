@@ -26,6 +26,10 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build  # noqa: E402
+import environments  # noqa: E402
+import host  # noqa: E402
+import lean_library  # noqa: E402
+import server  # noqa: E402
 import search_index  # noqa: E402
 from assembler.lang import words  # noqa: E402  (chemin posé par search_index)
 
@@ -41,8 +45,8 @@ class TestEntreesDUnePage(unittest.TestCase):
             (root / "render").mkdir()
             (root / "render/page.qmd").write_text("{{< include %s >}}\n" % include)
             (root / "assembly").mkdir()
-            with (mock.patch.object(build, "ROOT", root),
-                  mock.patch.object(build, "RENDER", root / "render"),
+            with (mock.patch.object(host, "ROOT", root),
+                  mock.patch.object(host, "RENDER", root / "render"),
                   mock.patch.object(build, "GLOBAL_INPUTS", [])):
                 return [p.relative_to(root) for p in
                         build.page_inputs("page.qmd", {}, root / "assembly")]
@@ -64,8 +68,8 @@ class TestEnvironnementPython(unittest.TestCase):
         self.folder = self.root / "content" / "tp"
         self.folder.mkdir(parents=True)
         self.store = self.root / "store"
-        patches = [mock.patch.object(build, "ROOT", self.root),
-                   mock.patch.object(build, "PYTHON_STORE", self.store)]
+        patches = [mock.patch.object(host, "ROOT", self.root),
+                   mock.patch.object(environments, "PYTHON_STORE", self.store)]
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
@@ -74,55 +78,55 @@ class TestEnvironnementPython(unittest.TestCase):
         (self.folder / "requirements.txt").write_text(text)
 
     def test_la_cle_depend_des_requirements_et_de_python(self):
-        a = build.python_env_key(["numpy"], "3.12.1")
-        self.assertEqual(a, build.python_env_key(["numpy"], "3.12.1"))
-        self.assertNotEqual(a, build.python_env_key(["numpy", "scipy"], "3.12.1"))
-        self.assertNotEqual(a, build.python_env_key(["numpy"], "3.13.0"))
+        a = environments.python_env_key(["numpy"], "3.12.1")
+        self.assertEqual(a, environments.python_env_key(["numpy"], "3.12.1"))
+        self.assertNotEqual(a, environments.python_env_key(["numpy", "scipy"], "3.12.1"))
+        self.assertNotEqual(a, environments.python_env_key(["numpy"], "3.13.0"))
 
     def test_commentaires_et_lignes_vides_ne_changent_pas_la_cle(self):
         self.requirements("numpy\n")
-        a = build.python_requirements(self.folder)
+        a = environments.python_requirements(self.folder)
         self.requirements("# les calculs\n\nnumpy  # tableaux\n")
-        self.assertEqual(a, build.python_requirements(self.folder))
+        self.assertEqual(a, environments.python_requirements(self.folder))
         self.requirements("numpy\nscipy\n")
-        self.assertNotEqual(a, build.python_requirements(self.folder))
+        self.assertNotEqual(a, environments.python_requirements(self.folder))
 
     def test_sans_requirements_l_environnement_a_jupyter(self):
-        self.assertEqual(build.python_requirements(self.folder), [])
+        self.assertEqual(environments.python_requirements(self.folder), [])
 
     def fausse_installation(self, calls: list):
         def run(cmd, **kw):
             calls.append(cmd)
             if cmd[:2] == ["uv", "venv"] or cmd[1:3] == ["-m", "venv"]:
                 (Path(cmd[-1]) / "bin").mkdir(parents=True)
-        return mock.patch.object(build, "run", run)
+        return mock.patch.object(host, "run", run)
 
     def test_cree_puis_reutilise_sans_reinstaller(self):
         self.requirements("numpy\n")
         for tool in (True, False):
             with self.subTest(uv=tool):
-                shutil_which = mock.patch.object(build.shutil, "which",
+                shutil_which = mock.patch.object(shutil, "which",
                                                  lambda n: "/x/uv" if tool else None)
                 calls: list = []
                 with shutil_which, self.fausse_installation(calls):
-                    first = build.python_env(self.folder)
+                    first = environments.python_env(self.folder)
                     n = len(calls)
                     self.assertEqual(n, 2)
                     install = " ".join(calls[1])
                     for word in ("jupyter", "ipykernel", "requirements.txt"):
                         self.assertIn(word, install)
-                    self.assertEqual(build.python_env(self.folder), first)
+                    self.assertEqual(environments.python_env(self.folder), first)
                     self.assertEqual(len(calls), n)  # reused: nothing installed again
                 self.assertTrue(first.startswith(str(self.store)))
-                shutil_rm = build.shutil.rmtree
+                shutil_rm = shutil.rmtree
                 shutil_rm(self.store)
 
     def test_une_installation_interrompue_est_refaite(self):
         calls: list = []
-        key = build.python_env_key([], build.python_version(sys.executable))
+        key = environments.python_env_key([], environments.python_version(sys.executable))
         (self.store / key / "bin").mkdir(parents=True)  # no .ready
         with self.fausse_installation(calls):
-            build.python_env(self.folder)
+            environments.python_env(self.folder)
         self.assertEqual(len(calls), 2)
 
     def test_un_requirements_invalide_donne_une_erreur_claire(self):
@@ -130,11 +134,11 @@ class TestEnvironnementPython(unittest.TestCase):
 
         def run(cmd, **kw):
             if "install" in cmd:
-                raise build.BuildError("failed: " + " ".join(cmd))
+                raise host.BuildError("failed: " + " ".join(cmd))
             (Path(cmd[-1]) / "bin").mkdir(parents=True)
-        with mock.patch.object(build, "run", run):
-            with self.assertRaises(build.BuildError) as e:
-                build.python_env(self.folder)
+        with mock.patch.object(host, "run", run):
+            with self.assertRaises(host.BuildError) as e:
+                environments.python_env(self.folder)
         self.assertIn("requirements.txt", str(e.exception))
         self.assertEqual(list(self.store.iterdir()), [])  # nothing half-made is kept
 
@@ -143,8 +147,8 @@ class TestEnvironnementPython(unittest.TestCase):
         docs = [{"name": "poly"},
                 {"name": "tp-1-julia-notebook", "notebook": "tp-1-julia", "proglang": "julia"},
                 {"name": "tp-1-python-notebook", "notebook": "tp-1-python", "proglang": "python"}]
-        self.assertEqual(build.page_doc("tp-1-python.qmd", docs)["proglang"], "python")
-        self.assertIsNone(build.page_doc("index.qmd", docs))
+        self.assertEqual(environments.page_doc("tp-1-python.qmd", docs)["proglang"], "python")
+        self.assertIsNone(environments.page_doc("index.qmd", docs))
 
     def test_prune_liste_et_supprime_les_environnements_inutilises(self):
         old, new = self.store / "old", self.store / "new"
@@ -152,7 +156,7 @@ class TestEnvironnementPython(unittest.TestCase):
             d.mkdir(parents=True)
             (d / ".used").touch()
         os.utime(old / ".used", (1, 1))
-        with mock.patch.object(build, "LEAN_STORE", self.root / "nolean"):
+        with mock.patch.object(lean_library, "LEAN_STORE", self.root / "nolean"):
             build.prune(60, dry_run=True)
             self.assertTrue(old.exists())
             build.prune(60)
@@ -180,43 +184,43 @@ class TestSite(unittest.TestCase):
         site = build.Site(False)
         self.assertEqual((site.name, site.edition, site.folder), ("site", "public", "_site"))
         self.assertEqual(site.profile, "generated")
-        self.assertEqual(site.home, build.RENDER / "_site")
+        self.assertEqual(site.home, host.RENDER / "_site")
 
     def test_la_relecture_d_une_traduction(self):
         site = build.Site(True, "en")
         self.assertEqual((site.name, site.edition, site.folder), ("review-en", "dev", "_review-en"))
         self.assertEqual(site.profile, "generated,review")
         # rendue à part, vue dans en/ de la relecture de la langue du cours
-        self.assertEqual(site.output, build.RENDER / "_review-en")
-        self.assertEqual(site.home, build.RENDER / "_review/en")
-        self.assertEqual(site.state, build.OUT / "internal/cache/review/en.json")
+        self.assertEqual(site.output, host.RENDER / "_review-en")
+        self.assertEqual(site.home, host.RENDER / "_review/en")
+        self.assertEqual(site.state, host.OUT / "internal/cache/review/en.json")
 
 
 class TestCheminsDeSortie(unittest.TestCase):
     def test_chaque_langue_a_son_dossier(self):
-        self.assertEqual(build.out_dir(None), build.OUT / "fr")
-        self.assertEqual(build.out_dir("en"), build.OUT / "en")
+        self.assertEqual(host.out_dir(None), host.OUT / "fr")
+        self.assertEqual(host.out_dir("en"), host.OUT / "en")
 
     def test_les_artefacts_sont_regroupes_par_nature(self):
-        self.assertEqual(build.pdf_dir(None), build.OUT / "fr/pdf")
-        self.assertEqual(build.tp_dir("en"), build.OUT / "en/tp")
+        self.assertEqual(host.pdf_dir(None), host.OUT / "fr/pdf")
+        self.assertEqual(host.tp_dir("en"), host.OUT / "en/tp")
 
     def test_l_assemblage_est_par_edition_et_langue(self):
-        self.assertEqual(build.assembly_dir("public", None),
-                         build.OUT / "internal/assembly/public/fr")
-        self.assertEqual(build.assembly_dir("dev", "en"),
-                         build.OUT / "internal/assembly/dev/en")
+        self.assertEqual(host.assembly_dir("public", None),
+                         host.OUT / "internal/assembly/public/fr")
+        self.assertEqual(host.assembly_dir("dev", "en"),
+                         host.OUT / "internal/assembly/dev/en")
 
 
 class TestLangues(unittest.TestCase):
     def test_la_langue_du_cours_en_dernier(self):
-        original, translations = build.course_languages()
-        self.assertEqual(build.build_languages(), [*translations, None])
-        self.assertEqual(build.build_languages(original), [None])
+        original, translations = host.course_languages()
+        self.assertEqual(host.build_languages(), [*translations, None])
+        self.assertEqual(host.build_languages(original), [None])
 
     def test_une_langue_inconnue(self):
-        with self.assertRaises(build.BuildError):
-            build.build_languages("xx")
+        with self.assertRaises(host.BuildError):
+            host.build_languages("xx")
 
 
 class TestActivitesParLangue(unittest.TestCase):
@@ -233,7 +237,7 @@ class TestActivitesParLangue(unittest.TestCase):
         self.folder.mkdir(exist_ok=True)
         for name in files:
             (self.folder / name).write_text(name)
-        with mock.patch.object(build, "course_languages", return_value=("fr", ["en", "es"])):
+        with mock.patch.object(host, "course_languages", return_value=("fr", ["en", "es"])):
             build.place_activities(self.home, numbering, language)
         return {p.name: p.read_text() for p in self.folder.glob("*")}
 
@@ -265,7 +269,7 @@ class TestServeur(unittest.TestCase):
         with socket.socket() as busy:
             busy.bind(("127.0.0.1", port))
             busy.listen()
-            httpd, got = build.Server.bind(build.http.server.SimpleHTTPRequestHandler, port)
+            httpd, got = server.Server.bind(server.http.server.SimpleHTTPRequestHandler, port)
             httpd.server_close()
         self.assertNotEqual(got, port)
         self.assertGreater(got, port)
@@ -275,24 +279,24 @@ class TestServeur(unittest.TestCase):
         with socket.socket() as busy:
             busy.bind(("127.0.0.1", port))
             busy.listen()
-            with self.assertRaises(build.BuildError):
-                build.Server.bind(build.http.server.SimpleHTTPRequestHandler, port, tries=1)
+            with self.assertRaises(host.BuildError):
+                server.Server.bind(server.http.server.SimpleHTTPRequestHandler, port, tries=1)
 
     def test_les_pages_se_rechargent(self):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "index.html").write_text("<html><body>page</body></html>")
-            server = build.Server(Path(tmp), free_port())
-            server.start()
+            running = server.Server(Path(tmp), free_port())
+            running.start()
             try:
-                base = f"http://127.0.0.1:{server.port}"
+                base = f"http://127.0.0.1:{running.port}"
                 html = urllib.request.urlopen(f"{base}/").read().decode()
                 self.assertIn("/__build/version", html)  # le script de rechargement
                 self.assertTrue(html.endswith("</script></body></html>"))
-                server.version = 3
+                running.version = 3
                 self.assertEqual(urllib.request.urlopen(f"{base}/__build/version").read(), b"3")
             finally:
-                server.httpd.shutdown()
-                server.httpd.server_close()
+                running.httpd.shutdown()
+                running.httpd.server_close()
 
 
 class TestServeRebuilds(unittest.TestCase):
@@ -319,12 +323,12 @@ class TestServeRebuilds(unittest.TestCase):
                 if len(looks) > 6:
                     raise KeyboardInterrupt
 
-            with (mock.patch.object(build, "ROOT", root),
-                  mock.patch.object(build, "WATCHED", ["content"]),
-                  mock.patch.object(build, "SERVERS", root / "serve"),
+            with (mock.patch.object(host, "ROOT", root),
+                  mock.patch.object(server, "WATCHED", ["content"]),
+                  mock.patch.object(server, "SERVERS", root / "serve"),
                   mock.patch.object(build.Site, "home", root / "site"),
                   mock.patch.object(build, "build_sites", build_sites),
-                  mock.patch.object(build.time, "sleep", sleep),
+                  mock.patch.object(server.time, "sleep", sleep),
                   contextlib.redirect_stdout(io.StringIO())):
                 build.serve(review=True, port=free_port(), open_browser=False)
             return built
@@ -343,33 +347,33 @@ class TestServeRebuilds(unittest.TestCase):
 class TestStop(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = build.SERVERS
-        build.SERVERS = Path(self.tmp.name) / "serve"
-        build.SERVERS.mkdir()
+        self.saved = server.SERVERS
+        server.SERVERS = Path(self.tmp.name) / "serve"
+        server.SERVERS.mkdir()
 
     def tearDown(self):
-        build.SERVERS = self.saved
+        server.SERVERS = self.saved
         self.tmp.cleanup()
 
     def test_arrete_un_serveur_et_libere_son_port(self):
         # un processus dont la ligne de commande dit « serve », comme ./build serve
         proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "serve"])
         try:
-            (build.SERVERS / "site.json").write_text(json.dumps({"pid": proc.pid, "port": 8123}))
-            self.assertEqual(set(build.running_servers()), {"site"})
-            self.assertEqual(build.stop(), [8123])
+            (server.SERVERS / "site.json").write_text(json.dumps({"pid": proc.pid, "port": 8123}))
+            self.assertEqual(set(server.running_servers()), {"site"})
+            self.assertEqual(server.stop(), [8123])
             self.assertIsNotNone(proc.wait(timeout=5))
-            self.assertFalse((build.SERVERS / "site.json").exists())
+            self.assertFalse((server.SERVERS / "site.json").exists())
         finally:
             proc.kill()
 
     def test_oublie_un_serveur_disparu(self):
         proc = subprocess.Popen([sys.executable, "-c", "pass"])
         proc.wait()
-        (build.SERVERS / "review.json").write_text(json.dumps({"pid": proc.pid, "port": 8124}))
-        self.assertEqual(build.running_servers(), {})
-        self.assertFalse((build.SERVERS / "review.json").exists())
-        self.assertEqual(build.stop(), [])
+        (server.SERVERS / "review.json").write_text(json.dumps({"pid": proc.pid, "port": 8124}))
+        self.assertEqual(server.running_servers(), {})
+        self.assertFalse((server.SERVERS / "review.json").exists())
+        self.assertEqual(server.stop(), [])
 
 
 class TestNotebook(unittest.TestCase):
@@ -391,7 +395,7 @@ class TestNotebook(unittest.TestCase):
         build.check_notebook_math(self.notebook("$\\left\\lvert x\\right\\rvert$ et $\\mathbb{R}$"))
 
     def test_une_macro_restee(self):
-        with self.assertRaises(build.BuildError) as e:
+        with self.assertRaises(host.BuildError) as e:
             build.check_notebook_math(self.notebook("$\\abs{x}$ dans $\\R$, $\\Rightarrow$"))
         self.assertIn("(\\R, \\abs)", str(e.exception))
 
@@ -583,7 +587,7 @@ class TestModele(unittest.TestCase):
 
     def test_un_nom_qui_n_en_est_pas_un(self):
         for model in ("Docs", 'poly"\nbox-form = "plain', 3):
-            with self.subTest(model=model), self.assertRaises(build.BuildError):
+            with self.subTest(model=model), self.assertRaises(host.BuildError):
                 build.style_tokens({"model": model})
 
     @unittest.skipUnless((build.STYLE / "tests/test_models.py").exists(),
@@ -612,14 +616,14 @@ class TestFeuillesLocales(unittest.TestCase):
     def test_chacune_est_chargee_par_un_theme(self):
         themes = "\n".join((ROOT / "render" / f).read_text()
                            for f in ("_quarto.yml", "_slides.yml"))
-        self.assertIn("render/site-elements.scss", build.LOCAL_STYLES)
-        for sheet in build.LOCAL_STYLES:
+        self.assertIn("render/site-elements.scss", host.LOCAL_STYLES)
+        for sheet in host.LOCAL_STYLES:
             self.assertIn(Path(sheet).name, themes, sheet)
 
     def test_entrees_du_build_du_serveur_et_du_lint(self):
-        for sheet in build.LOCAL_STYLES:
+        for sheet in host.LOCAL_STYLES:
             self.assertIn(sheet, build.GLOBAL_INPUTS)
-            self.assertIn(sheet, build.WATCHED)
+            self.assertIn(sheet, server.WATCHED)
         self.assertIn("render/*.scss", build.STYLE_LINT)
 
     def test_chaque_script_local_est_inclus(self):
@@ -679,7 +683,7 @@ class TestMessages(unittest.TestCase):
     def test_information_a_un_prefixe_standard(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            build.say("message")
+            host.say("message")
         self.assertEqual(out.getvalue(), "INFO: message\n")
 
 
@@ -687,8 +691,8 @@ class TestEchecs(unittest.TestCase):
     def test_le_journal_d_un_echec_est_encadre(self):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            with self.assertRaises(build.BuildError):
-                build.run([sys.executable, "-c", "print('sortie'); raise SystemExit(1)"])
+            with self.assertRaises(host.BuildError):
+                host.run([sys.executable, "-c", "print('sortie'); raise SystemExit(1)"])
         self.assertEqual(err.getvalue().splitlines(), ["---", "sortie", "---"])
 
     def test_ctrl_c_says_so_without_a_traceback(self):
@@ -706,14 +710,14 @@ class TestEchecs(unittest.TestCase):
             fake.chmod(0o755)
             err = io.StringIO()
             with (mock.patch.dict(os.environ, PATH=f"{tmp}:{os.environ['PATH']}"),
-                  mock.patch.dict(build.ENV, PATH=f"{tmp}:{os.environ['PATH']}"),
+                  mock.patch.dict(host.ENV, PATH=f"{tmp}:{os.environ['PATH']}"),
                   contextlib.redirect_stderr(err), contextlib.redirect_stdout(err)):
-                build.run(["quarto", "render", "page.qmd"], cwd=Path(tmp))
+                host.run(["quarto", "render", "page.qmd"], cwd=Path(tmp))
             self.assertIn("run again (2 of 3)", err.getvalue())
 
     def test_une_sous_commande_silencieuse_ne_produit_qu_une_erreur(self):
         def fails(*args, **kwargs):
-            build.run([sys.executable, "-c", "raise SystemExit(1)"], quiet=False)
+            host.run([sys.executable, "-c", "raise SystemExit(1)"], quiet=False)
 
         err = io.StringIO()
         with mock.patch.object(build, "build_pdf", side_effect=fails):
@@ -740,9 +744,9 @@ class TestEchecs(unittest.TestCase):
                 "import sys\n"
                 "from pathlib import Path\n"
                 f"sys.path.insert(0, {str(tools)!r})\n"
-                "import build\n"
+                "import build, lean_library\n"
                 "build._themed = True\n"
-                f"build.LEAN = Path({str(missing_lean)!r})\n"
+                f"lean_library.LEAN = Path({str(missing_lean)!r})\n"
                 f"sys.executable = {str(fake)!r}\n"
                 "build.assemble('dev')\n"
             )
@@ -785,12 +789,14 @@ class TestSettings(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.ran = []
-        for name, value in (("ROOT", self.root), ("LEAN", self.root / "lean"),
-                            ("run", lambda cmd, **kw: self.ran.append(" ".join(cmd))),
-                            ("assemble", lambda *a, **kw: None),
-                            ("check_quarto", lambda: None),
-                            ("build_languages", lambda: [None])):
-            p = mock.patch.object(build, name, value)
+        for module, name, value in (
+                (host, "ROOT", self.root),
+                (lean_library, "LEAN", self.root / "lean"),
+                (host, "run", lambda cmd, **kw: self.ran.append(" ".join(cmd))),
+                (build, "assemble", lambda *a, **kw: None),
+                (build, "check_quarto", lambda: None),
+                (host, "build_languages", lambda: [None])):
+            p = mock.patch.object(module, name, value)
             p.start()
             self.addCleanup(p.stop)
 
@@ -802,7 +808,7 @@ class TestSettings(unittest.TestCase):
             f"[checks]\npersonal-data = {personal}\n")
 
     def test_no_build_toml(self):
-        with self.assertRaisesRegex(build.BuildError, "no file build.toml"):
+        with self.assertRaisesRegex(host.BuildError, "no file build.toml"):
             build.test()
 
     def test_the_checks_of_the_test_command(self):
@@ -818,15 +824,16 @@ class TestSettings(unittest.TestCase):
 
     def test_lean_is_off_even_with_its_folder(self):
         self.write()
-        with mock.patch.object(build, "share_lean_packages") as share:
-            build.lean_status(force=True)
+        with mock.patch.object(lean_library, "share_lean_packages") as share:
+            lean_library.lean_status(force=True)
             share.assert_not_called()
 
     def test_lean_is_on(self):
         self.write(lean="true")
-        with mock.patch.object(build, "share_lean_packages", side_effect=RuntimeError("reached")):
+        with mock.patch.object(lean_library, "share_lean_packages",
+                               side_effect=RuntimeError("reached")):
             with self.assertRaisesRegex(RuntimeError, "reached"):
-                build.lean_status()
+                lean_library.lean_status()
 
     def test_the_experiments_need_julia(self):
         (self.root / "code/experiments").mkdir(parents=True)
@@ -843,13 +850,13 @@ class TestSourceOf(unittest.TestCase):
     LINES = ["/-- Un énoncé. -/", "theorem a (n : Nat) :", "    n = n := by", "  rfl", ""]
 
     def test_a_theorem_is_cut(self):
-        d = build.source_of(self.LINES, 1, 4, [3, 10])
+        d = lean_library.source_of(self.LINES, 1, 4, [3, 10])
         self.assertEqual(d["statement"], "/-- Un énoncé. -/\ntheorem a (n : Nat) :\n    n = n")
         self.assertEqual(d["proof"], " := by\n  rfl")
         self.assertEqual(d["statement"] + d["proof"], d["code"])
 
     def test_without_a_place_only_the_code(self):
-        self.assertEqual(build.source_of(self.LINES, 2, 4, None),
+        self.assertEqual(lean_library.source_of(self.LINES, 2, 4, None),
                          {"code": "theorem a (n : Nat) :\n    n = n := by\n  rfl"})
 
 
@@ -862,7 +869,7 @@ class TestCheckQuarto(unittest.TestCase):
         self.render = Path(tmp.name)
         for name in ("_quarto.yml", "_slides.yml", *(p.name for p in (ROOT / "render").glob("*.scss"))):
             shutil.copy(ROOT / "render" / name, self.render / name)
-        p = mock.patch.object(build, "RENDER", self.render)
+        p = mock.patch.object(host, "RENDER", self.render)
         p.start()
         self.addCleanup(p.stop)
 
@@ -874,17 +881,17 @@ class TestCheckQuarto(unittest.TestCase):
         text = yml.read_text()
         for name in ("engine/filters/ocots.lua", "engine/assets/search-groups.html"):
             yml.write_text(text.replace(name, "x"))
-            with self.assertRaisesRegex(build.BuildError, name):
+            with self.assertRaisesRegex(host.BuildError, name):
                 build.check_quarto()
         yml.write_text(text)
         style = self.render / "ocots-style/assets"
         style.mkdir(parents=True)
         (style / "new.html").write_text("")
         with mock.patch.object(build, "STYLE", style.parent), \
-                self.assertRaisesRegex(build.BuildError, "ocots-style/assets/new.html"):
+                self.assertRaisesRegex(host.BuildError, "ocots-style/assets/new.html"):
             build.check_quarto()
         (self.render / "forgotten.scss").write_text("")
-        with self.assertRaisesRegex(build.BuildError, "forgotten.scss"):
+        with self.assertRaisesRegex(host.BuildError, "forgotten.scss"):
             build.check_quarto()
 
 

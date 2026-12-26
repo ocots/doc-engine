@@ -27,8 +27,8 @@ def run(code: str, terminal: bool, rich: bool = True, **env) -> str:
     """What a program prints, in a terminal or in a file."""
     program = "\n".join([
         "import sys, time", f"sys.path.insert(0, {str(TOOLS)!r})",
-        "" if rich else "sys.modules['rich'] = None", "import build, console, report",
-        "build.REPORT = REPORT = report.Report('fr')", textwrap.dedent(code)])
+        "" if rich else "sys.modules['rich'] = None", "import build, console, host, report",
+        "host.REPORT = REPORT = report.Report('fr')", textwrap.dedent(code)])
     env = {k: v for k, v in os.environ.items()
            if k not in ("NO_COLOR", "CLICOLOR_FORCE", "FORCE_COLOR")} | {
                "TERM": "xterm", "COLUMNS": "80", "LINES": "24"} | env
@@ -100,8 +100,8 @@ class TestLive(unittest.TestCase):
         shown = run(f"""
             try:
                 with REPORT.working("page", 2):
-                    build.run([sys.executable, "-c", "print({long!r}); raise SystemExit(1)"])
-            except build.BuildError:
+                    host.run([sys.executable, "-c", "print({long!r}); raise SystemExit(1)"])
+            except host.BuildError:
                 print("stopped")
             """, terminal=True, NO_COLOR="1")
         self.assertIn(long, shown)

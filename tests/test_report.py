@@ -15,6 +15,9 @@ from unittest import mock
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 import build  # noqa: E402
+import environments  # noqa: E402
+import host  # noqa: E402
+import lean_library  # noqa: E402
 import report  # noqa: E402
 
 UNTRANSLATED = {"text": "en: content/a.md is not translated", "untranslated": "en",
@@ -32,7 +35,8 @@ def said(action) -> str:
 def messages() -> set[str]:
     """Every literal text given to tr(), and the titles given to part() and results()."""
     found = set()
-    for name in ("build.py", "report.py"):
+    for name in ("build.py", "environments.py", "host.py", "lean_library.py", "report.py",
+                 "server.py"):
         for node in ast.walk(ast.parse((TOOLS / name).read_text())):
             if isinstance(node, ast.Call):
                 called = getattr(node.func, "id", getattr(node.func, "attr", ""))
@@ -158,15 +162,15 @@ class TestAssemble(unittest.TestCase):
                 {"summary": "assembled dev", "warnings": [UNTRANSLATED]}))
             return subprocess.CompletedProcess(cmd, status)
         with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(build, "INTERNAL", Path(tmp)), \
+                mock.patch.object(host, "INTERNAL", Path(tmp)), \
                 mock.patch.object(build, "_themed", True), \
-                mock.patch.object(build, "lean_status"), \
-                mock.patch.object(build, "REPORT", report.Report("fr", verbose)), \
+                mock.patch.object(lean_library, "lean_status"), \
+                mock.patch.object(host, "REPORT", report.Report("fr", verbose)), \
                 mock.patch.object(build.subprocess, "run", assembler):
             try:
                 shown = said(lambda: build.assemble("dev"))
             finally:
-                self.kept = build.REPORT.warnings
+                self.kept = host.REPORT.warnings
         return shown
 
     def test_nothing_is_printed_and_the_warnings_are_kept(self):
@@ -175,7 +179,7 @@ class TestAssemble(unittest.TestCase):
         self.assertIn("assembled dev", self.assemble(0, verbose=True))
 
     def test_the_warnings_are_kept_when_it_stops(self):
-        with self.assertRaises(build.BuildError):
+        with self.assertRaises(host.BuildError):
             self.assemble(1)
         self.assertEqual(self.kept, [UNTRANSLATED])
 
@@ -192,17 +196,24 @@ class TestSitePages(unittest.TestCase):
             (root / "numbering.json").write_text('{"bricks": {}}')
             site = build.Site(review=False)
             with contextlib.ExitStack() as stack:
-                for name, value in (("ROOT", root), ("RENDER", root), ("INTERNAL", root),
-                                    ("REPORT", report.Report("fr")), ("assemble", lambda *a: root),
-                                    ("build_languages", lambda: [None]),
-                                    ("language_code", lambda language: "fr"),
-                                    ("figures", lambda: None), ("instantiate", lambda *a: None),
-                                    ("documents", lambda *a: []), ("site_pages", lambda docs: pages),
-                                    ("page_inputs", lambda page, *a: [root / page]),
-                                    ("page_doc", lambda *a: None), ("quarto_env", lambda doc: {}),
-                                    ("run", lambda cmd, **kw: (site.output / cmd[2].replace(
-                                        ".qmd", ".html")).write_text("x"))):
-                    stack.enter_context(mock.patch.object(build, name, value))
+                for module, name, value in (
+                        (host, "ROOT", root),
+                        (host, "RENDER", root),
+                        (host, "INTERNAL", root),
+                        (host, "REPORT", report.Report("fr")),
+                        (build, "assemble", lambda *a: root),
+                        (host, "build_languages", lambda: [None]),
+                        (host, "language_code", lambda language: "fr"),
+                        (build, "figures", lambda: None),
+                        (environments, "instantiate", lambda *a: None),
+                        (host, "documents", lambda *a: []),
+                        (build, "site_pages", lambda docs: pages),
+                        (build, "page_inputs", lambda page, *a: [root / page]),
+                        (environments, "page_doc", lambda *a: None),
+                        (environments, "quarto_env", lambda doc: {}),
+                        (host, "run", lambda cmd, **kw: (site.output / cmd[2].replace(
+                            ".qmd", ".html")).write_text("x"))):
+                    stack.enter_context(mock.patch.object(module, name, value))
                 stack.enter_context(mock.patch.object(build.search_index, "update"))
                 site.output.mkdir()
                 for page in pages:
@@ -279,7 +290,7 @@ class TestWhy(unittest.TestCase):
     def test_the_only_file_is_named(self):
         prints = {p: self.FILES | {"render/ocots-style/tokens.toml": "2"} for p in ("a", "b")}
         state = {"a": self.FILES, "b": self.FILES}
-        with mock.patch.object(build, "REPORT", report.Report("fr")):
+        with mock.patch.object(host, "REPORT", report.Report("fr")):
             self.assertEqual(build.reasons(["a", "b"], state, prints, False),
                              "style modifié (render/ocots-style/tokens.toml)")
             self.assertEqual(build.reasons(["a"], state, {"a": self.FILES | {
@@ -295,7 +306,7 @@ class TestInputs(unittest.TestCase):
             (root / "page.qmd").write_text("x")
             (root / "assembly").mkdir()
             (root / "assembly/numbering.json").write_text("{}")
-            with mock.patch.object(build, "ROOT", root), mock.patch.object(build, "RENDER", root), \
+            with mock.patch.object(host, "ROOT", root), mock.patch.object(host, "RENDER", root), \
                     mock.patch.object(build, "GLOBAL_INPUTS", []):
                 before = build.page_inputs("page.qmd", {}, root / "assembly")
                 (root / "assembly/poly.aux").write_text("x")
@@ -307,13 +318,16 @@ class TestAll(unittest.TestCase):
     def test_one_assembly_for_the_pdfs_and_the_notebooks(self):
         done = []
         with contextlib.ExitStack() as stack:
-            for name, value in (("assemble", lambda edition, language: done.append((edition, language))),
-                                ("build_languages", lambda only=None: ["en", None]),
-                                ("documents", lambda *a: []), ("quarto_julia", lambda: None),
-                                ("build_sites", lambda *a: 0), ("results", lambda *a: [])):
-                stack.enter_context(mock.patch.object(build, name, value))
+            for module, name, value in (
+                    (build, "assemble", lambda edition, language: done.append((edition, language))),
+                    (host, "build_languages", lambda only=None: ["en", None]),
+                    (host, "documents", lambda *a: []),
+                    (environments, "quarto_julia", lambda: None),
+                    (build, "build_sites", lambda *a: 0),
+                    (build, "results", lambda *a: [])):
+                stack.enter_context(mock.patch.object(module, name, value))
             for name in ("pdf_dir", "tp_dir"):
-                stack.enter_context(mock.patch.object(build, name))
+                stack.enter_context(mock.patch.object(host, name))
             said(lambda: build.main(["all"]))
         self.assertEqual(done, [("public", "en"), ("public", None)])
 
@@ -322,11 +336,11 @@ class TestRunDetail(unittest.TestCase):
     CODE = "import sys; [print('line', i) for i in range(40)]; sys.exit({})"
 
     def test_quiet_when_it_works_whole_when_it_fails(self):
-        self.assertEqual(said(lambda: build.run_detail([sys.executable, "-c",
+        self.assertEqual(said(lambda: host.run_detail([sys.executable, "-c",
                                                         self.CODE.format(0)])), "")
         def fails():
-            with self.assertRaises(build.BuildError):
-                build.run_detail([sys.executable, "-c", self.CODE.format(1)])
+            with self.assertRaises(host.BuildError):
+                host.run_detail([sys.executable, "-c", self.CODE.format(1)])
         shown = said(fails)
         self.assertIn("line 0\n", shown)
         self.assertIn("line 39\n", shown)
@@ -338,9 +352,9 @@ class TestShowFailure(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         log = Path(folder.name) / "internal/failed.log"
-        with mock.patch.object(build, "ROOT", Path(folder.name)), \
-                mock.patch.object(build, "FAILURE_LOG", log):
-            return said(lambda: build.show_failure(output, **options)), log
+        with mock.patch.object(host, "ROOT", Path(folder.name)), \
+                mock.patch.object(host, "FAILURE_LOG", log):
+            return said(lambda: host.show_failure(output, **options)), log
 
     def test_a_long_output_is_cut_and_kept_in_a_file(self):
         shown, log = self.show("\n".join(f"line {i}." for i in range(40)), tail=5)
