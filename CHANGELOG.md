@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- `picture` for a `[[td]]` or a `[[tp]]` of `content/structure.toml`: an image of `content/`, shown on the card of the home page as the first figure of a chapter is. Without it, the card has no picture, as before. For ocourses/demo-course.dev#149.
+
+---
+
 ## v0.19.0 — 2026-12-26
 
 ### Added

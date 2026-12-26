@@ -9,7 +9,8 @@ the words of the page itself, so that nothing is written twice:
 
 Only the first sentence is kept, and a long one is cut at a word. When the paragraph announces a
 list ("you can:"), the items of the list are part of the sentence. The picture of a chapter is
-its first figure, as the site draws it.
+its first figure, as the site draws it; a tutorial or a practical work has the one that
+structure.toml gives it (picture), or none.
 """
 
 from __future__ import annotations
@@ -174,8 +175,12 @@ def in_order(tree: Tree) -> list[dict]:
 
 
 def picture(f: dict, tree: Tree) -> str:
-    """The first figure of a chapter, as the site draws it, or ""."""
+    """The picture of a card, a path from render/, or "": the first figure of a chapter, as the
+    site draws it; the image that a tutorial or a practical work declares, once copied there
+    (outputs.py)."""
     if f["kind"] in DOCUMENTS:
-        return ""
+        if not f.get("picture"):
+            return ""
+        return f"generated/card-{f['label'].replace(':', '-')}{Path(f['picture']).suffix}"
     figure = next((b.figure for b in tree.bricks if b.file == f["file"] and b.figure), None)
     return f"generated/{Path(figure['tex']).stem}.svg" if figure else ""

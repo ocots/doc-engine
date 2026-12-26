@@ -93,6 +93,8 @@ status = "draft"                             # "published" once the exam is over
 solutions = "draft"
 ```
 
+A tutorial or a practical work may have `picture = "..."`, an image of `content/` (SVG, PNG, JPEG or WebP) shown on its card of the home page. It is a decoration: a screen reader skips it, and the dark theme changes its colours as those of the figures. The card of a chapter shows its first figure.
+
 A file may also have `short = "..."`, a shorter title for the menu of the site. The chapters may be grouped in parts: `[[part]]`, with its own file, then its `[[part.section]]`.
 
 `content/journal.md` tells the students what changed; it is a page of the site. What is new goes under `## Unreleased`, which becomes `## X.Y.Z` when that version is published.
