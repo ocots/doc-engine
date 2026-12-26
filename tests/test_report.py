@@ -4,6 +4,7 @@ import ast
 import contextlib
 import io
 import json
+import os
 import string
 import subprocess
 import sys
@@ -151,6 +152,52 @@ class TestSubmodules(unittest.TestCase):
     def test_outside_git(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(report.drifted(Path(tmp)), [])
+
+
+class TestHook(unittest.TestCase):
+    """The warning about a pre-commit hook that this clone does not run."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        env = {k: v for k, v in os.environ.items() if k != "CI" and not k.startswith("GIT_")}
+        patch = mock.patch.dict(os.environ, env, clear=True)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def git(self, *args):
+        subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True)
+
+    def write_hook(self, mode=0o755):
+        (self.root / ".githooks").mkdir(exist_ok=True)
+        hook = self.root / ".githooks/pre-commit"
+        hook.write_text("#!/bin/sh\n")
+        hook.chmod(mode)
+
+    def test_said_until_it_is_on(self):
+        self.git("init", "-q")
+        self.write_hook()
+        shown = said(lambda: report.Report("fr").hook(self.root))
+        self.assertIn("ne tourne pas à chaque commit", shown)
+        self.assertIn("git config core.hooksPath .githooks", shown)
+        self.git("config", "core.hooksPath", ".githooks")
+        self.assertEqual(said(lambda: report.Report("fr").hook(self.root)), "")
+
+    def test_git_ignores_a_hook_that_cannot_be_run(self):
+        self.git("init", "-q")
+        self.git("config", "core.hooksPath", ".githooks")
+        self.write_hook(0o644)
+        self.assertTrue(report.hook_is_off(self.root))
+
+    def test_nothing_to_say(self):
+        self.write_hook()
+        self.assertFalse(report.hook_is_off(self.root), "outside git")
+        self.git("init", "-q")
+        with mock.patch.dict(os.environ, {"CI": "true"}):
+            self.assertFalse(report.hook_is_off(self.root), "in CI")
+        (self.root / ".githooks/pre-commit").unlink()
+        self.assertFalse(report.hook_is_off(self.root), "no hook")
 
 
 class TestAssemble(unittest.TestCase):

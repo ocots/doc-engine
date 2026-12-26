@@ -9,6 +9,7 @@ and its translation is in TRANSLATIONS under that same text.
 from __future__ import annotations
 
 import contextlib
+import os
 import subprocess
 import sys
 import time
@@ -55,6 +56,10 @@ TRANSLATIONS = {"fr": {
     "Submodules not at the pinned version: {names}":
         "Sous-modules décalés de la version épinglée : {names}",
     "To align them: git submodule update --init": "Pour les aligner : git submodule update --init",
+    "The check of personal data does not run at each commit in this clone":
+        "Le contrôle des données personnelles ne tourne pas à chaque commit dans ce clone",
+    "To turn it on: git config core.hooksPath .githooks":
+        "Pour l'activer : git config core.hooksPath .githooks",
     # serve and stop
     "the review build": "Site de relecture",
     "the site as published": "Site public",
@@ -114,6 +119,25 @@ def drifted(root: Path) -> list[str]:
     except OSError:
         return []
     return [line[1:].split()[1] for line in r.stdout.splitlines() if line.startswith("+")]
+
+
+def hook_is_off(root: Path) -> bool:
+    """Whether the repository has a pre-commit hook, in .githooks/, that git does not run in
+    this clone: git never turns a hook on by itself. False outside git and in CI."""
+    hook = root / ".githooks/pre-commit"
+    if not hook.is_file() or os.environ.get("CI"):
+        return False
+    try:
+        r = subprocess.run(["git", "rev-parse", "--git-path", "hooks"], cwd=root,
+                           capture_output=True, text=True, check=False)
+    except OSError:
+        return False
+    if r.returncode != 0:
+        return False
+    active = root / r.stdout.rstrip("\n") / "pre-commit"
+    # the same content: a worktree may run the hook of the main clone
+    return not (active.is_file() and os.access(active, os.X_OK)
+                and active.read_bytes() == hook.read_bytes())
 
 
 class Report:
@@ -192,6 +216,13 @@ class Report:
             console.warning("⚠ " + self.tr("Submodules not at the pinned version: {names}",
                                            names=", ".join(names)), prefix=False)
             console.warning("  " + self.tr("To align them: git submodule update --init"),
+                            prefix=False)
+
+    def hook(self, root: Path) -> None:
+        if hook_is_off(root):
+            console.warning("⚠ " + self.tr("The check of personal data does not run at each "
+                                           "commit in this clone"), prefix=False)
+            console.warning("  " + self.tr("To turn it on: git config core.hooksPath .githooks"),
                             prefix=False)
 
     def warn(self, warnings: list[dict]) -> None:

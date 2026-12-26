@@ -4,6 +4,25 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- `./build` says when the clone does not run the pre-commit hook of the repository (`.githooks/pre-commit`), with the command that turns it on. Only with `personal-data = true`, and not in CI. For ocourses/demo-course.dev#186.
+
+### Changed
+
+- **The check of personal data may refuse a file that it accepted before.** For ocourses/demo-course.dev#186.
+  - In git, a file that is not text (a PDF, an image, a workbook under another name) is refused, unless `.donnees-personnelles.toml` accepts its path (`autorises`). In the tree to publish, such files are accepted and counted.
+  - Every file of text is read, whatever its extension: a list of students passed under the name `list.dat`, or without extension. So are the exports of spreadsheets in UTF-16 and in the encoding of Windows. The scripts of the libraries of Quarto (`site_libs/`) in the tree to publish are still not read: they name their authors.
+- The messages of the check are in English.
+
+### Fixed
+
+- The check of personal data refuses when git cannot give a file; it read an empty file, and accepted it. It also sees a link replaced by a file, and a tracked file missing from the working copy, and no longer follows a link out of the repository. For ocourses/demo-course.dev#186.
+
+---
+
 ## v0.18.0 — 2026-12-26
 
 ### Added

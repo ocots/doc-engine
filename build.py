@@ -842,6 +842,8 @@ def main(argv=None) -> int:
         host.REPORT = report.Report(document_language(), verbose)
         if args.command in ("pdf", "tp", "site", "review", "slides", "all", "serve", "test"):
             host.REPORT.drift(host.ROOT)
+            if host.build_settings().personal_data:
+                host.REPORT.hook(host.ROOT)
         if args.command == "pdf":
             for language in host.build_languages(args.lang):
                 pdf = build_pdf(args.drafts, language)
