@@ -1,0 +1,139 @@
+"""The files of an edition: which files of structure.toml it holds, in which order.
+
+The students' edition ("public") holds the published files only, the teachers' one ("dev")
+all of them. The chapters come first, then the documents of their own (tutorials, practical
+works, exams). A file is a dict: its path, its label, its kind, its status; the reading
+(reading.py) adds its page, its title and its number.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from . import exams, proglang
+from .tree import (
+    DOCUMENTS,
+    INCLUDE,
+    AssemblyError,
+    attr,
+    brick_kind,
+    check_translation,
+    read_ast,
+    translated,
+)
+
+
+def check_structure(structure: dict) -> None:
+    """The settings of structure.toml that decide what is published, checked for every edition:
+    a misspelt one must not leave a file out silently. Those of an exam: exams.declared."""
+    parts = structure.get("part", [])
+    entries = [*structure.get("section", []), *parts,
+               *(s for part in parts for s in part.get("section", [])),
+               *(t for kind in DOCUMENTS if kind != "exam" for t in structure.get(kind, []))]
+    for e in entries:
+        if "status" not in e:
+            raise AssemblyError(f"{e['file']}: status is missing: 'published' or 'draft'")
+        for key in ("status", "solutions"):
+            if e.get(key, "draft") not in ("published", "draft"):
+                raise AssemblyError(f"{e['file']}: {key} '{e[key]}' is not 'published' or 'draft'")
+
+
+def files_of(root: Path, structure: dict, edition: str) -> list[dict]:
+    """The files of the edition, in order: grouped in parts ([[part]]) or at the top level
+    ([[section]]), then the tutorials, the practical works and the exams."""
+    check_structure(structure)
+    files = [_chapter(root, s, edition) for s in structure.get("section", [])
+             if _in_edition(s, edition)]
+    documents = _documents(structure, edition)
+    if files and structure.get("part"):
+        raise AssemblyError("content/structure.toml: sections at the top level and parts "
+                            "cannot be mixed")
+    for part in structure.get("part", []):
+        if _in_edition(part, edition):
+            files.append(_chapter(root, part, edition, "part"))
+            files += [_chapter(root, s, edition) for s in part.get("section", [])
+                      if _in_edition(s, edition)]
+    files += documents
+    for f in files:
+        if not (root / "content" / f["file"]).exists():
+            raise AssemblyError(f"content/structure.toml: no file content/{f['file']}")
+    return files
+
+
+def _in_edition(entry: dict, edition: str) -> bool:
+    return edition == "dev" or entry["status"] == "published"
+
+
+def _chapter(root: Path, s: dict, edition: str, kind: str = "section") -> dict:
+    # the solutions of the exercises of a chapter: in the public edition by default
+    # (solutions = "draft": the teachers' edition only)
+    solutions = s.get("solutions", "published")
+    out = {"file": s["file"], "label": s["id"], "kind": kind, "status": s["status"],
+           "short": s.get("short", ""), "solutions": solutions,
+           "with_solutions": edition == "dev" or solutions == "published"}
+    if s.get("slides"):  # the slides of the chapter, a file of their own (slides.py)
+        if not (root / "content" / s["slides"]).exists():
+            raise AssemblyError(f"{s['file']}: no slides file content/{s['slides']}")
+        out["slides"] = s["slides"]
+    return out
+
+
+def _documents(structure: dict, edition: str) -> list[dict]:
+    """Tutorials (td), practical works (tp) and exams: documents of their own."""
+    out: list[dict] = []
+    for kind in DOCUMENTS:
+        for t in structure.get(kind, []):
+            exam = {}
+            if kind == "exam":  # checked even when it is a draft, which it is by default
+                exam, t = exams.declared(t), {"status": "draft", **t}
+            if not _in_edition(t, edition):
+                continue
+            # their solutions are in the public edition only when published
+            published = t.get("solutions", "draft") == "published"
+            entry = {"file": t["file"], "label": t["id"], "kind": kind,
+                     "status": t["status"], "short": t.get("short", ""),
+                     "solutions": "published" if published else "draft",
+                     "with_solutions": edition == "dev" or published, **exam}
+            if kind == "tp":
+                entry["programming-languages"] = proglang.declared(
+                    t.get("programming-languages"), t["file"])
+            elif "programming-languages" in t:
+                raise AssemblyError(f"{t['file']}: programming-languages is for "
+                                    "a practical work (tp)")
+            out.append(entry)
+    return out
+
+
+def translate(root: Path, files: list[dict], language: str) -> None:
+    """Read each file from its translation, checked, or in its original language when it has
+    none."""
+    for f in files:
+        tr = translated(f["file"], language)
+        if (root / "content" / tr).exists():
+            check_translation(root, f["file"], tr)
+            f["translation-of"], f["file"] = f["file"], tr
+        else:
+            f["untranslated"] = True
+        if f.get("slides"):  # the slides: translated on their own
+            tr = translated(f["slides"], language)
+            if (root / "content" / tr).exists():
+                f["slides-of"], f["slides"] = f["slides"], tr
+
+
+def published_solutions(files: list[dict], asts: dict[str, list]) -> set[str]:
+    """The exercises whose solutions a tutorial publishes: a tutorial whose solutions are
+    published publishes theirs, even when their chapter keeps its own for the teachers."""
+    return {attr(b)[2][INCLUDE] for f in files
+            if f["kind"] == "td" and f["solutions"] == "published"
+            for b in asts[f["file"]] if b["t"] == "Div" and INCLUDE in attr(b)[2]}
+
+
+def exercises_of_drafts(root: Path, structure: dict, asts: dict) -> set[str]:
+    """The exercises of the chapters left out of this edition, for a clearer error."""
+    found: set[str] = set()
+    for s in structure.get("section", []) + [x for p in structure.get("part", [])
+                                             for x in p.get("section", [])]:
+        if s["file"] not in asts:
+            found |= {brick_kind(b)[1] for b in read_ast(root / "content" / s["file"])
+                      if brick_kind(b)[0] == "exercise"}
+    return found
