@@ -18,7 +18,7 @@ This repository is the submodule `tools/`: the engine finds its host from its ow
 | `render/_quarto.yml`, `_quarto-review.yml`, `_slides.yml`, `*.scss` | its Quarto project and its own style sheets, as in [`example/render`](example/render); `render/ocots-style` is the submodule design-tokens |
 | `views/<name>.toml` | optional: replaces the view of the engine of that name, or adds one |
 
-The filter, the LaTeX templates and the scripts of the pages are installed by the assembler in `render/engine/`, which git ignores: `_quarto.yml` names them there (`engine/filters/ocots.lua`).
+The filter, the LaTeX templates and the scripts of the pages are installed by the assembler in `render/engine/`, which git ignores: `_quarto.yml` names them there (`engine/filters/ocots.lua`, which loads its modules, one per subject, from `engine/filters/ocots/`).
 
 ### `build.toml`
 

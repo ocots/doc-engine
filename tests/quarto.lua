@@ -17,4 +17,7 @@ quarto = { doc = {
     f:close()
   end,
 } }
-return dofile(os.getenv("OCOTS_FILTER"))
+-- Quarto looks for the modules of a filter beside it (ocots/*.lua); pandoc alone does not.
+local filter = os.getenv("OCOTS_FILTER")
+package.path = filter:match("^(.*)/") .. "/?.lua;" .. package.path
+return dofile(filter)
