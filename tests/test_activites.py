@@ -71,6 +71,23 @@ class TestActivities(unittest.TestCase):
         self.assertNotIn("On peut essayer", tex)
         self.assertNotIn("activite-corps", tex)
 
+    def test_two_activities_after_one_paragraph_share_a_footnote(self):
+        # regression: two footnotes side by side, whose marks 2 and 3 read as 23
+        second = DECLARED.replace('"atelier"', '"essai"').replace("L’atelier & co", "Un essai")
+
+        def change(content):
+            course(content, block=BLOCK + BLOCK.replace("atelier", "essai"),
+                   declared=DECLARED + "\n" + second)
+            for suffix in ("html", "svg"):
+                (content.parent / f"render/activites/essai.{suffix}").touch()
+        root = assemble("public", change)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        tex = render(root, "poly.qmd", "latex")
+        self.assertEqual(tex.count("\\footnote{"), 1)
+        note = tex[tex.index("\\footnote{"):]
+        self.assertLess(note.index("L'atelier"), note.index("Un essai"))
+        self.assertIn("activites/essai.html", note)
+
     def test_a_greek_letter_of_a_title_is_a_formula_in_the_pdf(self):
         root = self.assembled(declared=DECLARED.replace("L’atelier & co", "Atelier ε–N"))
         for page in ("poly.qmd", "slides.qmd"):  # pdflatex stops on a bare ε
