@@ -10,6 +10,8 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 - `kind = "document"` in `content/metadata.toml`, for a work that is not a course (a survey, a working paper): the menu, the home page, the notice of the PDF and the page "How this document is made" no longer speak of a course nor of lecture notes, and the missing academic year is not warned of. Without it, or with `kind = "course"`, nothing changes. For ocourses/demo-course.dev#176.
 
+- The guide [`docs/writing.md`](docs/writing.md) covers every word the engine knows: all the keys of `metadata.toml`, `short` in `structure.toml`, `synonyms`, the notations and the macros. A test refuses a new class, attribute or key of `metadata.toml` that the guide does not have. For ocourses/demo-course.dev#176.
+
 ### Fixed
 
 - Without `content/macros.tex` or `content/references.bib`, `./build` says which file is missing, and that it may be empty. The PDF stopped in LaTeX, on packages to install. For ocourses/demo-course.dev#176.
