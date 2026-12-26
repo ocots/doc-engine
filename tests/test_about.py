@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,6 +35,13 @@ class TestPageMarkdown(unittest.TestCase):
         page = page_markdown(about(), "fr")
         self.assertIn("[v2.9.0](https://github.com/ocourses/conventions/tree/v2.9.0)", page)
         self.assertIn("[v1.21.1](https://github.com/ocots/latex-template/tree/v1.21.1)", page)
+
+    def test_un_document_qui_n_est_pas_un_cours(self):
+        document = replace(about(), kind="document")
+        for language, words in (("fr", "Ce document est écrit"), ("en", "This document is written")):
+            self.assertIn(words, page_markdown(document, language))
+        self.assertIn("Comment ce document est fait", notice(document, "fr", "fr"))
+        self.assertIn("How this document is made", notice(document, "en", "en"))
 
     def test_le_lien_vers_la_page_commune_au_tag_epingle(self):
         page = page_markdown(about(), "fr")

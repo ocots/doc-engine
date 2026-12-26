@@ -85,6 +85,19 @@ WORDS = {
 }
 
 
+# The words of a document that is not a course (metadata.toml: kind = "document").
+DOCUMENT = {
+    "fr": {
+        "rules-text": WORDS["fr"]["rules-text"].replace("Ce cours", "Ce document", 1),
+        "notice": WORDS["fr"]["notice"].replace("ce cours", "ce document", 1),
+    },
+    "en": {
+        "rules-text": WORDS["en"]["rules-text"].replace("This course", "This document", 1),
+        "notice": WORDS["en"]["notice"].replace("this course", "this document", 1),
+    },
+}
+
+
 @dataclass
 class Pin:
     """A pinned shared piece: the displayed version (git describe) and the ref links
@@ -107,6 +120,7 @@ class About:
     means: Means = Means()   # what a reader can check (set once the tree is read)
     # the languages in which the pinned conventions translate the common page
     common_translations: frozenset[str] = frozenset()
+    kind: str = "course"     # or "document" (metadata.toml: kind)
 
 
 def _git(cwd: Path, *args: str) -> str | None:
@@ -127,8 +141,9 @@ def pin(root: Path, name: str) -> Pin | None:
     return Pin(display=describe, ref=describe if TAG.match(describe) else commit)
 
 
-def _words(language: str) -> dict:
-    return WORDS[language if language in WORDS else "en"]
+def _words(language: str, kind: str = "course") -> dict:
+    code = language if language in WORDS else "en"
+    return WORDS[code] | (DOCUMENT[code] if kind == "document" else {})
 
 
 def common_language(about: About, language: str) -> str:
@@ -164,7 +179,7 @@ def page_markdown(about: About, language: str, original: str | None = None,
                   lean_page: str = "Formalisation") -> str:
     """The body of the page (its title is in the front matter), in one language. `original` is
     the language of the course (by default, this one)."""
-    w = _words(language)
+    w = _words(language, about.kind)
     out = []
     if about.conventions or about.template:
         items = []
@@ -191,7 +206,7 @@ def page_markdown(about: About, language: str, original: str | None = None,
 def notice(about: About, language: str, original: str) -> str:
     """The one-line notice of the title page of the poly, "" when there is nowhere to
     point to. A translation of the site has its pages in <code>/."""
-    w = _words(language)
+    w = _words(language, about.kind)
     base = about.site.rstrip("/") or (
         f"https://github.com/{about.repository}" if about.repository else "")
     if not base:
@@ -232,4 +247,4 @@ def load(root: Path, meta: dict) -> tuple[About, list[str]]:
     free = meta.get("about", "")
     return About(conv, tmpl, common, has_notice,
                  meta.get("repository", ""), meta.get("site", ""), free, td_notice,
-                 common_translations=translations), warnings
+                 common_translations=translations, kind=meta.get("kind", "course")), warnings

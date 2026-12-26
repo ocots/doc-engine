@@ -36,6 +36,18 @@ from assembler.lang import words  # noqa: E402  (chemin posé par search_index)
 ROOT = Path(__file__).resolve().parents[2]
 
 
+class TestNeededFiles(unittest.TestCase):
+    # regression: without macros.tex, the PDF stopped in LaTeX, on packages to install
+    def test_a_missing_file_is_named(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(host, "ROOT", Path(tmp)):
+            (Path(tmp) / "content").mkdir()
+            for name in build.NEEDED:
+                with self.assertRaisesRegex(host.BuildError, f"{name} is missing"):
+                    build.check_needed()
+                (Path(tmp) / name).write_text("")
+            build.check_needed()
+
+
 class TestEntreesDUnePage(unittest.TestCase):
     # le rendu d'une page est refait quand son texte change : l'include d'un TP multilangage
     # est le document dérivé du langage (render/proglang/), pas un fichier de content/ (#47)

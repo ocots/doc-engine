@@ -10,7 +10,8 @@ calculée depuis git, comme pour un article :
 L'année universitaire est celle de content/metadata.toml (`year`). Le journal des versions,
 pour les étudiants, est content/journal.md : un build de version exige l'entrée de sa
 version (« ## X.Y.Z ») ; un build de développement sans entrée « ## À venir » (en anglais :
-« ## Unreleased ») est averti.
+« ## Unreleased ») est averti. Un document qui n'est pas un cours (`kind = "document"`) n'a pas d'année universitaire :
+son absence n'est pas signalée.
 """
 
 from __future__ import annotations
@@ -87,7 +88,7 @@ def compute(meta: dict, version: str | None, after: str | None,
     language = meta.get("language", "en")
     status = CourseStatus(version, None if version else (after or "").lstrip("v") or None,
                           meta.get("year", ""), language if language in WORDS else "en")
-    if not status.year:
+    if not status.year and meta.get("kind", "course") == "course":
         warnings.append('content/metadata.toml: no year (year = "2026-2027"), shown with the version')
     if journal is None:
         (errors if version else warnings).append(f"content/{JOURNAL} is missing: the changelog "

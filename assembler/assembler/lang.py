@@ -201,13 +201,39 @@ STRINGS = {
 }
 
 
+# What the work is (metadata.toml: kind). A document that is not a course, such as a survey or
+# a working paper, has these words instead of those of a course.
+KINDS = ("course", "document")
+DOCUMENT = {
+    "en": {
+        "course": "Text", "start": "Start reading", "lecture-notes": "PDF",
+        "about": "How this document is made",
+        "poly": "The document (PDF)", "poly-page": "PDF, p. {page}",
+        "poly-page-pdf": "PDF, p. {page} ({pdf} in the file)",
+        "of-course": "of the document", "proof-in-poly": "See the document.",
+        "activities-intro": "The text can be read without them. They are there to try out a definition, to take up a challenge, to check what you have understood.",
+    },
+    "fr": {
+        "course": "Texte", "start": "Commencer la lecture", "lecture-notes": "PDF",
+        "about": "Comment ce document est fait",
+        "poly": "Le document (PDF)", "poly-page": "PDF, p. {page}",
+        "poly-page-pdf": "PDF, p. {page} ({pdf} du fichier)",
+        "of-course": "du document", "proof-in-poly": "Voir le document.",
+        "activities-intro": "Le texte se lit sans elles. Elles servent à manipuler une définition, à se mettre au défi, à vérifier qu’on a compris.",
+        "notations-intro": "Les notations ci-dessous sont fixées pour tout le document : un même objet garde le même nom dans tout le texte.",
+    },
+}
+
+
 # The name of each language in itself: the link to the other languages of the site.
 NATIVE = {"en": "English", "fr": "Français"}
 
 
-def words(language: str) -> dict:
-    """The names and strings of a language; an unknown language is an error."""
+def words(language: str, kind: str = "course") -> dict:
+    """The names and strings of a language, for a course or another document (KINDS); an
+    unknown language is an error."""
     if language not in NAMES:
         raise ValueError(f"content/metadata.toml: language '{language}' is not one of "
                          + ", ".join(sorted(NAMES)))
-    return {"language": language, "names": NAMES[language], "strings": STRINGS[language]}
+    strings = STRINGS[language] | (DOCUMENT[language] if kind == "document" else {})
+    return {"language": language, "names": NAMES[language], "strings": strings}

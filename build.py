@@ -137,11 +137,23 @@ def style_tokens(meta: dict) -> list[str]:
 
 _themed = False
 
+# The files that Quarto and LaTeX read in every document, whether or not it needs them.
+NEEDED = {"content/macros.tex": "the macros of the formulas",
+          "content/references.bib": "the bibliography"}
+
+
+def check_needed() -> None:
+    """Said here: without one of them, Quarto stops far from the cause."""
+    for name, what in NEEDED.items():
+        if not (host.ROOT / name).is_file():
+            raise BuildError(f"{name} is missing: {what} (the file may be empty)")
+
 
 def assemble(edition: str, language: str | None = None, output: str = SCRATCH,
              review: bool = False) -> Path:
     """Assemble an edition in a language; Quarto will write into render/<output>."""
     global _themed
+    check_needed()
     if not _themed:  # once per command: the style does not depend on the edition
         theme()
         _themed = True
