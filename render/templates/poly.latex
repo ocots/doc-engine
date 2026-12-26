@@ -79,6 +79,16 @@ $if(notice)$
 \notice{$notice$}
 $endif$
 
+% The page of each label in the PDF file, in the .aux: \newlabel has only the printed number,
+% which starts again at 1 after the front matter. The site gives both (assembler/outputs.py).
+\makeatletter
+\AddToHook{begindocument}{%
+  \immediate\write\@auxout{\string\providecommand\string\ocotspdfpage[2]{}}}
+\AddToHookWithArguments{label}{%
+  \protected@edef\ocots@pdfpage{\write\@auxout{\string\ocotspdfpage{#1}%
+    {\noexpand\the\noexpand\ReadonlyShipoutCounter}}}\ocots@pdfpage}
+\makeatother
+
 \begin{document}
 \dominitoc
 \frontmatter

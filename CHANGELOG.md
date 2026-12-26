@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Changed
+
+- The link from a chapter to the lecture notes also gives the page in the PDF file, when it is not the printed number: "Lecture notes, p. 1 (7 in the PDF)". The printed numbers start again at 1 after the front matter, and many PDF readers show the other one. LaTeX writes it in the `.aux` file (`render/templates/poly.latex`): run `./build pdf` before `./build site`. With an older `.aux`, the link is as before.
+
+---
+
 ## v0.14.0 — 2026-12-26
 
 ### Added
