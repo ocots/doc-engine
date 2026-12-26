@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Changed
+
+- `render/filters/ocots.lua` is split into modules, one per subject, in `render/filters/ocots/` (statements, figures, exercises, slides…), with no change to what it writes. The file keeps its name and its place, and loads them itself: `_quarto.yml` does not change. What the modules share about the document is in `ocots/state.lua`. For ocourses/demo-course.dev#176.
+
+---
+
 ## v0.16.0 — 2026-12-26
 
 ### Changed

@@ -23,6 +23,7 @@ class TestInstall(unittest.TestCase):
 
     def test_the_same_files(self):
         self.assertIn("filters/ocots.lua", contents(SOURCE))
+        self.assertIn("filters/ocots/state.lua", contents(SOURCE))  # a module of the filter
         self.assertEqual(contents(self.render / "engine"), contents(SOURCE))
 
     def test_a_changed_and_an_old_file(self):

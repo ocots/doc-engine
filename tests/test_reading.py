@@ -169,7 +169,8 @@ class TestReading(unittest.TestCase):
     def test_every_class_of_the_filter_is_sorted(self):
         # a new kind of block is not in the page above: its class at least has to be sorted (the
         # test above sorts those of the page, and what they hold needs nothing)
-        written = {name for value in re.findall(r"""class ?= ?"([^"\n]*)""", FILTER.read_text())
+        source = "".join(f.read_text() for f in [FILTER, *sorted(FILTER.with_suffix("").glob("*.lua"))])
+        written = {name for value in re.findall(r"""class ?= ?"([^"\n]*)""", source)
                    for name in re.findall(r"(?:ocots|activite)-[\w-]*\w(?![\w-])", value)}
         inside = {name for top in self.page.children for name in top.inside()}
         lists = BLOCKS | PARTS | ELSEWHERE | inside
