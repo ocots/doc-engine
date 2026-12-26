@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Changed
+
+- **Visible change** (PDF): the solutions of a tutorial say so in their title ("TD 1 — Suites réelles — Corrigé"), as those of an exam. In English the word is "Solutions" for both, the one of the link on the site; an exam had "Solution". For ocourses/demo-course.dev#166.
+
+---
+
 ## v0.15.0 — 2026-12-26
 
 ### Changed

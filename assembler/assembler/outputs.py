@@ -690,10 +690,10 @@ def _td_document(render: Path, d: dict, meta: dict, lang: dict, status: str = ""
     kind, names = f["kind"], lang["names"]
     corrected = d["view"].endswith("-corrige")
     title = f"{names[kind]} {f['number']} — {f.get('title', '')}"
+    if corrected:
+        title += f" — {lang['strings']['solution-pdf']}"
     number, year, exam = f"{names[kind]} {f['number']}", meta.get("year"), []
     if kind == "exam":
-        if corrected:
-            title += f" — {lang['strings']['solution']}"
         number, year = f"{names[kind]}, session {f['session']}", f["year"]
         status = notice = ""
         exam = ["exam: true", *(f"exam-{k}: {_yaml_str(v)}"
