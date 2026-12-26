@@ -138,7 +138,7 @@ A block starts with `:::` and its label in braces, and ends with `:::`. **There 
 | `exo:` | exercise | its own |
 | `p:` | a paragraph that a view can leave out | none |
 
-After the prefix, a name of letters, digits, `-` and `_`. A label is used once in the whole document. A title is optional: a header on the first line of the block.
+After the prefix, a name of letters, digits, `-` and `_`. A label is used once in the whole document. A block with another prefix is an error. A title is optional: a header on the first line of the block.
 
 <!-- file: sequences/sequences.qmd -->
 ```markdown

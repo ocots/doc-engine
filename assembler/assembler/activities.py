@@ -4,6 +4,10 @@ An activity is a page of its own, written by hand: render/activites/<name>.html,
 thumbnail <name>.svg. The file declares them, and is the single source of the page
 "Activities" of the site: a card each, by chapter, in the order of the course.
 
+Its page in a translation is <name>.<code>.html, beside it (atelier-epsilon-n.en.html): the
+site of that language serves it at the same address, <name>.html (place_activities, build.py).
+Without that file it serves <name>.html as it is.
+
 A chapter places an activity where it is useful, with the sentence that brings it:
 
     ::: {activity="atelier-epsilon-n"}

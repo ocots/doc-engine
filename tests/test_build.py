@@ -219,18 +219,44 @@ class TestLangues(unittest.TestCase):
             build.build_languages("xx")
 
 
-class TestActivitesDUneTraduction(unittest.TestCase):
+class TestActivitesParLangue(unittest.TestCase):
+    ATELIER = {"activities": [{"name": "atelier"}]}
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.home = Path(temporary.name)
+        self.folder = self.home / "activites"
+
+    def place(self, numbering, language, *files):
+        """The files left, each with its text: at the start, its own name."""
+        self.folder.mkdir(exist_ok=True)
+        for name in files:
+            (self.folder / name).write_text(name)
+        with mock.patch.object(build, "course_languages", return_value=("fr", ["en", "es"])):
+            build.place_activities(self.home, numbering, language)
+        return {p.name: p.read_text() for p in self.folder.glob("*")}
+
     def test_seules_restent_les_pages_montrees_dans_la_langue(self):
-        with tempfile.TemporaryDirectory() as d:
-            folder = Path(d) / "activites"
-            folder.mkdir()
-            for name in ("jeu.html", "atelier.html", "outils.js"):
-                (folder / name).touch()
-            build.drop_activities(Path(d), {"activities": [{"name": "atelier"}]})
-            self.assertEqual({p.name for p in folder.iterdir()}, {"atelier.html", "outils.js"})
-            build.drop_activities(Path(d), {})
-            self.assertFalse(folder.exists())
-            build.drop_activities(Path(d), {})  # a course without activities
+        self.assertEqual(
+            self.place(self.ATELIER, "en", "jeu.html", "jeu.en.html", "atelier.html", "outils.js"),
+            {"atelier.html": "atelier.html", "outils.js": "outils.js"})
+
+    def test_la_page_traduite_prend_la_place_de_l_originale(self):
+        self.assertEqual(
+            self.place(self.ATELIER, "en", "atelier.html", "atelier.en.html", "atelier.es.html"),
+            {"atelier.html": "atelier.en.html"})
+
+    def test_le_site_du_cours_garde_ses_pages_sans_les_traductions(self):
+        self.assertEqual(
+            self.place(self.ATELIER, None, "atelier.html", "atelier.en.html", "essai.html"),
+            {"atelier.html": "atelier.html", "essai.html": "essai.html"})
+
+    def test_une_traduction_sans_activite(self):
+        self.place({}, "en", "atelier.html")
+        self.assertFalse(self.folder.exists())
+        build.place_activities(self.home, {}, "en")  # a course without activities
+        build.place_activities(self.home, {}, None)
 
 
 class TestServeur(unittest.TestCase):
