@@ -53,6 +53,9 @@ local slide_decisions = nil  -- view-slides.json, for the cross-references of th
 local review = nil          -- review.json, in the review build of the site
 local view = ""
 local current_page = ""
+-- The same page as numbering.json names it: a practical work has one page per programming
+-- language, and its objects are recorded on the page of the first one.
+local recorded_page = ""
 local appendix = pandoc.List()  -- proofs sent to the appendix (LaTeX)
 local lean_appendix = pandoc.List()  -- statements linked to Lean, in order (LaTeX)
 local lean_setting = nil
@@ -175,7 +178,7 @@ local function ref_href(label, r)
     if bricks[label] and on_slide(label) then return "#" .. slide_id(label) end
     return r.page .. "#" .. label  -- the site
   end
-  if r.page == current_page then return "#" .. label end
+  if r.page == recorded_page then return "#" .. label end
   return r.page .. "#" .. label
 end
 
@@ -1677,7 +1680,7 @@ end
 local function review_block(numbering)
   local blocks = pandoc.List()
   for _, f in ipairs(numbering.files) do
-    if f.page == current_page and f.status == "draft" then
+    if f.page == recorded_page and f.status == "draft" then
       blocks:insert(pandoc.Para({ pandoc.Strong(S.draft), pandoc.Space(),
         pandoc.Str(S["draft-text"]) }))
     end
@@ -1685,7 +1688,7 @@ local function review_block(numbering)
   local items = pandoc.List()
   for _, w in ipairs(review.warnings) do
     local page = w.page ~= pandoc.json.null and w.page or "index.html"
-    if page == current_page then items:insert({ pandoc.Plain(w.text) }) end
+    if page == recorded_page then items:insert({ pandoc.Plain(w.text) }) end
   end
   if #items > 0 then
     blocks:insert(pandoc.Para(S.warnings))
@@ -2175,6 +2178,12 @@ local function Pandoc(doc)
   end
   if is_html and meta["ocots-review"] then review = read_json(dir .. "/review.json") end
   current_page = pandoc.utils.stringify(meta["ocots-page"] or "")
+  recorded_page = current_page
+  for _, f in ipairs(numbering.files) do
+    for _, page in pairs(f["programming-pages"] or {}) do
+      if page == current_page then recorded_page = f.page end
+    end
+  end
   if meta["ocots-files"] then
     doc_files = {}
     for _, f in ipairs(meta["ocots-files"]) do doc_files[pandoc.utils.stringify(f)] = true end
@@ -2184,15 +2193,15 @@ local function Pandoc(doc)
     if f.kind == "section" or f.kind == "part" then course_files[f.file] = true end
   end
   for _, f in ipairs(numbering.files) do
-    if f.kind == "td" and (f.page == current_page or (doc_files and doc_files[f.file])) then
+    if f.kind == "td" and (f.page == recorded_page or (doc_files and doc_files[f.file])) then
       td_numbers = f.exercises or {}
       td_solutions = f.with_solutions
     end
     -- an exam is laid out as a tutorial, with exercises of its own
-    if f.kind == "exam" and (f.page == current_page or (doc_files and doc_files[f.file])) then
+    if f.kind == "exam" and (f.page == recorded_page or (doc_files and doc_files[f.file])) then
       td_numbers, exam = {}, f
     end
-    if f.kind == "tp" and (f.page == current_page or (doc_files and doc_files[f.file])) then
+    if f.kind == "tp" and (f.page == recorded_page or (doc_files and doc_files[f.file])) then
       tp_document = true
     end
   end
