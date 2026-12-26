@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- The slides no longer stop on a JavaScript error when they load ("Cannot read properties of undefined (reading 'Config')"): the math plugin of reveal.js expects MathJax 2, and the page loads MathJax 3. The formulas look the same. For ocourses/demo-course.dev#183.
+
+---
+
 ## v0.12.1 — 2026-12-26
 
 ### Fixed
