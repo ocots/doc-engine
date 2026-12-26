@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- **Visible change** (site): on the home page, the card of a tutorial or a practical work whose objectives announce a list ("At the end of this practical work, you can:") gives the items of the list, on the same line. It stopped at the colon.
+
+---
+
 ## v0.16.2 — 2026-12-26
 
 ### Fixed
