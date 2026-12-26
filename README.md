@@ -86,7 +86,9 @@ The message that invites the readers to contribute is generated as soon as `cont
 | `example/` | a minimal host repository |
 | `tests/`, `assembler/tests/` | the tests, with a small course |
 
-`donnees_personnelles.py` (no personal data of students in git) is here only until it moves to `ocourses/lint`, and the sending part of `publish.py` until it moves to `ocots/publish-tool`.
+`donnees_personnelles.py` refuses the personal data of students in git, and every file that it cannot read (a PDF, an image) unless `.donnees-personnelles.toml` accepts its path. A repository runs it in its CI and in a pre-commit hook, `.githooks/pre-commit`; `./build` says when a clone has not turned the hook on.
+
+The sending part of `publish.py` is here only until it moves to `ocots/publish-tool`.
 
 ## Tests
 
