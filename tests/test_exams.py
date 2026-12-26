@@ -159,6 +159,17 @@ class TestRendering(Exam):
         self.assertRegex(tex, r"\\emph\{\(0,5.point\)\} Réponse un")
         self.assertIn("Définition 1.1.1 du poly", tex)
 
+    def test_the_title_says_that_it_holds_the_solutions(self):
+        # regression: the solutions of a tutorial had the title of its statement
+        root = self.course("dev")
+        for name in ("td-1", "exam-2026-2027-s1"):
+            with self.subTest(name):
+                title = {view: re.search(r'^title: "(.*)"$', (
+                    root / f"render/{name}-{view}.qmd").read_text(), re.M)[1]
+                    for view in ("corrige", "enonce" if name == "td-1" else "sujet")}
+                paper = title.pop("enonce" if name == "td-1" else "sujet")
+                self.assertEqual(title["corrige"], paper + " — Corrigé")
+
     def test_a_solution_starts_on_the_line_of_its_mark(self):
         # regression: a blank line after \\begin{correction} is a paragraph, which left the
         # mark of the template alone on its line; the solutions of a tutorial too
