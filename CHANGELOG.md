@@ -10,6 +10,10 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 - The page of an activity may be translated: `render/activites/<name>.<code>.html` (`atelier-epsilon-n.en.html`) takes the place of `<name>.html` in the site of that language, at the same address. Without that file, the site of a translation serves `<name>.html`, as before.
 
+### Changed
+
+- The page "How this course is made", the message to the readers and the page on reproduction, in English: six sentences reworded, closer to the French text. For ocourses/demo-course.dev#168.
+
 ---
 
 ## v0.13.0 — 2026-12-26

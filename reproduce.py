@@ -90,7 +90,7 @@ WORDS = {
                        "in addition.",
         "limits": "What cannot be reproduced",
         "limits-text": "The PDF and the site themselves: the sources of the text are not published. "
-                       "The text is whole in both.",
+                       "Both contain the full text.",
         "problem": "Something else?",
         "model": "model ({statement})", "counter-model": "counter-model ({statement})",
         "readme": "**Redo the proofs and the computations**: [{file}]({file})",

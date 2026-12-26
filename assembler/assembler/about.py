@@ -73,12 +73,12 @@ WORDS = {
         "how-text": "The writing and the proofreading are done with the assistance of a "
                     "conversational agent. The author decides what goes in, but does not read "
                     "every change in detail. The page {page} of the conventions says "
-                    "which rules are followed, how the proofreading is done, and what the "
-                    "place of the agent is.",
+                    "which rules are followed, how the proofreading is done, and what "
+                    "role the agent plays.",
         "repo": "The repository",
         "repo-text": "The public repository [{repo}]({url}) holds what you need to read, "
                      "check and redo this work. The sources of the text are not there: the "
-                     "text is whole in the PDF and on the site.",
+                     "full text is in the PDF and on the site.",
         "notice": "How this course is made: written with the assistance of an agent, "
                   "along open conventions — <{url}>",
     },
