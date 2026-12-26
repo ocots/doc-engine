@@ -975,14 +975,63 @@ class TestMacros(unittest.TestCase):
         html = render(root, "slides.qmd", "revealjs", self.MACROS)
         self.assertNotIn("ocots-macros", html)
         includes = (root / "includes.txt").read_text()
-        self.assertTrue(includes.startswith('before-body\n<div class="ocots-macros" '
-                                            'style="display:none">\\['), includes)
+        self.assertIn('before-body\n<div class="ocots-macros" style="display:none">\\[', includes)
         self.assertIn("\\newcommand", includes)
 
     def test_en_tete_des_pages_du_site(self):
         html = render(Cours.root("public"), "chap-un.qmd", "html", self.MACROS)
         self.assertTrue(html.startswith('<div class="ocots-macros" style="display:none">'),
                         html[:200])
+
+
+@unittest.skipUnless(shutil.which("node"), "node absent")
+class TestMathJaxOfTheSlides(unittest.TestCase):
+    # regression: the math plugin of reveal.js, written for MathJax 2, called MathJax.Hub,
+    # which MathJax 3 does not have: "Cannot read properties of undefined (reading 'Config')"
+
+    # What the page does, in its order: the header, MathJax 3 (a fake: it keeps the settings of
+    # the page and calls startup.ready), then the calls of the plugin once MathJax is loaded.
+    PAGE = """
+const log = [];
+globalThis.window = globalThis;
+HEADER
+const settings = globalThis.MathJax || {};
+let typeset;
+globalThis.MathJax = { ...settings, startup: { ...settings.startup,
+  defaultReady() { log.push("ready"); this.promise = new Promise((r) => { typeset = r; }); } } };
+(MathJax.startup.ready || MathJax.startup.defaultReady).call(MathJax.startup);
+MathJax.Hub.Config({ tex2jax: {} });
+MathJax.Hub.Queue(["Typeset", MathJax.Hub, {}]);
+MathJax.Hub.Queue(() => log.push("layout"));
+setTimeout(() => {
+  log.push("typeset");
+  typeset();
+  setTimeout(() => console.log(log.join(" ")));
+});
+"""
+
+    @staticmethod
+    def includes(page, to, *meta):
+        root = Cours.root("public")
+        (root / "includes.txt").unlink(missing_ok=True)
+        render(root, page, to, *meta)
+        f = root / "includes.txt"
+        return f.read_text() if f.exists() else ""
+
+    def test_the_calls_of_the_plugin_are_answered(self):
+        for meta in ((), (TestMacros.MACROS,)):  # with and without the shared macros
+            with self.subTest(meta=meta):
+                scripts = re.findall(r"^in-header\n<script>\n(.*?)</script>$",
+                                     self.includes("slides.qmd", "revealjs", *meta),
+                                     re.DOTALL | re.MULTILINE)
+                r = subprocess.run(["node", "-"], text=True, capture_output=True, check=False,
+                                   input=self.PAGE.replace("HEADER", "\n".join(scripts)))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                # the slides are laid out again once the formulas are typeset, not before
+                self.assertEqual(r.stdout.split(), ["ready", "typeset", "layout"])
+
+    def test_not_in_the_pages_of_the_site(self):
+        self.assertNotIn("MathJax", self.includes("chap-un.qmd", "html", TestMacros.MACROS))
 
 
 class TestPageDesTransparents(unittest.TestCase):

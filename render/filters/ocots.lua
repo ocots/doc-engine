@@ -1654,6 +1654,24 @@ local function macros_before_slides(text)
     '<div class="ocots-macros" style="display:none">\\[' .. escaped .. '\\]</div>')
 end
 
+-- The math plugin of reveal.js that Quarto loads is written for MathJax 2, and with
+-- `html-math-method: mathjax` it loads MathJax 3, which has no MathJax.Hub: the plugin stopped
+-- on an error. MathJax 3 typesets the page by itself, so this Hub ignores the settings and the
+-- requests to typeset, and only runs the functions (the layout of the slides) after that.
+-- Going back to MathJax 2 is not a way out: it would not know the shared macros.
+local function mathjax_hub_for_slides()
+  quarto.doc.include_text("in-header", [[
+<script>
+window.MathJax = { startup: { ready() {
+  MathJax.startup.defaultReady();
+  MathJax.Hub = {
+    Config() {},
+    Queue(f) { if (typeof f === "function") MathJax.startup.promise.then(() => f()); },
+  };
+} } };
+</script>]])
+end
+
 -- The review build: what the author must know about this page, at its top.
 local function review_block(numbering)
   local blocks = pandoc.List()
@@ -2242,6 +2260,7 @@ local function Pandoc(doc)
     if in_poly and index_used then blocks:insert(latexb("\\printindex")) end
     doc.blocks = blocks
   end
+  if is_html and view == "slides" then mathjax_hub_for_slides() end
   if is_html and meta["ocots-macros"] then
     local text = macros_text(pandoc.utils.stringify(meta["ocots-macros"]))
     if text and view == "slides" then
