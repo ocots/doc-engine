@@ -28,7 +28,7 @@ from assembler import activities, engine, lean  # noqa: E402
 from assembler import status as work_status  # noqa: E402
 from assembler.contribute import Means  # noqa: E402
 from assembler.figures import unused_files  # noqa: E402
-from assembler.lang import NAMES, NATIVE, words  # noqa: E402
+from assembler.lang import KINDS, NAMES, NATIVE, words  # noqa: E402
 from assembler.license import load as load_license  # noqa: E402
 from assembler.notations import load as load_notations  # noqa: E402
 from assembler.outputs import write_assembly, write_render  # noqa: E402
@@ -53,7 +53,7 @@ def read_toml(root: Path, name: str) -> dict:
 METADATA = {
     "title", "subtitle", "short-title", "abstract", "about", "language", "translations",
     "division", "pdf", "year", "institution", "repository", "site", "julia", "logo",
-    "illustration", "model", "author", "license", "reproduce", "conventions",
+    "illustration", "model", "author", "license", "reproduce", "conventions", "kind",
 }
 
 
@@ -67,6 +67,9 @@ def check_metadata(meta: dict) -> None:
                 raise ValueError(f"{where}: {name}unknown key '{key}': did you mean '{near}'?")
     if not isinstance(meta.get("title"), str) or not meta["title"].strip():
         raise ValueError(f'{where}: title is missing (title = "...")')
+    if meta.get("kind", "course") not in KINDS:
+        raise ValueError(f"{where}: kind: {meta['kind']!r} is not one of "
+                         + ", ".join(f'"{k}"' for k in KINDS))
     authors = meta.get("author", [])
     if not isinstance(authors, list) or not all(isinstance(a, dict) for a in authors):
         raise ValueError(f"{where}: an author is declared by [[author]], with two brackets")
@@ -182,14 +185,14 @@ def main(argv=None) -> int:
         entries = load_notations(notations, meta["language"]) if notations.exists() else []
         games = activities.load(root, meta["language"])
         license = load_license(root, meta)
-        lang = words(meta["language"])
+        lang = words(meta["language"], meta.get("kind", "course"))
         lang["alternates"] = alternates(meta, root)
         tree = build_tree(root, structure, args.edition, lang["names"],
                           meta.get("division", "section"),
                           None if meta["language"] == meta["original-language"]
                           else meta["language"])
         views = {p.stem: load_view(p) for p in engine.view_files(
-            root, meta.get("pdf", "article"), {f["kind"] for f in tree.files})}
+            root, meta.get("pdf", "poly"), {f["kind"] for f in tree.files})}
     except (AssemblyError, ValueError) as e:
         console.error(f"{e}")
         return 1

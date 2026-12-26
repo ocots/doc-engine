@@ -1280,6 +1280,16 @@ class TestAccueil(unittest.TestCase):
 
 
 class TestGabaritsPdf(unittest.TestCase):
+    def test_sections_without_chapters_are_numbered_alone(self):
+        # division = "section": the book class would write 0.1 for the first section
+        template = Path(__file__).parents[2] / "tools/render/templates/poly.latex"
+        alone = "\\renewcommand{\\thesection}{\\arabic{section}}"
+        for division, meta in (("section", []), ("chapter", ["-M", "top-level-division=chapter"])):
+            tex = subprocess.run([*quarto.pandoc(), "-t", "latex", "--template", str(template),
+                                  "-M", "title=T", *meta], input="", capture_output=True,
+                                 text=True, check=True).stdout
+            self.assertEqual(alone in tex, division == "section", division)
+
     @unittest.skipUnless(shutil.which("pdflatex"), "pdflatex is not installed")
     def test_the_poly_records_the_page_in_the_pdf_file(self):
         # the block of the template, compiled in a small book with a front matter

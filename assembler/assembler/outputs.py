@@ -242,11 +242,11 @@ class _RenderWriter:
         self.status, self.about, self.resources = status, about, resources
         self.language = meta.get("language", "en")
         self.original = meta.get("original-language", self.language)
-        self.lang = words(self.language)
+        self.lang = words(self.language, meta.get("kind", "course"))
         self.names, self.strings = self.lang["names"], self.lang["strings"]
         # the PDF and its view: views/<pdf>.toml, engine/templates/<pdf>.latex,
         # out/<language>/pdf/<pdf>.pdf
-        self.pdf = meta.get("pdf", "article")
+        self.pdf = meta.get("pdf", "poly")
         self.pdf_pages = _pdf_pages(root, assembly, self.pdf, self.language, edition)
         self.chapters = meta.get("division", "section") == "chapter"
         self.title = meta["title"]

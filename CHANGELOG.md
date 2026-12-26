@@ -4,6 +4,20 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- `kind = "document"` in `content/metadata.toml`, for a work that is not a course (a survey, a working paper): the menu, the home page, the notice of the PDF and the page "How this document is made" no longer speak of a course nor of lecture notes, and the missing academic year is not warned of. Without it, or with `kind = "course"`, nothing changes. For ocourses/demo-course.dev#176.
+
+### Fixed
+
+- Without `content/macros.tex` or `content/references.bib`, `./build` says which file is missing, and that it may be empty. The PDF stopped in LaTeX, on packages to install. For ocourses/demo-course.dev#176.
+- With `division = "section"`, the PDF numbers the sections 1, 2, … and no longer 0.1, 0.2, …, which the check of the numbers refused. For ocourses/demo-course.dev#176.
+- Without `pdf` in `content/metadata.toml`, the PDF is the one of the view `poly`: the default named a view that does not exist. For ocourses/demo-course.dev#176.
+
+---
+
 ## v0.17.0 — 2026-12-26
 
 ### Changed

@@ -5,6 +5,7 @@ words of the work's language.
 Run from the repository root: ./build test (they call `quarto pandoc`).
 """
 
+import re
 import shutil
 import tempfile
 import unittest
@@ -72,6 +73,16 @@ class TestWords(unittest.TestCase):
         for table in (words("en"), words("fr")):
             self.assertEqual(set(table["names"]), set(NAMES["en"]))
             self.assertEqual(set(table["strings"]), set(words("en")["strings"]))
+
+    def test_a_document_is_not_a_course(self):
+        course = re.compile(r"\b(cours|course|lecture notes|poly|polycopié)\b", re.IGNORECASE)
+        for language in NAMES:
+            strings = words(language, "document")["strings"]
+            self.assertEqual(set(strings), set(words(language)["strings"]))
+            self.assertEqual([k for k, text in strings.items() if course.search(text)], [])
+            fields = {k: set(re.findall(r"{\w+}", text)) for k, text in strings.items()}
+            self.assertEqual(fields, {k: set(re.findall(r"{\w+}", text))
+                                      for k, text in words(language)["strings"].items()})
 
 
 if __name__ == "__main__":

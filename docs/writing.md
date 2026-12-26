@@ -26,7 +26,7 @@ subtitle = "a small course"
 short-title = "Sequences"
 language = "en"
 translations = ["fr"]
-division = "chapter"      # a file is a chapter; "section" for an article
+division = "chapter"      # a file is a chapter; "section" for a document without chapters
 pdf = "poly"
 year = "2026-2027"
 
@@ -38,6 +38,8 @@ short-title = "Suites"
 [[author]]
 name = "Author"
 ```
+
+A work that is not a course, such as a survey or a working paper, has `kind = "document"`: the site and the PDF then say "Start reading" and "How this document is made" instead of "Start the course" and "How this course is made". The rest is the same. Without tutorials, practical works or exams in `structure.toml`, the site shows no trace of them.
 
 `content/structure.toml` lists the files, in the order of the document. A file that is not in it is not in the document.
 

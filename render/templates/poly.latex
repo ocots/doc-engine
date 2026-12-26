@@ -69,6 +69,12 @@ $endif$
 \author{$for(author)$$author$$sep$ \and $endfor$}
 \date{$if(year)$$year$$else$\today$endif$}
 \makeindex
+$if(top-level-division)$
+$else$
+% Files that are sections (division = "section"): the class numbers a section within a chapter,
+% and there is none.
+\renewcommand{\thesection}{\arabic{section}}
+$endif$
 $if(work-status)$
 % la version, écrite par l'assembleur (assembler/version.py) : sous la date, sur la page de titre
 \version{$work-status$}

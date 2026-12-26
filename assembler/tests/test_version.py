@@ -21,6 +21,11 @@ class TestVersion(unittest.TestCase):
         status, _, _ = compute(META, None, None, JOURNAL)
         self.assertIn("aucune version publiée", status.markdown())
 
+    def test_l_annee_manque_a_un_cours_pas_a_un_document(self):
+        for kind, warned in (("course", 1), ("document", 0)):
+            _, _, warnings = compute({"language": "fr", "kind": kind}, "0.1.0", "v0.1.0", JOURNAL)
+            self.assertEqual(len(warnings), warned)
+
     def test_sans_l_annee(self):
         # la page de titre du poly porte déjà l'année, comme date (#42)
         status, _, _ = compute(META, "0.1.0", "v0.1.0", JOURNAL)

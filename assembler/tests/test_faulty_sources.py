@@ -247,6 +247,7 @@ class TestToml(unittest.TestCase):
                 (title + '[fr]\ntitel = "B"\n', "[fr] unknown key 'titel': did you mean 'title'?"),
                 (title + 'translations = "fr"\n', "translations is a list"),
                 (title + 'translations = ["xx"]\n', "translations: 'xx' is not one of en, fr"),
+                (title + 'kind = "article"\n', "kind: 'article' is not one of"),
                 (title + '[author]\nname = "A"\n', "an author is declared by [[author]]"),
                 (title + '[[author]]\nemail = "a"\n', "[[author]] number 1: name is missing")):
             with self.subTest(metadata):
