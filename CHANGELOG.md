@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- [`docs/writing.md`](docs/writing.md): the guide for the person who writes a document, every block with an example to copy. A test assembles the examples, which are the files of a small course.
+
+---
+
 ## v0.13.0 — 2026-12-26
 
 ### Added
