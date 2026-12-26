@@ -27,14 +27,14 @@ class TestSection(unittest.TestCase):
 
     def test_it_claims_only_what_the_work_has(self):
         text = self.section()
-        for absent in ("Lean", "counter-models", "practical works", "REPRODUCE"):
+        for absent in ("Lean", "counter-models", "practicals", "REPRODUCE"):
             self.assertNotIn(absent, text)
         self.assertIn("written proofs", text)
 
     def test_with_lean_it_says_what_lean_does_not_check(self):
         text = self.section(lean=True)
         self.assertIn("(formalisation.html)", text)
-        self.assertIn("The author does not systematically review this", text)
+        self.assertIn("The author does not systematically review this correspondence", text)
 
     def test_the_page_reproduce_of_its_language(self):
         self.assertIn("blob/HEAD/REPRODUCE.en.md", self.section(code=True))
