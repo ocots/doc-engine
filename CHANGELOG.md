@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- The page of an activity may be translated: `render/activites/<name>.<code>.html` (`atelier-epsilon-n.en.html`) takes the place of `<name>.html` in the site of that language, at the same address. Without that file, the site of a translation serves `<name>.html`, as before.
+
+---
+
 ## v0.13.0 — 2026-12-26
 
 ### Added
