@@ -6,13 +6,17 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ## Unreleased
 
-### Changed
-
-- `render/filters/ocots.lua` is split into modules, one per subject, in `render/filters/ocots/` (statements, figures, exercises, slides…), with no change to what it writes. The file keeps its name and its place, and loads them itself: `_quarto.yml` does not change. What the modules share about the document is in `ocots/state.lua`. For ocourses/demo-course.dev#176.
-
 ### Fixed
 
 - **Visible change** (site): a practical work in several programming languages has the same layout on each of its pages. On the page of the second language, an answer came after the whole exercise instead of after its question, a reference to an object of the page led to the page of the first language, and the review build did not show the draft notice nor the warnings of the page.
+
+---
+
+## v0.16.1 — 2026-12-26
+
+### Changed
+
+- `render/filters/ocots.lua` is split into modules, one per subject, in `render/filters/ocots/` (statements, figures, exercises, slides…), with no change to what it writes. The file keeps its name and its place, and loads them itself: `_quarto.yml` does not change. What the modules share about the document is in `ocots/state.lua`. For ocourses/demo-course.dev#176.
 
 ---
 
