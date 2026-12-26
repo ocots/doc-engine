@@ -172,10 +172,24 @@ UNCLOSED = re.compile(r"Div at line (\d+) column \d+ unclosed")
 
 def read_ast(path: Path) -> list:
     try:
-        text = _pandoc_json(CELL_FENCE.sub(r"\1{.\2\3}", path.read_text()))
+        blocks = json.loads(_pandoc_json(CELL_FENCE.sub(r"\1{.\2\3}", path.read_text())))["blocks"]
+        walk(blocks, check_prefix)
     except AssemblyError as e:
         raise AssemblyError(f"{path.name}: {e}") from None
-    return json.loads(text)["blocks"]
+    return blocks
+
+
+def check_prefix(node: dict) -> None:
+    """Refuse a div whose label has a prefix that names no kind of block: it would be left in
+    the text as a plain div, without number nor message."""
+    if node.get("t") != "Div" or ":" not in (ident := attr(node)[0]):
+        return
+    prefix = ident.split(":", 1)[0]
+    if prefix == "ex":  # the prefix of an example until v0.1.0
+        raise AssemblyError(f"{ident}: an example is exa:..., an exercise exo:...")
+    if prefix not in PREFIXES:
+        raise AssemblyError(f"{ident}: unknown prefix '{prefix}:'; the prefixes of a block are "
+                            + ", ".join(f"{p}:" for p in PREFIXES))
 
 
 @lru_cache(maxsize=None)
@@ -298,8 +312,6 @@ def brick_kind(block: dict) -> tuple[str | None, str | None]:
     prefix = ident.split(":", 1)[0] if ":" in ident else None
     if prefix in PREFIXES:
         return PREFIXES[prefix][0], ident
-    if prefix == "ex":  # the prefix of an example until v0.1.0: not to be left out silently
-        raise AssemblyError(f"{ident}: an example is exa:..., an exercise exo:...")
     return None, None
 
 

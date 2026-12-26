@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Changed
+
+- **A block with an unknown prefix is an error** (`::: {#thn:cauchy}` for `#thm:`), which names the file and lists the prefixes. It was left in the text without number nor message. A document that uses a prefix of its own on purpose has to rename it. For ocourses/demo-course.dev#176.
+
+---
+
 ## v0.13.0 — 2026-12-26
 
 ### Added
