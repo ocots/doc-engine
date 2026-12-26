@@ -540,6 +540,25 @@ local function lean_pane(lean, note, part)
   return out
 end
 
+-- A proof or an example that ends with a paragraph: \qedhere at its end, or its end symbol would
+-- stand alone on the line below (the template's rule, checked by ocots-lint); in a displayed
+-- equation, \qedhere goes into the equation.
+local function qed_here(body)
+  local last = body[#body]
+  if not last or (last.t ~= "Para" and last.t ~= "Plain") then return body end
+  local inl = last.content
+  local i = #inl
+  while i > 0 and (inl[i].t == "Space" or inl[i].t == "SoftBreak") do i = i - 1 end
+  if i > 0 and inl[i].t == "Math" and inl[i].mathtype == "DisplayMath" then
+    inl[i] = pandoc.Math("DisplayMath", inl[i].text:gsub("%s*$", "") .. " \\qedhere")
+  elseif i > 0 then
+    while #inl > i do inl:remove(#inl) end
+    inl:insert(pandoc.Space())
+    inl:insert(latex("\\qedhere"))
+  end
+  return body
+end
+
 local function render_statement(label, kind, title, body, fold, note, entry)
   local e = entry or entries[label]
   local lean = bricks[label] and bricks[label].lean
@@ -559,6 +578,7 @@ local function render_statement(label, kind, title, body, fold, note, entry)
     else
       open = "\\begin{" .. kind .. "}" .. (title and ("[" .. t .. "]") or "") .. "\\label{" .. label .. "}"
     end
+    if kind == "example" then body = qed_here(pandoc.List(body)) end
     return concat({ impose(e) }, wrap(latexb(open), body, latexb("\\end{" .. kind .. "}")))
   end
   local name = e.name .. " " .. e.number
@@ -596,25 +616,6 @@ local function tabs(variants, names, group)
     content:extend(variants[v])
   end
   return pandoc.Div(content, { class = "panel-tabset", group = group })
-end
-
--- A proof that ends with a paragraph: \qedhere at its end, or the end-of-proof symbol would
--- stand alone on the line below (the template's rule, checked by ocots-lint); in a displayed
--- equation, \qedhere goes into the equation.
-local function qed_here(body)
-  local last = body[#body]
-  if not last or (last.t ~= "Para" and last.t ~= "Plain") then return body end
-  local inl = last.content
-  local i = #inl
-  while i > 0 and (inl[i].t == "Space" or inl[i].t == "SoftBreak") do i = i - 1 end
-  if i > 0 and inl[i].t == "Math" and inl[i].mathtype == "DisplayMath" then
-    inl[i] = pandoc.Math("DisplayMath", inl[i].text:gsub("%s*$", "") .. " \\qedhere")
-  elseif i > 0 then
-    while #inl > i do inl:remove(#inl) end
-    inl:insert(pandoc.Space())
-    inl:insert(latex("\\qedhere"))
-  end
-  return body
 end
 
 local function render_proof(label, variants, d)

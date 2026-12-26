@@ -1621,6 +1621,11 @@ class TestExplorer(unittest.TestCase):
         for absent in ("Le contre-modèle.", "Explorer", "Lean"):
             self.assertNotIn(absent, tex)
 
+    def test_qedhere_at_the_end_of_an_example(self):
+        # regression: the square of an example stood alone on the line below its text
+        tex = render(self.root, "poly.qmd", "latex", "top-level-division=chapter")
+        self.assertRegex(tex, r"La\s+note\.\}\. \\qedhere\s*\\end\{example\}")
+
     def test_la_recherche_a_une_entree_par_modele(self):
         # sans les entrées de l'index, dont l'adresse peut être celle d'un exemple
         got = {e["href"]: e["section"] for e in search_index.entries(assembly_dir(self.root))
