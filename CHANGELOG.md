@@ -6,6 +6,10 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ## Unreleased
 
+### Added
+
+- The page of an activity may be translated: `render/activites/<name>.<code>.html` (`atelier-epsilon-n.en.html`) takes the place of `<name>.html` in the site of that language, at the same address. Without that file, the site of a translation serves `<name>.html`, as before.
+
 ### Changed
 
 - **A block with an unknown prefix is an error** (`::: {#thn:cauchy}` for `#thm:`), which names the file and lists the prefixes. It was left in the text without number nor message. A document that uses a prefix of its own on purpose has to rename it. For ocourses/demo-course.dev#176.
