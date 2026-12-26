@@ -916,6 +916,9 @@ end
 --     the answers numbered as their questions.
 -- The answers are shown only when this edition has the solution (the assembler leaves the
 -- brick solution:exo:... out of the students' edition) and the view shows it.
+-- An answer may have a short version (child divs variant="short" and "full"): the view
+-- chooses, and the site gives both, in tabs. The tabs are in each answer, not around the
+-- solution: an answer with a single version is then written once.
 local function is_answer(b) return b.t == "Div" and b.classes:includes("answer") end
 
 local function shows_answers(label)
@@ -930,13 +933,26 @@ local function without_answers(blocks)
   return pandoc.Div(blocks):walk({ Div = function(d) if is_answer(d) then return {} end end }).content
 end
 
+-- The blocks of an answer, in the versions the view shows.
+local function answer_blocks(label, div)
+  local variants = {}
+  for _, b in ipairs(div.content) do
+    local v = b.t == "Div" and b.attributes["variant"]
+    if v then variants[v] = b.content end
+  end
+  if not variants["full"] then return div.content end
+  local shown = pandoc.List(decisions["solution:" .. label].variants)
+  if #shown > 1 then return pandoc.List({ tabs(variants, shown, "solution") }) end
+  return variants[shown[1]] or variants["full"]
+end
+
 -- The answers of an exercise, by place: before its questions, of question k, after them.
-local function collect_answers(blocks)
+local function collect_answers(label, blocks)
   local intro, items, final = pandoc.List(), {}, pandoc.List()
   local seen_list = false
   for _, b in ipairs(blocks) do
     if is_answer(b) then
-      (seen_list and final or intro):extend(b.content)
+      (seen_list and final or intro):extend(answer_blocks(label, b))
     elseif b.t == "OrderedList" and not seen_list then
       seen_list = true
       local start = b.listAttributes and b.listAttributes.start or 1
@@ -945,7 +961,7 @@ local function collect_answers(blocks)
           if is_answer(x) then
             local n = start + k - 1
             items[n] = items[n] or pandoc.List()
-            items[n]:extend(x.content)
+            items[n]:extend(answer_blocks(label, x))
           end
         end
       end
@@ -955,8 +971,8 @@ local function collect_answers(blocks)
 end
 
 -- The solution of an exercise, apart from it (mode "after"); nil without answers.
-local function solution_after(blocks)
-  local intro, items, final = collect_answers(blocks)
+local function solution_after(label, blocks)
+  local intro, items, final = collect_answers(label, blocks)
   local numbers = {}
   for n in pairs(items) do numbers[#numbers + 1] = n end
   table.sort(numbers)
@@ -982,11 +998,11 @@ local function points_text(points)
 end
 
 -- What an answer holds, its points first when it has some (an exam).
-local function answer_content(div)
+local function answer_content(label, div)
   local points = div.attributes["points"]
-  if not points then return div.content end
+  local content = pandoc.List(answer_blocks(label, div))
+  if not points then return content end
   local mark = pandoc.Emph({ pandoc.Str(points_text(points)) })
-  local content = pandoc.List(div.content)
   if #content > 0 and content[1].t == "Para" then
     content[1] = pandoc.Para(concat({ mark, pandoc.Space() }, content[1].content))
   else
@@ -1025,7 +1041,7 @@ local function inline_answers(label, blocks, show)
   local listed = false
   for _, b in ipairs(blocks) do
     if is_answer(b) then
-      if show then out:extend(answer_inline(label, answer_content(b))) end
+      if show then out:extend(answer_inline(label, answer_content(label, b))) end
     elseif b.t == "OrderedList" and not listed then
       listed = true
       local items = pandoc.List()
@@ -1033,7 +1049,7 @@ local function inline_answers(label, blocks, show)
         local question, answers = pandoc.List(), pandoc.List()
         for _, x in ipairs(item) do
           if is_answer(x) then
-            if show then answers:extend(answer_inline(label, answer_content(x))) end
+            if show then answers:extend(answer_inline(label, answer_content(label, x))) end
           else
             question:insert(x)
           end
@@ -1075,7 +1091,7 @@ local function render_exercise(label, title, body, points)
     -- the poly: the label as a phantom label (the template labels the box itself), and the
     -- solution as its lower part, recorded for the end; without one, no reference to it
     local note = title and (", note={" .. inlines_to_latex(title) .. "}") or ""
-    local solution = show and solution_after(body)
+    local solution = show and solution_after(label, body)
     local inner = questions(body)
     if solution then
       solutions_printed = true
@@ -1112,7 +1128,7 @@ local function render_exercise(label, title, body, points)
     return render_statement(label, "exercise", title, inline_answers(label, body, show), false, nil, e)
   end
   local box = render_statement(label, "exercise", title, without_answers(body), false, nil, e)
-  local solution = show and solution_after(body)
+  local solution = show and solution_after(label, body)
   if not solution then return box end
   local d = decisions["solution:" .. label]
   return { box, pandoc.Div(details(S.solution, solution, not d.fold, "ocots-proof ocots-solution"),

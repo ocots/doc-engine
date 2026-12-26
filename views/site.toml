@@ -11,7 +11,9 @@ fold = true
 [defaults.figure]
 variant = "interactive"
 
-# Les corrigés : repliés, sous leur exercice. L'édition publique n'a que ceux des TD
-# dont le corrigé est publié (content/structure.toml).
+# The solutions: folded, under their exercise, each answer with its two versions in tabs when
+# it has a short one. The public edition has only those of the tutorials whose solutions are
+# published (content/structure.toml).
 [defaults.solution]
+variants = ["short", "full"]
 fold = true

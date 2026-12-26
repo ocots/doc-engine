@@ -248,6 +248,56 @@ class TestSite(unittest.TestCase):
         self.assertNotIn('href="slides.html#/slide-fig-essai"', self.html)
 
 
+class TestShortSolution(unittest.TestCase):
+    """The first answer of the exercise has a short version, the second has one version."""
+
+    @classmethod
+    def setUpClass(cls):
+        def change(content):
+            f = content / "1-chap/chap.qmd"
+            text = f.read_text()
+            old = "   Réponse à la question 1.\n"
+            assert old in text
+            f.write_text(text.replace(old, '''\
+   ::::: {variant="short"}
+   Courte 1.
+   :::::
+   ::::: {variant="full"}
+   Complète 1.
+   :::::
+'''))
+        cls.root = assemble("dev", change)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.root, ignore_errors=True)
+
+    def test_the_poly_has_the_full_version(self):
+        tex = render(self.root, "poly.qmd", "latex")
+        self.assertIn("Complète 1.", tex)
+        self.assertIn("Réponse à la question 2.", tex)
+        self.assertNotIn("Courte 1.", tex)
+
+    def test_the_tutorial_has_the_short_version(self):
+        tex = render(self.root, "td-1-corrige.qmd", "latex")
+        self.assertRegex(tex, r"\\begin\{correction\}\s*Courte 1\.")
+        self.assertIn("Réponse à la question 2.", tex)
+        self.assertNotIn("Complète 1.", tex)
+
+    def test_the_site_has_both_in_tabs(self):
+        for page in ("chap-un.qmd", "td-1.qmd"):
+            html = render(self.root, page, "html")
+            self.assertEqual(html.count('class="panel-tabset" data-group="solution"'), 1, page)
+            self.assertLess(html.index("Courte 1."), html.index("Complète 1."))
+            # an answer with one version is written once, without tabs
+            self.assertEqual(html.count("Réponse à la question 2."), 1, page)
+
+    def test_the_statement_has_none(self):
+        tex = render(self.root, "td-1-enonce.qmd", "latex")
+        self.assertNotIn("Courte 1.", tex)
+        self.assertNotIn("Complète 1.", tex)
+
+
 class TestFigureAgrandie(unittest.TestCase):
     # la figure statique s'ouvre dans la visionneuse de Quarto (classe lightbox) sur le
     # site, pas dans les transparents

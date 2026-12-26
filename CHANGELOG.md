@@ -6,6 +6,10 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ## Unreleased
 
+### Added
+
+- An answer of an exercise may have a short version, as a proof: child divs `{variant="short"}` and `{variant="full"}`. The site gives both, in tabs, the PDF of a tutorial with its solutions the short one, the PDF of the course the full one. An answer with a single version is shown whole everywhere: nothing changes for a course that has no short version. For rule TD11 of ocourses/conventions.
+
 ### Changed
 
 - P2 no longer warns for examples in a row that a text introduces. Without that text (a header or another box comes before them), it still does.

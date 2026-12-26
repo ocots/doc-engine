@@ -17,6 +17,8 @@ answer to its statement, or the whole solution of an exercise without questions)
 assembler makes of them the brick solution:exo:..., published or not as the other
 solutions; each document places them (the poly after the exercise or at its end, a
 tutorial after each question). The answers of a translation are those of its original.
+An answer may have a short version, as a proof: its child divs `{variant="short"}` and
+`{variant="full"}`. An answer without them is shown whole in both versions of the solution.
 
 A translation of a file is the file of the same name with the language before its suffix
 (1-suites/suites.en.qmd for 1-suites/suites.qmd). It has the same skeleton, checked: the same
@@ -334,6 +336,28 @@ def split_brick(block: dict, label: str) -> tuple[list, dict[str, list]]:
     return title, variants
 
 
+def answer_variants(answer: dict, label: str) -> dict[str, list]:
+    """{variant: blocks} of an answer: "full" alone, or "short" and "full"."""
+    where = f"{label}, an answer"
+    if not any(b["t"] == "Div" and "variant" in attr(b)[2] for b in answer["c"][1]):
+        return {"full": answer["c"][1]}
+    title, variants = split_brick(answer, where)
+    if title:
+        raise AssemblyError(f"{where}: a brick with variants contains only variant blocks")
+    if set(variants) != {"short", "full"}:
+        raise AssemblyError(f"{where}: its variants are short and full, both "
+                            f"(has {', '.join(variants)})")
+    return variants
+
+
+def solution_refs(answers: list, label: str) -> dict[str, set[str]]:
+    """The labels cited by each variant of a solution: "short" exists as soon as one answer
+    has it, the other answers being whole in it."""
+    each = [answer_variants(a, label) for a in answers]
+    names = ["short", "full"] if any("short" in v for v in each) else ["full"]
+    return {name: cited_labels([v.get(name, v["full"]) for v in each]) for name in names}
+
+
 def page_of(label: str) -> str:
     return label.replace(":", "-") + ".html"
 
@@ -366,13 +390,15 @@ def skeleton(blocks: list) -> list[str]:
         kind, label = brick_kind(b)
         if kind:
             _, variants = split_brick(b, label)
-            n = len(answers_in(b))
+            answers = [", ".join(answer_variants(a, label)) for a in answers_in(b)]
+            versions = [f"answer {i} ({v})" for i, v in enumerate(answers, 1) if v != "full"]
             # what attaches the examples to the statements is the same in every language
             keys = [f"{k}={attr(b)[2][k]}" for k in ("lean", *models.KEYS) if k in attr(b)[2]]
             keys += [f"hyp={name}" for name in models.hypotheses(b, label)]
             keys += exams.points_in(b)
             out.append(" ".join([f"{label} ({', '.join(variants)})",
-                                 *([f"answers={n}"] if n else []), *keys]))
+                                 *([f"answers={len(answers)}"] if answers else []),
+                                 *versions, *keys]))
         elif b["t"] == "Div" and INCLUDE in attr(b)[2]:
             out.append(f"{INCLUDE} {attr(b)[2][INCLUDE]}")
         elif b["t"] == "Div" and exams.INSTRUCTIONS in attr(b)[1]:
@@ -698,7 +724,8 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
                     raise AssemblyError(f"{label}: a brick cannot contain another brick")
             answers = answers_in(b) if kind == "exercise" else []
             if answers and list(variants) != ["full"]:
-                raise AssemblyError(f"{label}: an exercise with answers has no variants")
+                raise AssemblyError(f"{label}: an exercise with answers has no variants; "
+                                    "the short version of a solution is written in each answer")
             if any(answers_in(a["c"][1]) for a in answers):
                 raise AssemblyError(f"{label}: an answer inside an answer")
             refs = {v: cited_labels(without_answers(bl)) | cited_labels(title)
@@ -737,9 +764,9 @@ def build_tree(root: Path, structure: dict, edition: str, names: dict | None = N
             if answers and (f.get("with_solutions", True)
                             or label in published_solutions):
                 flow.append(("brick", f"solution:{label}"))
+                refs = solution_refs(answers, label)
                 bricks.append(Brick(f"solution:{label}", "solution", f["file"], page,
-                                    section_label, ["full"],
-                                    refs={"full": cited_labels(answers)}, target=label))
+                                    section_label, list(refs), refs=refs, target=label))
             if brick.numbered:
                 kind_, _, counter = PREFIXES[label.split(":", 1)[0]]
                 name = names[kind_]
