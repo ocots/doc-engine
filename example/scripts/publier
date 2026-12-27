@@ -1,0 +1,18 @@
+#!/bin/sh
+# Lanceur : le script vit dans le sous-module publication/ (publish-tool).
+# Il copie out/publication/ tel quel : `simuler` et `preparer` le reconstruisent et le vérifient
+# d'abord (tools/publish.py), et s'arrêtent s'il est refusé.
+# Tout se passe à la racine du cours : --config et --depot sont relatifs à elle.
+cd "$(dirname "$0")/.." || exit 1
+
+construire=non
+for mot in "$@"; do
+    case "$mot" in
+        -h | --help) construire=non; break ;;
+        simuler | preparer) construire=oui ;;
+    esac
+done
+if [ "$construire" = oui ]; then
+    python3 tools/publish.py || exit 1
+fi
+exec python3 publication/bin/publier-etudiant "$@"

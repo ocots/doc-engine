@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Run the tests of the engine in a host repository made for them.
 
-Usage: bin/test [--keep | --host DIR]
+Usage: bin/test [--keep | --host DIR [--kind KIND]]
 
 The engine finds its host from its own place: it is the folder tools/ of a repository that
 has build.toml, content/ and render/. So the tests do not run here but in a temporary
 host: the engine copied into tools/, example/ around it, and the small course of
 tests/course as content. --keep leaves the host and prints its path.
+Then it assembles the example itself, once per kind of document: example/ has what they
+share, kinds/<kind>/ the rest.
 --host only makes the host, in the new folder DIR, and runs nothing: the CI tries
-actions/setup and ./build there.
+actions/setup and ./build there. With --kind, its content is the example of that kind.
 """
 
 from __future__ import annotations
@@ -23,12 +25,21 @@ from pathlib import Path
 
 ENGINE = Path(__file__).resolve().parents[1]
 STYLE = ENGINE / "example/render/ocots-style"
+KINDS = sorted(d.name for d in (ENGINE / "kinds").iterdir() if d.is_dir())
 FOLDERS = ["actions", "assembler", "docs", "lean", "publication", "render", "tests", "views"]
+ASSEMBLE = "import sys; sys.path.insert(0, 'tools'); import build; build.assemble('dev')"
+LICENSE = """
+[license]
+name = "CC BY 4.0"
+url = "https://creativecommons.org/licenses/by/4.0/"
+"""
 NOT_COPIED = shutil.ignore_patterns(".git", "__pycache__", ".DS_Store")
 
 
-def make_host(host: Path) -> None:
-    """Write the host repository: a git repository, as the personal data check asks git."""
+def make_host(host: Path, kind: str | None = None) -> None:
+    """Write the host repository: a git repository, as the personal data check asks git.
+
+    Its content is the example of KIND, or the course of the tests."""
     tools = host / "tools"
     tools.mkdir(parents=True)
     for item in sorted(ENGINE.iterdir()):
@@ -36,9 +47,17 @@ def make_host(host: Path) -> None:
             shutil.copytree(item, tools / item.name, ignore=NOT_COPIED)
         elif item.suffix in {".py", ".sh"}:
             shutil.copy(item, tools / item.name)
-    shutil.copytree(ENGINE / "tests/course/content", host / "content")
     shutil.copytree(ENGINE / "example", host, ignore=NOT_COPIED, dirs_exist_ok=True)
+    if kind:
+        shutil.copytree(ENGINE / "kinds" / kind, host, ignore=NOT_COPIED, dirs_exist_ok=True)
+    else:
+        shutil.rmtree(host / "content")
+        shutil.copytree(ENGINE / "tests/course/content", host / "content")
+        # that course is also copied alone, without LICENSE.md: its licence is added here
+        metadata = host / "content/metadata.toml"
+        metadata.write_text('repository = "organisation/exemple"\n' + metadata.read_text() + LICENSE)
     subprocess.run(["git", "init", "-q"], cwd=host, check=True)
+    subprocess.run(["git", "config", "core.hooksPath", ".githooks"], cwd=host, check=True)
     subprocess.run(["git", "add", "."], cwd=host, check=True)
 
 
@@ -54,7 +73,11 @@ def main() -> int:
     only.add_argument("--keep", action="store_true", help="leave the host repository")
     only.add_argument("--host", type=Path, metavar="DIR",
                       help="only make the host repository, in DIR")
+    parser.add_argument("--kind", choices=KINDS,
+                        help="with --host: the example of this kind, not the course of the tests")
     args = parser.parse_args()
+    if args.kind and not args.host:
+        parser.error("--kind goes with --host")
     keep = args.keep
     if not (STYLE / "bin/ocots-style").exists():
         print("example/render/ocots-style is missing: git submodule update --init", file=sys.stderr)
@@ -63,7 +86,7 @@ def main() -> int:
         if args.host.exists() and any(args.host.iterdir()):
             print(f"{args.host} is not empty", file=sys.stderr)
             return 1
-        make_host(args.host)
+        make_host(args.host, args.kind)
         return 0
     tmp = Path(tempfile.mkdtemp(prefix="doc-engine-"))
     host = tmp / "host"
@@ -85,11 +108,13 @@ def main() -> int:
                 for top, name in modules]
             for name, run in runs:
                 report(name, run.result())
-        report("personal data", python(host, "tools/donnees_personnelles.py"))
-        # last: it writes the generated pages of the host
-        report("assembly of the example", python(
-            host, "-c", "import sys; sys.path.insert(0, 'tools'); import build; "
-                        "build.assemble('dev')"))
+        # what a new repository starts with
+        for kind in KINDS:
+            example = tmp / kind
+            make_host(example, kind)
+            report(f"personal data of the example ({kind})",
+                   python(example, "tools/donnees_personnelles.py"))
+            report(f"assembly of the example ({kind})", python(example, "-c", ASSEMBLE))
     finally:
         if keep:
             print(f"host: {host}")

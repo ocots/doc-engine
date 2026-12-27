@@ -1,0 +1,13 @@
+# Publication vers le dépôt public (publication/README.md) : scripts/publier.
+
+[depot]
+chemin = "../exemple"   # clone local ; depuis une worktree, le donner par --depot
+branche = "main"
+
+# L'arbre que tools/publish.py construit et vérifie. En miroir : ce qu'il n'a plus est supprimé
+# du dépôt public.
+[[dossier]]
+source = "out/publication"
+cible = "."
+miroir = true
+construit = true

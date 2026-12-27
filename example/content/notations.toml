@@ -1,0 +1,10 @@
+# Les notations du document : la page « Notations » du site et du PDF.
+[[notation]]
+symbol = "\\R"
+group.fr = "Ensembles"
+description.fr = "nombres réels"
+
+[[notation]]
+symbol = "\\moy{x}"
+group.fr = "Moyenne"
+description.fr = "moyenne de $x_1, \\dots, x_n$"

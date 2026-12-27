@@ -1,0 +1,22 @@
+# ./build test : les données personnelles, le style, et l'assemblage du document.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true  # pas « recursive » : l'exemple de doc-engine a les siens
+      # l'action du moteur, à la version épinglée : elle lit build.toml
+      - uses: ./tools/actions/setup
+      - run: ./build test

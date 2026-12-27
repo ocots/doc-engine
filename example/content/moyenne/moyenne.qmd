@@ -1,0 +1,72 @@
+# La moyenne {#chap:moyenne}
+
+On résume souvent plusieurs nombres par un seul, leur moyenne. Ce chapitre d'exemple dit en quel sens elle est le meilleur résumé.
+
+## Définition {#sec:definition}
+
+On se donne un entier $n \ge 1$ et des réels $x_1, \dots, x_n$.
+
+::: {#def:moyenne}
+### Moyenne
+La [moyenne]{.idxdef entry="Moyenne"} de $x_1, \dots, x_n$ est le réel
+$$
+\moy{x} = \frac{1}{n} \sum_{i=1}^{n} x_i.
+$$
+:::
+
+Les écarts à la moyenne se compensent : leur somme $\sum_{i=1}^{n} (x_i - \moy{x})$ vaut $n \moy{x} - n \moy{x} = 0$. Cette remarque suffit pour la suite.
+
+## Le meilleur résumé {#sec:resume}
+
+Pour remplacer tous les $x_i$ par un même réel $c$, on mesure l'erreur commise par la somme des carrés des écarts :
+$$
+S(c) = \sum_{i=1}^{n} (x_i - c)^2.
+\label{eq:erreur}
+$$
+
+Le théorème suivant dit que la moyenne rend cette erreur la plus petite possible.
+
+::: {#thm:moindres-carres}
+### La moyenne minimise l'erreur
+Pour tout $c \in \R$,
+$$
+S(c) = S(\moy{x}) + n\,(c - \moy{x})^2.
+$$
+En particulier, $S$ atteint son minimum en $\moy{x}$, et seulement là.
+:::
+
+::: {proof-of="thm:moindres-carres"}
+Soit $c \in \R$. Pour tout $i$, on écrit $x_i - c = (x_i - \moy{x}) + (\moy{x} - c)$, on développe le carré et on somme :
+$$
+S(c) = S(\moy{x}) + 2\,(\moy{x} - c) \sum_{i=1}^{n} (x_i - \moy{x}) + n\,(\moy{x} - c)^2.
+$$
+La somme du milieu est nulle, car les écarts à la moyenne se compensent. On obtient l'égalité annoncée. Comme $n\,(c - \moy{x})^2$ est positif, et nul seulement pour $c = \moy{x}$, le minimum est atteint en $\moy{x}$ et seulement là.
+:::
+
+La @fig:erreur montre l'erreur @eq:erreur sur un exemple : c'est une parabole, dont le sommet est à la moyenne.
+
+::: {#fig:erreur}
+L'erreur $S$ pour les trois nombres $0$, $1$ et $5$ : elle est minimale en leur moyenne, $2$.
+:::
+
+L'exercice suivant fait calculer une moyenne, puis applique le @thm:moindres-carres.
+
+::: {#exo:changement}
+### Changement d'unité
+Soient $a$ et $b$ deux réels.
+
+1. Exprimer la moyenne de $a x_1 + b, \dots, a x_n + b$ en fonction de $\moy{x}$.
+
+   :::: answer
+   Par la @def:moyenne, elle vaut
+   $$
+   \frac{1}{n} \sum_{i=1}^{n} (a x_i + b) = a\,\frac{1}{n} \sum_{i=1}^{n} x_i + \frac{1}{n}\, n b = a \moy{x} + b.
+   $$
+   ::::
+
+2. Quel réel $c$ rend $(1 - c)^2 + (2 - c)^2 + (6 - c)^2$ minimal ? Que vaut ce minimum ?
+
+   :::: answer
+   Par le @thm:moindres-carres, c'est la moyenne de $1$, $2$ et $6$, soit $c = 3$. Le minimum vaut $(-2)^2 + (-1)^2 + 3^2 = 14$.
+   ::::
+:::

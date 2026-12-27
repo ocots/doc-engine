@@ -1,0 +1,11 @@
+# Les fichiers du cours, dans l'ordre. Un fichier qui n'est pas ici n'est pas dans le cours.
+[[section]]
+id = "chap:moyenne"
+file = "moyenne/moyenne.qmd"
+status = "published"   # ou "draft" : dans l'édition des enseignants seulement
+
+[[td]]
+id = "td:1"
+file = "td/td1.qmd"
+status = "published"
+solutions = "draft"    # "published" quand les étudiants peuvent avoir le corrigé
