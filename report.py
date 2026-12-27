@@ -38,6 +38,7 @@ TRANSLATIONS = {"fr": {
     "style changed": "style modifié",
     "settings changed": "réglages modifiés",
     "source changed": "source modifiée",
+    "resource changed": "ressource modifiée",
     "numbering, menu or references changed": "numérotation, menu ou renvois modifiés",
     "{n} pages rendered": "{n} pages refaites",
     "1 page rendered: {name}": "1 page refaite : {name}",
