@@ -52,17 +52,20 @@ PREFIXES = {
     "prop": ("proposition", "Proposition", "theorem"),
     "cor": ("corollary", "Corollary", "theorem"),
     "lem": ("lemma", "Lemma", "theorem"),
+    "hyp": ("assumption", "Assumption", "assumption"),
     "rem": ("remark", "Remark", "remark"),
     "exa": ("example", "Example", "example"),
     "fig": ("figure", "Figure", "figure"),
     "exo": ("exercise", "Exercise", "exercise"),
     "p": ("prose", "", None),
 }
+# What can have a proof, a statement in Lean or models: an assumption has none of them.
 STATEMENTS = {"definition", "theorem", "proposition", "corollary", "lemma"}
-NUMBERED = STATEMENTS | {"remark", "example", "figure", "exercise"}
+NUMBERED = STATEMENTS | {"assumption", "remark", "example", "figure", "exercise"}
 
 # Category of a kind, as used by the views.
 CATEGORY = {k: "statement" for k in STATEMENTS} | {
+    "assumption": "statement",  # a view that shows a theorem shows what it assumes
     "remark": "remark", "example": "example", "figure": "figure",
     "prose": "prose", "proof": "proof", "exercise": "exercise", "solution": "solution",
 }

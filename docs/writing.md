@@ -157,6 +157,7 @@ A block starts with `:::` and its label in braces, and ends with `:::`. **There 
 | `prop:` | proposition | shared by the five statements |
 | `cor:` | corollary | shared by the five statements |
 | `lem:` | lemma | shared by the five statements |
+| `hyp:` | assumption | its own: H1, H2, … through the whole document |
 | `rem:` | remark | its own |
 | `exa:` | example | its own |
 | `fig:` | figure | its own |
@@ -178,6 +179,8 @@ The number $\ell$ is unique.
 The first terms do not matter: only what happens after $N$ does.
 :::
 ```
+
+An assumption is what several statements suppose: write it once, and cite it in each of them ("Under @hyp:state, …"). It has no proof, no Lean statement and no models.
 
 A block does not contain another block that has a label. Two of them do not follow each other without a sentence between them: the build warns (rule P2 of the conventions).
 

@@ -19,8 +19,8 @@ from __future__ import annotations
 
 from .tree import Brick, Tree, Warning_
 
-BOXES = {"definition", "theorem", "proposition", "corollary", "lemma", "remark", "example",
-         "exercise"}
+BOXES = {"definition", "theorem", "proposition", "corollary", "lemma", "assumption", "remark",
+         "example", "exercise"}
 ATTACHED = {"proof", "solution"}
 
 

@@ -11,6 +11,7 @@ NAMES = {
     "en": {
         "definition": "Definition", "theorem": "Theorem", "proposition": "Proposition",
         "corollary": "Corollary", "lemma": "Lemma", "remark": "Remark", "example": "Example",
+        "assumption": "Assumption",
         "figure": "Figure", "part": "Part", "section": "Section", "chapter": "Chapter",
         "exercise": "Exercise", "td": "Tutorial", "tp": "Practical",
         "exam": "Exam",
@@ -18,6 +19,7 @@ NAMES = {
     "fr": {
         "definition": "Définition", "theorem": "Théorème", "proposition": "Proposition",
         "corollary": "Corollaire", "lemma": "Lemme", "remark": "Remarque", "example": "Exemple",
+        "assumption": "Hypothèse",
         "figure": "Figure", "part": "Partie", "section": "Section", "chapter": "Chapitre",
         "exercise": "Exercice", "td": "TD", "tp": "TP", "exam": "Examen",
     },

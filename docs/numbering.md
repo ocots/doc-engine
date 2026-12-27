@@ -45,7 +45,7 @@ La clé est le label ; `proof:<label>` pour une preuve, `solution:<label>` pour 
 | Champ | Type | Sens |
 |---|---|---|
 | `bricks` | objet | un élément par bloc de l'édition ; un corrigé non publié en est absent |
-| `bricks.*.kind` | texte | `definition`, `theorem`, `proposition`, `corollary`, `lemma`, `remark`, `example`, `figure`, `exercise`, `proof`, `solution`, `prose` |
+| `bricks.*.kind` | texte | `definition`, `theorem`, `proposition`, `corollary`, `lemma`, `assumption`, `remark`, `example`, `figure`, `exercise`, `proof`, `solution`, `prose` |
 | `bricks.*.variants` | liste | ses variantes, dans l'ordre (`short`, `full`), y compris pour un corrigé dont une réponse a une version courte ; pour une figure, `static` et `interactive` |
 | `bricks.*.page` | texte | sa page du site |
 | `bricks.*.title` | texte | son titre, en texte ; vide sans titre |
