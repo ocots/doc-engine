@@ -23,9 +23,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-ENGINE = Path(__file__).resolve().parents[1]
-STYLE = ENGINE / "example/render/ocots-style"
-KINDS = sorted(d.name for d in (ENGINE / "kinds").iterdir() if d.is_dir())
+from starting_point import ENGINE, KINDS, NOT_COPIED, STYLE, copy_example, start_git
+
 FOLDERS = ["actions", "assembler", "docs", "lean", "publication", "render", "tests", "views"]
 ASSEMBLE = "import sys; sys.path.insert(0, 'tools'); import build; build.assemble('dev')"
 LICENSE = """
@@ -33,7 +32,6 @@ LICENSE = """
 name = "CC BY 4.0"
 url = "https://creativecommons.org/licenses/by/4.0/"
 """
-NOT_COPIED = shutil.ignore_patterns(".git", "__pycache__", ".DS_Store")
 
 
 def make_host(host: Path, kind: str | None = None) -> None:
@@ -47,17 +45,16 @@ def make_host(host: Path, kind: str | None = None) -> None:
             shutil.copytree(item, tools / item.name, ignore=NOT_COPIED)
         elif item.suffix in {".py", ".sh"}:
             shutil.copy(item, tools / item.name)
-    shutil.copytree(ENGINE / "example", host, ignore=NOT_COPIED, dirs_exist_ok=True)
-    if kind:
-        shutil.copytree(ENGINE / "kinds" / kind, host, ignore=NOT_COPIED, dirs_exist_ok=True)
-    else:
+    # bin/new does the same, then adds the submodules
+    copy_example(host, kind or KINDS[0])
+    shutil.copytree(ENGINE / "example" / STYLE, host / STYLE, ignore=NOT_COPIED)
+    if not kind:
         shutil.rmtree(host / "content")
         shutil.copytree(ENGINE / "tests/course/content", host / "content")
         # that course is also copied alone, without LICENSE.md: its licence is added here
         metadata = host / "content/metadata.toml"
         metadata.write_text('repository = "organisation/exemple"\n' + metadata.read_text() + LICENSE)
-    subprocess.run(["git", "init", "-q"], cwd=host, check=True)
-    subprocess.run(["git", "config", "core.hooksPath", ".githooks"], cwd=host, check=True)
+    start_git(host)
     subprocess.run(["git", "add", "."], cwd=host, check=True)
 
 
@@ -79,7 +76,7 @@ def main() -> int:
     if args.kind and not args.host:
         parser.error("--kind goes with --host")
     keep = args.keep
-    if not (STYLE / "bin/ocots-style").exists():
+    if not (ENGINE / "example" / STYLE / "bin/ocots-style").exists():
         print("example/render/ocots-style is missing: git submodule update --init", file=sys.stderr)
         return 1
     if args.host:

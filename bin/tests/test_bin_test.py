@@ -34,7 +34,8 @@ class TestRunner(unittest.TestCase):
         self.write("kinds/course/content/td.qmd", "")
         self.write("kinds/document/AGENTS.md", "")
         (self.engine / "bin").mkdir()
-        shutil.copy(RUNNER, self.engine / "bin/test")
+        for name in ("test", "starting_point.py"):
+            shutil.copy(RUNNER.with_name(name), self.engine / "bin" / name)
 
     def write(self, path, text):
         target = self.engine / path

@@ -3,7 +3,7 @@
 \documentclass[11pt,twoside]{ocots-book}
 \PassOptionsToPackage{destlabel}{hyperref}
 \usepackage[lang=$if(lang)$$lang$$else$fr$endif$, theme=tokens, solutions=end, math={analysis},
-            institution={$if(institution)$$institution$$else$n7$endif$},
+            institution={$if(institution)$$institution$$endif$},
             mode=$if(ocots-mode)$$ocots-mode$$else$draft$endif$]{ocots}
 \input{proof-elements.tex}
 \input{reproducible.tex}

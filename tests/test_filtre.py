@@ -1391,6 +1391,14 @@ class TestGabaritsPdf(unittest.TestCase):
                                      text=True, check=True).stdout
                 self.assertIn(f"\\date{{{date}}}\n", tex, template.name)
 
+    def test_a_pdf_has_the_logos_of_the_metadata_or_none(self):
+        for template in (Path(__file__).parents[2] / "tools/render/templates").glob("*.latex"):
+            for meta, logos in (["-M", "institution=insa,inp"], "insa,inp"), ([], ""):
+                tex = subprocess.run([*quarto.pandoc(), "-t", "latex", "--template", str(template),
+                                      "-M", "title=T", *meta], input="", capture_output=True,
+                                     text=True, check=True).stdout
+                self.assertIn(f"institution={{{logos}}}", tex, template.name)
+
     def test_sections_without_chapters_are_numbered_alone(self):
         # division = "section": the book class would write 0.1 for the first section
         template = Path(__file__).parents[2] / "tools/render/templates/poly.latex"

@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Start the repository of a new document that uses this engine.
+
+Usage: bin/new DIR --kind course|document [--title TITLE] [--repository OWNER/NAME]
+
+It copies the example (example/, then kinds/<kind>/) into DIR, writes the title and the
+addresses, adds the submodules, each at a pinned version, turns on the hook that refuses
+personal data, and stops before the first commit. It never writes on GitHub.
+
+The engine is at the commit of this clone, the style at the one that the engine is tested
+with, and the other pieces at their last published version.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+from starting_point import ENGINE, KINDS, STYLE, copy_example, git, start_git
+
+GITHUB = "https://github.com/"
+CONVENTIONS = {"course": "ocourses/conventions", "document": "oresearchlab/conventions"}
+# the pieces taken at their last published version, with the conventions of the kind
+PIECES = {"template": "ocots/latex-template", "rules": "ocots/agent-rules",
+          "publication": "ocots/publish-tool"}
+
+
+class Refused(Exception):
+    """Why the repository cannot be made."""
+
+
+def last_version(repository: str) -> str:
+    """The highest tag vX.Y.Z of a repository of GitHub."""
+    tags = re.findall(r"refs/tags/v(\d+)\.(\d+)\.(\d+)$",
+                      git(ENGINE, "ls-remote", "--tags", "--refs", GITHUB + repository), re.M)
+    if not tags:
+        raise Refused(f"{repository} has no published version")
+    return "v" + ".".join(map(str, max(tuple(map(int, tag)) for tag in tags)))
+
+
+def submodules(kind: str) -> dict[str, tuple[str, str]]:
+    """The submodules of a repository of KIND: path -> (repository, version or commit)."""
+    if git(ENGINE, "status", "--porcelain", "--untracked-files=no"):
+        raise Refused("this clone of the engine has uncommitted changes: the new repository "
+                      "would not have the same engine as its example")
+    if not git(ENGINE, "for-each-ref", "--contains", "HEAD", "refs/remotes", "refs/tags"):
+        raise Refused("the commit of this clone is not published: git checkout a version, "
+                      "or push it")
+    style = git(ENGINE, "rev-parse", f"HEAD:example/{STYLE}")
+    pieces = PIECES | {"conventions": CONVENTIONS[kind]}
+    return {"tools": ("ocots/doc-engine", git(ENGINE, "rev-parse", "HEAD")),
+            STYLE: ("ocots/design-tokens", style),
+            **{path: (name, last_version(name)) for path, name in pieces.items()}}
+
+
+def add_submodule(folder: Path, path: str, repository: str, version: str) -> str:
+    """Add a submodule at VERSION; return the name of this version."""
+    git(folder, "submodule", "--quiet", "add", GITHUB + repository, path)
+    piece = folder / path
+    try:
+        git(piece, "checkout", "-q", version)
+    except subprocess.CalledProcessError:
+        # a commit out of the branches, as the one that the CI of a pull request tests
+        git(piece, "fetch", "-q", "origin", version)
+        git(piece, "checkout", "-q", version)
+    git(folder, "add", path)
+    return git(piece, "describe", "--tags", "--always")
+
+
+def fill_in(folder: Path, title: str, repository: str) -> None:
+    """Write the title and the addresses in place of those of the example."""
+    owner, name = repository.split("/")
+    # a JSON string is also a string of TOML and of YAML
+    quoted = json.dumps(title, ensure_ascii=False)
+    addresses = [("organisation/exemple.dev", f"{owner}/{folder.name}"),
+                 ("cd exemple.dev", f"cd {folder.name}"),
+                 ("organisation/exemple", repository),
+                 ("organisation.github.io/exemple", f"{owner}.github.io/{name}"),
+                 ('"../exemple"', f'"../{name}"')]
+    for path, old in (("content/metadata.toml", '"La moyenne"'),
+                      ("render/_quarto.yml", '"La moyenne"'),
+                      ("README.md", "# La moyenne\n"), ("publication.toml", None)):
+        text = (folder / path).read_text(encoding="utf-8")
+        for mark, value in addresses:
+            text = text.replace(mark, value)
+        if old:
+            text = text.replace(old, f"# {title}\n" if old.startswith("#") else quoted)
+        (folder / path).write_text(text, encoding="utf-8")
+
+
+def make(folder: Path, kind: str, title: str | None, repository: str | None) -> None:
+    if folder.exists() and (not folder.is_dir() or any(folder.iterdir())):
+        raise Refused(f"{folder} is not an empty folder")
+    name = folder.name.removesuffix(".dev")
+    title = (title or name.replace("-", " ").capitalize()).strip()
+    if not title or not title.isprintable():
+        raise Refused("the title must be one line of text")
+    repository = repository or f"{CONVENTIONS[kind].split('/')[0]}/{name}"
+    if not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+", repository):
+        raise Refused(f"{repository} is not a repository of GitHub: --repository OWNER/NAME")
+    if repository.split("/")[1] == folder.name:
+        raise Refused(f"the public repository, {repository}, needs another name than this "
+                      f"private one: call the folder {folder.name}.dev, or give --repository")
+    pieces = submodules(kind)  # before anything is written: it asks GitHub
+
+    folder.mkdir(parents=True, exist_ok=True)
+    try:
+        copy_example(folder, kind)
+        fill_in(folder, title, repository)
+        start_git(folder)
+        for path, (piece, version) in pieces.items():
+            print(f"  {path:20} {piece} {add_submodule(folder, path, piece, version)}", flush=True)
+        git(folder, "add", ".")
+    except (OSError, subprocess.CalledProcessError):
+        print(f"{folder} is incomplete: remove it before a new try", file=sys.stderr)
+        raise
+
+    print(f"""
+{folder} is ready, nothing is committed.
+  title              {title}
+  public repository  {repository}
+Next: the author, the subtitle and the abstract in content/metadata.toml, the holder of the
+licence in LICENSE.md, then ./build test, and the first commit.""")
+    if not re.fullmatch(r"v\d+\.\d+\.\d+", git(folder / "tools", "describe", "--tags", "--always")):
+        print("The engine is not at a published version: git checkout vX.Y.Z here before bin/new "
+              "for a repository to keep.", file=sys.stderr)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n", maxsplit=1)[0])
+    parser.add_argument("folder", type=Path, metavar="DIR",
+                        help="the new repository: an empty folder or none, as ../name.dev")
+    parser.add_argument("--kind", choices=KINDS, required=True)
+    parser.add_argument("--title", help="by default, from the name of DIR")
+    parser.add_argument("--repository", metavar="OWNER/NAME",
+                        help="the public repository; by default, DIR without .dev, beside the "
+                             "conventions of the kind")
+    args = parser.parse_args()
+    try:
+        make(args.folder.resolve(), args.kind, args.title, args.repository)
+    except Refused as refused:
+        print(f"bin/new: {refused}", file=sys.stderr)
+        return 1
+    except subprocess.CalledProcessError as failed:
+        print(f"bin/new: {' '.join(failed.cmd)}\n{failed.stderr.strip()}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
