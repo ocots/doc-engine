@@ -17,9 +17,10 @@ from pathlib import Path
 
 import console
 import host
+import site_resources
 from host import BuildError, say, step, tr
 
-# What `serve` watches.
+# What `serve` watches, with the resources of the site (site_resources.py).
 WATCHED = ["build.toml", "content", "views", "tools/views", "data", "code/experiments",
            "render/_quarto.yml", "render/_slides.yml",
            *host.LOCAL_STYLES,
@@ -94,7 +95,8 @@ class Server:
 
 
 def snapshot() -> dict[str, float]:
-    return {str(f): f.stat().st_mtime for rel in WATCHED for f in host.files_under(rel)}
+    files = [f for rel in WATCHED for f in host.files_under(rel)] + site_resources.watched()
+    return {str(f): f.stat().st_mtime for f in files}
 
 
 def open_url(url: str) -> None:

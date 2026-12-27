@@ -27,6 +27,7 @@ import report
 import reproducible
 import search_index
 import server
+import site_resources
 from host import BuildError, say, say_ok, step, tr
 
 # Inputs of every page of a site (besides its own page and the content it includes).
@@ -82,6 +83,9 @@ class Site:
         kind = "review" if self.review else "site"
         return host.INTERNAL / "cache" / kind / f"{self.language_code}.json"
 
+
+# In the state of a site, beside its pages: the resources that Quarto copies (site_resources.py).
+RESOURCES = "resources"
 
 # Where Quarto writes the PDFs and notebooks, before ./build copies them into out/.
 SCRATCH = "_build"
@@ -487,8 +491,16 @@ def build_site(site: Site, full: bool = False, only: list[str] | None = None) ->
     prints = {page: fingerprints(page_inputs(page, bricks, assembly), known) for page in pages}
     todo = [page for page in pages if full or state.get(page) != prints[page]
             or not (site.output / (page.removesuffix(".qmd") + ".html")).exists()]
+    cause = reasons(todo, state, prints, full) if todo else ""
+    # after the pages: a resource that the build writes is known by now
+    resources = fingerprints(site_resources.files(), known)
+    old = state.get(RESOURCES, {})
+    changed = {f for f in old.keys() | resources.keys() if old.get(f) != resources.get(f)}
+    site_resources.forget(site.output, changed)
+    if changed and pages and not todo:  # Quarto copies them with any page: one is enough
+        todo = pages[:1]
+        cause = tr("resource changed") + (f" ({next(iter(changed))})" if len(changed) == 1 else "")
     if todo:
-        cause = reasons(todo, state, prints, full)
         if len(todo) == 1:
             host.REPORT.note(tr("{name} to render: {why}", name=todo[0].removesuffix(".qmd"),
                                 why=cause))
@@ -503,7 +515,7 @@ def build_site(site: Site, full: bool = False, only: list[str] | None = None) ->
                 host.run(["quarto", "render", page, "--profile", site.profile], cwd=host.RENDER,
                     env=environments.quarto_env(environments.page_doc(page, docs)))
                 host.REPORT.detail(f"{name} ({time.time() - started:.0f} s)")
-    state |= prints
+    state |= prints | {RESOURCES: resources}
     site.state.parent.mkdir(parents=True, exist_ok=True)
     site.state.write_text(json.dumps(state, indent=1))
     try:  # the numbered statements in the search index (tools/search_index.py)

@@ -4,6 +4,15 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- `./build site` and `./build review` see a change of the resources of the site (`project: resources` in `render/_quarto.yml`: the activities, the scripts and styles of site-kit), which they left out of date behind "all up to date". One page is rendered, not all of them: Quarto then copies every resource. `./build serve` watches them too.
+- A resource removed from the repository is removed from the built site, which kept it, even with `--full`, and would have published it.
+
+---
+
 ## v0.23.0 — 2026-12-27
 
 For ocourses/demo-course.dev#187.
