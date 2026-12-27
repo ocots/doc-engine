@@ -215,8 +215,10 @@ local function Pandoc(doc)
     end
     local blocks = pandoc.List({ table.unpack(doc.blocks, 1, at - 1) })
     if state.solutions_printed then
-      -- the solutions recorded since the beginning, with a heading per chapter
-      blocks:insert(1, latexb("\\ocotscollectsolutions[headings=chapter]"))
+      -- the solutions recorded since the beginning, with a heading per chapter; without
+      -- chapters there would be one, "Chapter 0"
+      blocks:insert(1, latexb("\\ocotscollectsolutions"
+                              .. (state.poly_chapters and "[headings=chapter]" or "")))
       blocks:insert(latexb("\\chapter*{" .. S.solutions .. "}\\addcontentsline{toc}{chapter}{"
                            .. S.solutions .. "}\\adjustmtc\\ocotsprintsolutions"))
     end

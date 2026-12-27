@@ -4,6 +4,17 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+For ocourses/demo-course.dev#188.
+
+### Fixed
+
+- With `division = "section"`, a numbered equation has the number of its file in the PDF (2.1), as on the site. The PDF wrote 1, and the comparison of the numbers stopped `./build pdf`.
+- With `division = "section"`, the solutions at the end of the PDF have no heading "Chapter 0".
+
+---
+
 ## v0.24.0 — 2026-12-27
 
 For ocourses/demo-course.dev#188.

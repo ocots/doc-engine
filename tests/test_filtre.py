@@ -150,6 +150,12 @@ class TestPoly(unittest.TestCase):
                       solution)
         self.assertIn("\\ocotsprintsolutions", self.tex)
 
+    def test_the_solutions_have_a_heading_per_chapter_only_in_a_book(self):
+        # without chapters, latex-template would write one heading, "Chapter 0"
+        self.assertIn("\\ocotscollectsolutions[headings=chapter]\n", self.tex)
+        article = render(Cours.root("public"), "poly.qmd", "latex", "top-level-division=section")
+        self.assertIn("\\ocotscollectsolutions\n", article)
+
     def test_l_index_des_notions(self):
         # #74 : une définition marquée indexe sa page en gras ; l'index termine le poly
         self.assertIn("\\index{Objet|textbf}objet", self.tex)
@@ -1409,6 +1415,9 @@ class TestGabaritsPdf(unittest.TestCase):
                                   "-M", "title=T", *meta], input="", capture_output=True,
                                  text=True, check=True).stdout
             self.assertEqual(alone in tex, division == "section", division)
+            # an equation has the number of its file, as the site: 2.1, not 1
+            self.assertEqual("\\counterwithin{equation}{section}" in tex,
+                             division == "section", division)
         front = (Cours.root("public") / "render/poly.qmd").read_text().split("---")[1]
         self.assertIn("top-level-division: chapter", front)
         self.assertNotIn("sections-alone", front)
