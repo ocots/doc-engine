@@ -51,11 +51,11 @@ class TestNeededFiles(unittest.TestCase):
 class TestEntreesDUnePage(unittest.TestCase):
     # le rendu d'une page est refait quand son texte change : l'include d'un TP multilangage
     # est le document dérivé du langage (render/proglang/), pas un fichier de content/ (#47)
-    def entrees(self, include: str) -> list[Path]:
+    def entrees(self, include: str, text: str = "") -> list[Path]:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             (root / "render").mkdir()
-            (root / "render/page.qmd").write_text("{{< include %s >}}\n" % include)
+            (root / "render/page.qmd").write_text("{{< include %s >}}\n" % include + text)
             (root / "assembly").mkdir()
             with (mock.patch.object(host, "ROOT", root),
                   mock.patch.object(host, "RENDER", root / "render"),
@@ -69,6 +69,11 @@ class TestEntreesDUnePage(unittest.TestCase):
     def test_le_document_derive_d_un_langage(self):
         self.assertIn(Path("render/proglang/tp-1-python.qmd"),
                       self.entrees("proglang/tp-1-python.qmd"))
+
+    def test_the_images_of_the_home_page(self):
+        # the same name for another drawing: the page is rendered again, which copies it
+        self.assertIn(Path("render/generated/card-td-1.svg"), self.entrees(
+            "x.qmd", '![](generated/card-td-1.svg){.ocots-card-picture alt=""}\n'))
 
 
 class TestEnvironnementPython(unittest.TestCase):

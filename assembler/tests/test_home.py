@@ -125,6 +125,12 @@ class TestPicture(Course):
         _, tree = self.course(tp1="Alone.")
         self.assertEqual([picture(f, tree) for f in tree.files], ["", "", ""])
 
+    def test_the_one_that_a_document_declares(self):
+        _, tree = self.course(tp1="Alone.")
+        tree.files[2]["picture"] = "figures/heron.svg"
+        self.assertEqual([picture(f, tree) for f in tree.files],
+                         ["", "", "generated/card-tp-tp1.svg"])
+
     def test_the_first_figure(self):
         _, tree = self.course()
         tree.bricks[0].figure = {"tex": "content/figures/one.tex"}

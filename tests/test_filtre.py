@@ -1194,6 +1194,35 @@ class TestAccueil(unittest.TestCase):
         self.assertIn('![](generated/essai.svg){.ocots-card-picture .nolightbox alt=""}\n', self.index)
         self.assertEqual(self.index.count(".ocots-card-picture"), 1)
 
+    def with_picture(self, name, written=True):
+        def change(content):
+            if written:
+                (content / name).write_text("<svg/>")
+            p = content / "structure.toml"
+            p.write_text(p.read_text().replace('id = "td:1"\n',
+                                               f'id = "td:1"\npicture = "{name}"\n'))
+        r, root = assemble_run("public", change)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        return r, root
+
+    def test_the_picture_of_a_tutorial(self):
+        r, root = self.with_picture("td.svg")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        index = (root / "render/index.qmd").read_text()
+        self.assertIn(':::: {.g-col-12 .card .ocots-card .ocots-card-practice}\n'
+                      '![](generated/card-td-1.svg){.ocots-card-picture .nolightbox alt=""}\n', index)
+        self.assertEqual(index.count(".ocots-card-picture"), 2)  # and the one of the chapter
+        self.assertEqual((root / "render/generated/card-td-1.svg").read_text(), "<svg/>")
+
+    def test_a_picture_that_cannot_be_shown_is_refused(self):
+        for name, written, message in (("none.svg", False, "no file content/none.svg"),
+                                       ("td.tex", True, "an image is expected")):
+            with self.subTest(name):
+                r, _ = self.with_picture(name, written)
+                self.assertEqual(r.returncode, 1)
+                self.assertIn(f"[[td]] td/td1.qmd: picture = '{name}': {message}",
+                              r.stderr + r.stdout)
+
     def test_le_resume_et_l_illustration(self):
         self.assertNotIn("ocots-abstract", self.index)
         self.assertNotIn("ocots-illustration", self.index)

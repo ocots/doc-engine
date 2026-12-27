@@ -4,6 +4,18 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- `picture` for a `[[td]]` or a `[[tp]]` of `content/structure.toml`: an image of `content/`, shown on the card of the home page as the first figure of a chapter is. Without it, the card has no picture, as before. For ocourses/demo-course.dev#149.
+
+### Fixed
+
+- `./build site` renders the home page again when one of its images changes (the illustration, the picture of a card); it kept the old drawing until something else changed. For ocourses/demo-course.dev#149.
+
+---
+
 ## v0.20.0 — 2026-12-27
 
 ### Changed
