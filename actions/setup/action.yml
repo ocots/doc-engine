@@ -1,0 +1,74 @@
+name: Set up the build
+description: >
+  Installs what ./build needs in the CI of a repository that uses this engine: Python and
+  Quarto always, Lean and Julia only when the repository uses them, and the tools of the
+  practical works on demand.
+
+# From the submodule, so that the version of the engine is written once, by its pin:
+#
+#     - uses: actions/checkout@v7
+#       with: { submodules: true }
+#     - uses: ./tools/actions/setup
+#     - run: ./build test
+
+inputs:
+  practical-works:
+    description: >
+      "true" for a job that runs the practical works or builds the site: adds uv, LaTeX and
+      pdftocairo, and Julia when a practical work has a Project.toml.
+    default: "false"
+  folder:
+    description: The root of the repository, from the workspace. Only the CI of the engine gives it.
+    default: "."
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: "3.12"
+
+    - id: needs
+      shell: bash
+      env:
+        NEEDS: ${{ github.action_path }}/needs.py
+        FOLDER: ${{ inputs.folder }}
+        PRACTICAL_WORKS: ${{ inputs.practical-works }}
+      run: python3 "$NEEDS" "$FOLDER" --practical-works "$PRACTICAL_WORKS"
+
+    # the assembler reads the home page with its pandoc, even in ./build test
+    - uses: quarto-dev/quarto-actions/setup@v2
+      with:
+        version: "1.6.36"
+
+    # elan only: ./build downloads what the proofs import, then checks them
+    - if: steps.needs.outputs.lean == 'true'
+      uses: leanprover/lean-action@v1
+      with:
+        lake-package-directory: ${{ inputs.folder }}/lean
+        auto-config: false
+        use-mathlib-cache: false
+        use-github-cache: false
+
+    - if: steps.needs.outputs.julia != ''
+      uses: julia-actions/setup-julia@v2
+      with:
+        version: ${{ steps.needs.outputs.julia }}
+    - if: steps.needs.outputs.julia != ''
+      uses: julia-actions/cache@v2
+    # ./build asks juliaup for this version, unless it is given: there is no juliaup here
+    - if: steps.needs.outputs.julia != ''
+      shell: bash
+      run: echo "QUARTO_JULIA=$(which julia)" >> "$GITHUB_ENV"
+
+    # the environments of the practical works in Python, from their uv.lock
+    - if: inputs.practical-works == 'true'
+      uses: astral-sh/setup-uv@v7
+    # the figures of the site (tikz2svg.sh)
+    - if: inputs.practical-works == 'true'
+      shell: bash
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -y -q --no-install-recommends texlive-latex-base \
+          texlive-latex-recommended texlive-latex-extra texlive-pictures \
+          texlive-fonts-recommended lmodern poppler-utils
