@@ -4,7 +4,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
-## Unreleased
+## v0.21.1 — 2026-12-27
 
 ### Fixed
 
