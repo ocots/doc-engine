@@ -4,7 +4,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
-## Unreleased
+## v0.24.0 — 2026-12-27
 
 For ocourses/demo-course.dev#188.
 
