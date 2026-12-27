@@ -4,7 +4,7 @@
 % aspectratio: 169 (16:9) or 43 (4:3), from the front matter (assembler/outputs.py)
 \documentclass[9pt,t$if(aspectratio)$,aspectratio=$aspectratio$$endif$]{beamer}
 \usepackage[lang=$if(lang)$$lang$$else$fr$endif$, theme=tokens, math={analysis},
-            institution={$if(institution)$$institution$$else$n7$endif$}]{ocots}
+            institution={$if(institution)$$institution$$endif$}]{ocots}
 \input{proof-elements.tex}
 \input{reproducible.tex}
 \usepackage{pgfplots}

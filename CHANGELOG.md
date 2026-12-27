@@ -14,6 +14,10 @@ For ocourses/demo-course.dev#188.
 - `bin/test` checks and assembles the example of each kind; `bin/test --host DIR --kind course` (or `document`) makes it.
 - `bin/new ../name.dev --kind course` (or `document`) starts a repository from this example: it writes the title and the addresses, adds the submodules, each at a pinned version, turns on the hook, and stops before the first commit. It never writes on GitHub.
 
+### Changed
+
+- A PDF without `institution` in `content/metadata.toml` has no logo; it had that of INP-N7. A repository that relied on it writes `institution = "n7"`.
+
 ---
 
 ## v0.23.1 — 2026-12-27

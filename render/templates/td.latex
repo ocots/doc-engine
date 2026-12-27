@@ -3,7 +3,7 @@
 % solutions=none pour l'énoncé, inline pour le corrigé (écrit par l'assembleur).
 \documentclass[11pt]{$if(exam)$ocots-exam$else$ocots-td$endif$}
 \usepackage[lang=$if(lang)$$lang$$else$fr$endif$, theme=tokens, solutions=$solutions$, math={analysis},
-            institution={$if(institution)$$institution$$else$n7$endif$},
+            institution={$if(institution)$$institution$$endif$},
             mode=$if(ocots-mode)$$ocots-mode$$else$draft$endif$]{ocots}
 \input{proof-elements.tex}
 \input{reproducible.tex}
