@@ -116,6 +116,12 @@ jobs:
         working-directory: new/essai.dev
       - run: ./build site
         working-directory: new/essai.dev
+      - name: git ignores all that was built
+        working-directory: new/essai.dev
+        run: |
+          git status --short
+          test -z "$(git ls-files --others --exclude-standard)"
+          git diff --exit-code
 
   # the shared rules that a program can check: language, pins of the submodules, commits
   rules:

@@ -1,20 +1,10 @@
 # everything ./build writes
 out/
-render/engine/
-render/generated/
-render/a/
-render/proglang/
-render/site_libs/
-render/_site*/
-render/_review*/
-render/_build/
-render/.quarto/
-render/_quarto-generated.yml
-render/*.qmd
-render/*_files/
-render/*.aux
-render/*.log
-render/*.tex
-render/*.pdf
-render/*.toc
 __pycache__/
+# in render/, only these are sources; the rest comes from ./build, Quarto and LaTeX
+render/*
+!render/_*.yml
+render/_quarto-generated.yml
+!render/*.scss
+!render/ocots-style
+!render/site-kit
