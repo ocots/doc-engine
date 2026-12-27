@@ -43,9 +43,9 @@ def stop_stale_julia_server() -> None:
 def quarto_julia() -> None:
     """The Julia of Quarto's engine (QUARTO_JULIA), for the practical works.
 
-    Quarto 1.6 runs its notebooks with a QuartoNotebookRunner that does not load on Julia
-    1.12 or later: the version is content/metadata.toml's `julia` (a juliaup channel, such
-    as "1.10.11"), unless QUARTO_JULIA is already set.
+    The version is content/metadata.toml's `julia` (a juliaup channel, such as "1.10.11"),
+    unless QUARTO_JULIA is already set. Quarto 1.11 runs notebooks on Julia 1.10 and 1.12; the
+    QuartoNotebookRunner of Quarto 1.6 does not load on Julia 1.12 or later.
     """
     stop_stale_julia_server()
     if "QUARTO_JULIA" in host.ENV:

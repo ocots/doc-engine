@@ -19,7 +19,8 @@ class TestFirstSentence(unittest.TestCase):
     def test_the_first_of_several(self):
         self.assertEqual(sentence("One thing. Another."), "One thing.")
         self.assertEqual(sentence("Vraiment ? Oui."), "Vraiment ?")
-        self.assertEqual(sentence("He says “yes.” Then no."), "He says yes.")
+        self.assertEqual(sentence("He says “yes.” Then no."), "He says “yes.”")
+        self.assertEqual(sentence('He says "yes." Then no.'), "He says “yes.”")
 
     def test_an_abbreviation_does_not_end_it(self):
         self.assertEqual(sentence("See chap. 2 of the book. Then."), "See chap. 2 of the book.")

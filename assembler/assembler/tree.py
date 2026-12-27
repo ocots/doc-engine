@@ -278,6 +278,9 @@ def attr(block: dict) -> tuple[str, list[str], dict[str, str]]:
     return ident, classes, dict(kvs)
 
 
+QUOTES = {"DoubleQuote": "“”", "SingleQuote": "‘’"}
+
+
 def stringify(inlines: list) -> str:
     out = []
     for i in inlines:
@@ -290,8 +293,11 @@ def stringify(inlines: list) -> str:
             out.append("$" + i["c"][1] + "$")
         elif t in ("Emph", "Strong", "SmallCaps", "Underline", "Strikeout"):
             out.append(stringify(i["c"]))
-        elif t in ("Span", "Link", "Quoted", "Cite"):
-            out.append(stringify(i["c"][-1] if t != "Quoted" else i["c"][1]))
+        elif t in ("Span", "Link", "Cite"):
+            out.append(stringify(i["c"][-1]))
+        elif t == "Quoted":  # the pandoc of Quarto 1.11 reads “x” as a plain string, not "x"
+            left, right = QUOTES[i["c"][0]["t"]]
+            out.append(left + stringify(i["c"][1]) + right)
     return "".join(out)
 
 
