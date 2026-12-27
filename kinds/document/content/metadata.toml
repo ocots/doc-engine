@@ -1,0 +1,23 @@
+# Ce que le document est, écrit une fois : le site, le PDF et les transparents le lisent d'ici.
+# Toutes les clés : tools/docs/writing.md, « The files ».
+kind = "document"
+title = "La moyenne"
+subtitle = "document de travail d'exemple"
+short-title = "La moyenne"
+abstract = """
+Un chapitre d'exemple, à remplacer par ceux du document.
+"""
+language = "fr"
+pdf = "poly"
+division = "chapter"
+# le dépôt public et son site
+repository = "organisation/exemple"
+site = "https://organisation.github.io/exemple"
+
+[[author]]
+name = "Auteur"
+
+# la licence du texte ; LICENSE.md la détaille avec celle du code
+[license]
+name = "CC BY 4.0"
+url = "https://creativecommons.org/licenses/by/4.0/"

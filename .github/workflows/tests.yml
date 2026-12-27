@@ -16,10 +16,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: true
+      - run: bin/test --host "$RUNNER_TEMP/host"
       # Python, and Quarto: the filter is tested with its pandoc
       - uses: ./actions/setup
         with:
-          folder: example
+          folder: ${{ runner.temp }}/host
       # optional for a build: the live progress is tested with it and without it
       - run: python3 -m pip install rich
       - run: python3 -m unittest discover -s bin/tests

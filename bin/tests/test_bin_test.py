@@ -24,11 +24,15 @@ class TestRunner(unittest.TestCase):
                    "        root = Path(__file__).resolve().parents[2]\n"
                    "        self.assertTrue((root / 'content/c.qmd').exists())\n")
         self.write("tests/course/content/c.qmd", "")
+        self.write("tests/course/content/metadata.toml", "")
         self.write("donnees_personnelles.py", "")
         self.write("build.py", "def assemble(edition): pass\n")
         for folder in ("render", "views", "docs"):
             self.write(f"{folder}/x", "")
         self.write("example/render/ocots-style/bin/ocots-style", "")
+        self.write("example/content/shared.qmd", "")
+        self.write("kinds/course/content/td.qmd", "")
+        self.write("kinds/document/AGENTS.md", "")
         (self.engine / "bin").mkdir()
         shutil.copy(RUNNER, self.engine / "bin/test")
 
@@ -56,13 +60,22 @@ class TestRunner(unittest.TestCase):
         self.write("donnees_personnelles.py", "raise SystemExit(1)\n")
         r = self.run_it()
         self.assertEqual(r.returncode, 1)
-        self.assertIn("FAILED: personal data", r.stdout)
+        self.assertIn("FAILED: personal data of the example (course)", r.stdout)
 
     def test_the_assembly(self):
         self.write("build.py", "def assemble(edition): raise SystemExit(1)\n")
         r = self.run_it()
         self.assertEqual(r.returncode, 1)
-        self.assertIn("FAILED: assembly of the example", r.stdout)
+        self.assertIn("assembly of the example (course)", r.stdout)
+        self.assertIn("assembly of the example (document)", r.stdout)
+
+    def test_a_kind_that_does_not_assemble(self):
+        self.write("build.py", "from pathlib import Path\n"
+                   "def assemble(edition):\n"
+                   "    raise SystemExit(Path('AGENTS.md').exists())\n")
+        r = self.run_it()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("FAILED: assembly of the example (document)\n", r.stdout)
 
     def test_the_style_is_missing(self):
         (self.engine / "example/render/ocots-style/bin/ocots-style").unlink()
@@ -78,6 +91,26 @@ class TestRunner(unittest.TestCase):
         self.assertTrue((host / "content/c.qmd").exists())
         self.assertTrue((host / "tools/build.py").exists())
         self.assertFalse((host / "tools/host").exists())
+        # the course of the tests, and nothing of the example
+        self.assertEqual({f.name for f in (host / "content").iterdir()},
+                         {"c.qmd", "metadata.toml"})
+
+    def test_the_host_of_a_kind(self):
+        for kind, files, agents in (("course", ["shared.qmd", "td.qmd"], False),
+                                    ("document", ["shared.qmd"], True)):
+            with self.subTest(kind):
+                host = self.engine / kind
+                r = self.run_it("--host", str(host), "--kind", kind)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertEqual(sorted(f.name for f in (host / "content").iterdir()), files)
+                self.assertEqual((host / "AGENTS.md").exists(), agents)
+
+    def test_a_kind_without_a_host_or_unknown(self):
+        for args in (("--kind", "course"),
+                     ("--host", str(self.engine / "host"), "--kind", "novel")):
+            with self.subTest(args):
+                self.assertEqual(self.run_it(*args).returncode, 2)
+                self.assertFalse((self.engine / "host").exists())
 
     def test_the_host_does_not_replace_a_folder(self):
         self.write("host/mine", "kept")

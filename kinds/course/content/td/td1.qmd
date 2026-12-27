@@ -1,0 +1,10 @@
+# Calculer une moyenne {#td:1}
+
+::: {.objectives}
+Calculer une moyenne à partir de la @def:moyenne, et reconnaître un problème que résout le @thm:moindres-carres.
+:::
+
+## Moyenne et erreur {#sec:td1-moyenne}
+
+::: {exercise="exo:changement"}
+:::

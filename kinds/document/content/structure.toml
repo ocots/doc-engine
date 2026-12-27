@@ -1,0 +1,5 @@
+# Les fichiers du document, dans l'ordre. Un fichier qui n'est pas ici n'est pas dans le document.
+[[section]]
+id = "chap:moyenne"
+file = "moyenne/moyenne.qmd"
+status = "published"   # ou "draft" : dans l'édition de l'auteur seulement

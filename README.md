@@ -106,7 +106,7 @@ The message that invites the readers to contribute is generated as soon as `cont
 | `docs/programming-languages.md` | the practical works in Julia and Python: the pages, the archives, the environments |
 | `docs/lean.md` | Lean: the toolchain, the store shared by the clones, what the PDF shows |
 | `docs/numbering.md` | the format of `numbering.json`, read by the filter, the search and the checks |
-| `example/` | a minimal host repository |
+| `example/`, `kinds/` | what a new repository starts with: a short chapter, its settings, its CI, its hook. `example/` has what every document shares; `kinds/course/` and `kinds/document/` what differs (the metadata, `AGENTS.md`, a tutorial for a course), to copy over it |
 | `tests/`, `assembler/tests/` | the tests, with a small course |
 
 `donnees_personnelles.py` refuses the personal data of students in git, and every file that it cannot read (a PDF, an image) unless `.donnees-personnelles.toml` accepts its path. A repository runs it in its CI and in a pre-commit hook, `.githooks/pre-commit`; `./build` says when a clone has not turned the hook on.

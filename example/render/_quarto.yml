@@ -13,7 +13,7 @@ project:
     - /ocots-style/assets/*.js
 
 website:
-  title: "Cours d'essai"
+  title: "La moyenne"
   page-navigation: true
   # the bar at the top, as on control-toolbox.org: the title, the search, then the versions,
   # the settings of the page (ocots-style/assets/chrome.html), GitHub and light/dark
@@ -25,7 +25,7 @@ website:
     search: true
     tools:
       - icon: github
-        href: https://github.com/ocots/doc-engine
+        href: https://github.com/organisation/exemple
         aria-label: GitHub
   # un champ dans la barre, résultats pendant la frappe (en surimpression sous 992 px)
   search:

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Refuse un commit qui contiendrait des données personnelles d'étudiants
+# (tools/donnees_personnelles.py, dans le sous-module doc-engine). Activer une fois par clone :
+#     git config core.hooksPath .githooks
+check="$(git rev-parse --show-toplevel)/tools/donnees_personnelles.py"
+if [ ! -f "$check" ]; then
+  echo "commit refusé : le contrôle des données personnelles manque (tools/ est vide)." >&2
+  echo "Faire : git submodule update --init tools" >&2
+  exit 1
+fi
+exec python3 "$check" --staged
