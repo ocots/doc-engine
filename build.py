@@ -255,13 +255,6 @@ def part(title: str, language: str | None) -> None:
     host.REPORT.part(title, host.language_code(language) if several else None)
 
 
-def document_date(doc: dict) -> int | None:
-    """The date written in the files of a document: the last commit of its sources, which for a
-    practical work are its folder."""
-    sources = [doc["folder"]] if doc.get("folder") else doc["files"]
-    return reproducible.source_date(host.ROOT, [f"content/{f}" for f in sources])
-
-
 def build_pdf(drafts: bool = False, language: str | None = None) -> Path:
     """Every PDF of the edition: the poly, and the statement (and solutions) of each tutorial.
 
@@ -282,8 +275,7 @@ def build_pdf(drafts: bool = False, language: str | None = None) -> Path:
         target = out / (f"{name}-drafts.pdf" if drafts else f"{name}.pdf")
         with console.progress(target.name, len(pdfs)) as update:
             update(target.name, i)
-            host.run(["quarto", "render", f"{name}.qmd", "--to", "pdf"], cwd=host.RENDER,
-                     env=reproducible.pdf_env(document_date(doc)))
+            host.run(["quarto", "render", f"{name}.qmd", "--to", "pdf"], cwd=host.RENDER)
         rendered = host.RENDER / SCRATCH / f"{name}.pdf"
         shutil.copyfile(rendered, target)
         rendered.unlink()  # the sites get the PDFs of their own edition (build_site)
@@ -341,7 +333,7 @@ def build_tp(drafts: bool = False, language: str | None = None, assembled: bool 
         folder.mkdir(parents=True)
         shutil.copyfile(rendered, folder / f"{notebook}.ipynb")
         check_notebook_math(folder / f"{notebook}.ipynb")
-        reproducible.stable_notebook(folder / f"{notebook}.ipynb")
+        reproducible.number_cells(folder / f"{notebook}.ipynb")
         rendered.unlink()
         source = host.ROOT / "content" / doc["folder"]
         # the environment of the other languages is not in the archive (#47): the Julia
@@ -357,7 +349,7 @@ def build_tp(drafts: bool = False, language: str | None = None, assembled: bool 
                 shutil.copyfile(f, target)
         if python and environments.python_locked(source):
             environments.export_requirements(source, folder / "requirements.txt")
-        reproducible.archive(folder, out / f"{notebook}.zip", document_date(doc))
+        reproducible.archive(folder, out / f"{notebook}.zip")
         host.REPORT.result(notebook, time.time() - t)
 
 

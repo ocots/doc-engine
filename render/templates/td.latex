@@ -6,6 +6,7 @@
             institution={$if(institution)$$institution$$else$n7$endif$},
             mode=$if(ocots-mode)$$ocots-mode$$else$draft$endif$]{ocots}
 \input{proof-elements.tex}
+\input{reproducible.tex}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
 \input{macros.tex}

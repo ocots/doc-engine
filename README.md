@@ -76,7 +76,7 @@ The message that invites the readers to contribute is generated as soon as `cont
 | `build.py` | the command line and what it builds: assembly, figures, PDFs, notebooks, sites |
 | `host.py` | what `build.py` and the three modules below share: the folders and the languages of the host repository, the commands it runs, the messages |
 | `environments.py`, `lean_library.py`, `server.py` | the Python and Julia environments of the practical works; the Lean library and its status; `./build serve` |
-| `reproducible.py` | what makes two builds of the same sources give the same files: the date of a PDF, the ids of the cells of a notebook, the archives |
+| `reproducible.py` | what makes two builds give the same notebooks and archives (for the PDFs, `render/templates/reproducible.tex`) |
 | `settings.py`, `assembler/`, `report.py`, `console.py`, `check_numbering.py`, `search_index.py`, `publish.py`, `reproduce.py`, `tikz2svg.sh` | the other commands and the assembler |
 | `render/` | the pandoc filter, the LaTeX templates, the scripts of the pages |
 | `lean/query.lean` | the status of the declarations of a Lean library, for `./build lean` |
