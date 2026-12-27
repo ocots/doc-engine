@@ -68,7 +68,7 @@ $if(subtitle)$
 \subtitle{$subtitle$}
 $endif$
 \author{$for(author)$$author$$sep$ \and $endfor$}
-\date{$if(year)$$year$$else$\today$endif$}
+\date{$year$}
 \makeindex
 $if(sections-alone)$
 % Files that are sections (division = "section"): the class numbers a section within a chapter,

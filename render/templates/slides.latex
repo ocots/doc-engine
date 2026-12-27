@@ -25,11 +25,7 @@ $endfor$
 
 \title{$title$}
 \author{$for(author)$$author$$sep$, $endfor$}
-$if(year)$
 \date{$year$}
-$else$
-\date{}
-$endif$
 
 \begin{document}
 $body$

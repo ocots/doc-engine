@@ -1382,6 +1382,15 @@ class TestAccueil(unittest.TestCase):
 
 
 class TestGabaritsPdf(unittest.TestCase):
+    def test_the_date_is_the_year_of_the_course_or_nothing(self):
+        # never the day of the compilation: \\date{} is what stops LaTeX from printing it
+        for template in (Path(__file__).parents[2] / "tools/render/templates").glob("*.latex"):
+            for meta, date in (["-M", "year=2026-2027"], "2026-2027"), ([], ""):
+                tex = subprocess.run([*quarto.pandoc(), "-t", "latex", "--template", str(template),
+                                      "-M", "title=T", *meta], input="", capture_output=True,
+                                     text=True, check=True).stdout
+                self.assertIn(f"\\date{{{date}}}\n", tex, template.name)
+
     def test_sections_without_chapters_are_numbered_alone(self):
         # division = "section": the book class would write 0.1 for the first section
         template = Path(__file__).parents[2] / "tools/render/templates/poly.latex"

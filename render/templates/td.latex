@@ -64,9 +64,7 @@ $endfor$
 \title{$title$}
 \shorttitle{$title$}
 \numero{$td-number$}
-$if(year)$
 \date{$year$}
-$endif$
 \discipline{$discipline$}
 $if(exam)$
 % l'en-tête d'un examen, que \maketitle compose ; la note vient du filtre
