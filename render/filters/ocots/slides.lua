@@ -216,8 +216,8 @@ local function slide_blocks(blocks)
 end
 
 -- The math plugin of reveal.js that Quarto loads is written for MathJax 2, and with
--- `html-math-method: mathjax` it loads MathJax 3, which has no MathJax.Hub: the plugin stopped
--- on an error. MathJax 3 typesets the page by itself, so this Hub ignores the settings and the
+-- `html-math-method: mathjax` it loads MathJax 3 or 4, which have no MathJax.Hub: the plugin stopped
+-- on an error. MathJax typesets the page by itself, so this Hub ignores the settings and the
 -- requests to typeset, and only runs the functions (the layout of the slides) after that.
 -- Going back to MathJax 2 is not a way out: it would not know the shared macros.
 local function mathjax_hub_for_slides()

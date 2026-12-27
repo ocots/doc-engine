@@ -39,7 +39,7 @@ runs:
     # the assembler reads the home page with its pandoc, even in ./build test
     - uses: quarto-dev/quarto-actions/setup@v2
       with:
-        version: "1.6.36"
+        version: "1.11.10"
 
     # elan only: ./build downloads what the proofs import, then checks them
     - if: steps.needs.outputs.lean == 'true'

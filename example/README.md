@@ -16,7 +16,7 @@ git config core.hooksPath .githooks   # une fois : le contrôle des données per
 
 `./build help` liste toutes les commandes. Dans un clone déjà fait, `git submodule update --init` met les sous-modules à la version épinglée.
 
-Il faut Python 3.11 ou plus et Quarto 1.6 ; pour les PDF et les figures du site, TeX Live et poppler.
+Il faut Python 3.11 ou plus et Quarto 1.11 (1.6 convient encore) ; pour les PDF et les figures du site, TeX Live et poppler.
 
 ## Se repérer
 
