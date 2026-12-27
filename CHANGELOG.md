@@ -8,7 +8,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ### Fixed
 
-- Two builds of the same sources give the same PDFs, notebooks and archives, byte for byte, so the public repository only shows what changed. The date written in a PDF and in an archive is the one of the last commit of its sources; the id of a cell comes from its content. The date that a reader sees does not change. For ocourses/demo-course.dev#266.
+- Two builds of the same sources give the same files, byte for byte (PDFs, notebooks, archives and pages), so the public repository only shows what changed. The date written in a PDF and in an archive is the one of the last commit of its sources; the id of a cell of a notebook comes from its content, and the random one of a Python cell is no longer in the page of the site. The date that a reader sees does not change. For ocourses/demo-course.dev#266.
 
 ---
 

@@ -72,9 +72,11 @@ local function quiz_html(div)
                   .. S["quiz-show"] .. "</summary>"))
   out:extend(answer)
   out:insert(html("</details>"))
-  return pandoc.Div(out, { class = "ocots-quiz", ["data-several"] = tostring(many),
-    ["data-check"] = S["quiz-check"], ["data-text-right"] = S["quiz-right"],
-    ["data-text-wrong"] = S[many and "quiz-partly" or "quiz-wrong"] })
+  -- a list of pairs: the order of a table with keys changes from one run to the next
+  return pandoc.Div(out, pandoc.Attr("", { "ocots-quiz" }, {
+    { "data-several", tostring(many) }, { "data-check", S["quiz-check"] },
+    { "data-text-right", S["quiz-right"] },
+    { "data-text-wrong", S[many and "quiz-partly" or "quiz-wrong"] } }))
 end
 
 -- In the poly: the question with a number and the page of its answer, which comes at the

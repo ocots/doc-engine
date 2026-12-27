@@ -918,6 +918,28 @@ class TestTransparents(unittest.TestCase):
         self.assertIn('href="chap-un.html#exo:premier"', self.html)
 
 
+class TestCells(unittest.TestCase):
+    """An executed cell, as Jupyter gives it to the filter."""
+
+    def test_only_a_random_id_is_removed(self):
+        root = assemble("public")
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        page = root / "render/chap-un.qmd"
+        page.write_text(page.read_text() + """
+::: {#c3a07d67 .cell execution_count="1"}
+one
+:::
+
+::: {#my-cell .cell execution_count="2"}
+two
+:::
+""")
+        html = render(root, "chap-un.qmd", "html")
+        self.assertNotIn("c3a07d67", html)
+        self.assertRegex(html, r'<div class="cell"[^>]*>\s*<p>one')
+        self.assertRegex(html, r'<div id="my-cell" class="cell"[^>]*>\s*<p>two')
+
+
 class TestQuiz(unittest.TestCase):
     """Une question du chapitre : répondue sur le site, corrigée à la fin du poly, et une
     question éclair sur un transparent, sans dire laquelle est juste."""
@@ -957,6 +979,11 @@ Oui, par définition.
         self.assertEqual(choices, [("true", "Oui"), ("false", "Non")])
         self.assertRegex(self.html, r'<div class="ocots-quiz-why" hidden="">\s*<p>On confond')
         self.assertIn('data-several="false"', self.html)
+
+    def test_the_attributes_are_always_in_the_same_order(self):
+        tag = re.search(r'<div class="ocots-quiz"[^>]*>', self.html).group(0)
+        self.assertEqual(re.findall(r"(data-[\w-]+)=", tag),
+                         ["data-several", "data-check", "data-text-right", "data-text-wrong"])
 
     def test_sur_le_site_la_reponse_est_repliee_avec_quoi_relire(self):
         answer = self.html.split('<details class="ocots-quiz-answer">')[1].split("</details>")[0]
