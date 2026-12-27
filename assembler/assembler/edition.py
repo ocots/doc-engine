@@ -28,11 +28,12 @@ KEYS = {"id", "file", "status", "short", "solutions"}
 KEYS_OF = {
     "section": KEYS | {"slides"},
     "part": KEYS | {"slides", "section"},
-    "td": KEYS,
-    "tp": KEYS | {"programming-languages"},
+    "td": KEYS | {"picture"},
+    "tp": KEYS | {"picture", "programming-languages"},
     "exam": KEYS | {"year", "session"},
 }
 WHERE = "content/structure.toml"
+IMAGES = (".svg", ".png", ".jpg", ".jpeg", ".webp")  # what a browser shows
 
 
 def check_structure(structure: dict) -> None:
@@ -104,7 +105,19 @@ def files_of(root: Path, structure: dict, edition: str) -> list[dict]:
     for f in files:
         if not (root / "content" / f["file"]).exists():
             raise AssemblyError(f"content/structure.toml: no file content/{f['file']}")
+        if "picture" in f:
+            _check_picture(root, f)
     return files
+
+
+def _check_picture(root: Path, f: dict) -> None:
+    """The picture of the card of a tutorial or a practical work: an image of content/."""
+    picture = f["picture"]
+    where = f"{WHERE}: [[{f['kind']}]] {f['file']}: picture = {picture!r}"
+    if not isinstance(picture, str) or not picture.lower().endswith(IMAGES):
+        raise AssemblyError(f"{where}: an image is expected ({', '.join(IMAGES)})")
+    if not (root / "content" / picture).is_file():
+        raise AssemblyError(f"{where}: no file content/{picture}")
 
 
 def _in_edition(entry: dict, edition: str) -> bool:
@@ -141,6 +154,8 @@ def _documents(structure: dict, edition: str) -> list[dict]:
                      "status": t["status"], "short": t.get("short", ""),
                      "solutions": "published" if published else "draft",
                      "with_solutions": edition == "dev" or published, **exam}
+            if "picture" in t:
+                entry["picture"] = t["picture"]
             if kind == "tp":
                 entry["programming-languages"] = proglang.declared(
                     t.get("programming-languages"), t["file"])

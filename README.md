@@ -56,7 +56,7 @@ The sequence $u_n = n$ is increasing, but it is not bounded: it diverges.
 
 ### What a reader can redo
 
-`publish.py` puts in the public repository the Lean library, a page `REPRODUCE.md`, a script `./reproduce` that runs its commands, and issue forms ([open documents](https://github.com/ocots/agent-rules/blob/main/open-documents.md), rules `RPR` and `CTB`). All of it is computed, except what the last full run took:
+`publish.py` puts in the tree to publish the Lean library, a page `REPRODUCE.md`, a script `./reproduce` that runs its commands, and issue forms ([open documents](https://github.com/ocots/agent-rules/blob/main/open-documents.md), rules `RPR` and `CTB`). All of it is computed, except what the last full run took:
 
 ```toml
 [reproduce.lean]            # content/metadata.toml; also [reproduce.code], for the practical works
@@ -88,7 +88,7 @@ The message that invites the readers to contribute is generated as soon as `cont
 
 `donnees_personnelles.py` refuses the personal data of students in git, and every file that it cannot read (a PDF, an image) unless `.donnees-personnelles.toml` accepts its path. A repository runs it in its CI and in a pre-commit hook, `.githooks/pre-commit`; `./build` says when a clone has not turned the hook on.
 
-The sending part of `publish.py` is here only until it moves to `ocots/publish-tool`.
+`publish.py` builds the public edition, checks it, and puts it in `out/publication/`: that folder holds a tree that passed the checks, or does not exist. A refused tree stays in `out/publication-unverified/`. Nothing is sent from here: [`ocots/publish-tool`](https://github.com/ocots/publish-tool) takes the folder to the public repository, by a pull request (`construit = true`).
 
 ## Tests
 

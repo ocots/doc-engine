@@ -365,6 +365,9 @@ def page_inputs(page: str, bricks: dict, assembly: Path) -> list[Path]:
     inputs = [wrapper]
     for inc in re.findall(r"\{\{< include (\S+) >\}\}", wrapper.read_text()):
         inputs.append(Path(os.path.normpath(host.RENDER / inc)))  # content/, or render/proglang/
+    # the images of the home page: Quarto copies them when it renders the page
+    inputs += [host.RENDER / image for image in
+               re.findall(r"!\[\]\((generated/[^)\s]+)\)", wrapper.read_text())]
     html = page.removesuffix(".qmd") + ".html"
     for b in bricks.values():  # the files shown in the code drawers of its figures
         fig = b.get("figure")

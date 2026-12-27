@@ -570,8 +570,11 @@ class _RenderWriter:
         elif kind == "tp" and len(f["programming-languages"]) > 1:
             links = [f"[{x.capitalize()}]({_stem(f['programming-pages'][x])}.qmd)"
                      for x in f["programming-languages"]]
+        picture = home.picture(f, self.tree)
+        if f.get("picture"):  # a file of content/; the figure of a chapter is drawn by build.py
+            _copy_image(self.root / "content" / f["picture"], self.render / picture)
         return _card(f"{self.names[kind]} {number}", f.get("title", ""),
-                     f"{_stem(f['page'])}.qmd", links, objective, home.picture(f, self.tree),
+                     f"{_stem(f['page'])}.qmd", links, objective, picture,
                      practice=kind in ("td", "tp"))
 
     def slides_page(self) -> None:
@@ -746,6 +749,11 @@ def _card(kicker: str, title: str, href: str, links: list[str] = (), objective: 
             f"[{title}]({href}){{.ocots-card-title}}{text}{more}\n:::::\n::::\n")
 
 
+def _copy_image(source: Path, target: Path) -> None:
+    target.parent.mkdir(exist_ok=True)
+    shutil.copyfile(source, target)
+
+
 def _illustration(root: Path, render: Path, meta: dict) -> str:
     """The illustration of the home page (metadata.toml: illustration, a file of content/),
     copied to generated/. It says nothing that the text does not: it has no alternative text."""
@@ -755,8 +763,7 @@ def _illustration(root: Path, render: Path, meta: dict) -> str:
     if not source.is_file():
         raise AssemblyError(f"content/metadata.toml: illustration = {meta['illustration']!r}: no file "
                             f"content/{meta['illustration']}")
-    (render / "generated").mkdir(exist_ok=True)
-    shutil.copyfile(source, render / "generated" / f"illustration{source.suffix}")
+    _copy_image(source, render / "generated" / f"illustration{source.suffix}")
     return (f'![](generated/illustration{source.suffix})'
             '{.ocots-illustration .nolightbox alt=""}\n\n')
 

@@ -8,8 +8,22 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ### Added
 
+- `picture` for a `[[td]]` or a `[[tp]]` of `content/structure.toml`: an image of `content/`, shown on the card of the home page as the first figure of a chapter is. Without it, the card has no picture, as before. For ocourses/demo-course.dev#149.
 - Every page of a site with a public repository (`repository` in `content/metadata.toml`) holds what the button "Suggest or report" needs: the version, the issue forms, and the statements, examples, figures and exercises of the page with their Lean links (`script#ocots-discuss`). The button and its window come from design-tokens; with a version that does not have them, nothing changes. `numbering.json` has a new optional object `discuss`. For ocourses/demo-course.dev#213.
 - In the issue forms, the field "Where" takes several lines, one per statement chosen. For ocourses/demo-course.dev#213.
+
+### Fixed
+
+- `./build site` renders the home page again when one of its images changes (the illustration, the picture of a card); it kept the old drawing until something else changed. For ocourses/demo-course.dev#149.
+
+---
+
+## v0.20.0 — 2026-12-27
+
+### Changed
+
+- **`publish.py` no longer sends the tree**: `--to` and `--branch` are gone, and [`ocots/publish-tool`](https://github.com/ocots/publish-tool) v1.3.0 does it, with `construit = true`. `--dry-run` is still accepted, and changes nothing. For ocourses/demo-course.dev#186.
+- `out/publication/` holds a tree that passed the checks, or does not exist: it is erased first, and a refused tree stays in `out/publication-unverified/`.
 
 ### Fixed
 
