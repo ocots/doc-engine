@@ -155,6 +155,11 @@ local function review_block(numbering)
 end
 
 local function Div(div)
+  -- Jupyter gives each executed cell another random id at every run, and nothing points to it
+  if div.classes:includes("cell") and div.identifier:match("^" .. ("%x"):rep(8) .. "$") then
+    div.identifier = ""
+    return div
+  end
   if div.classes:includes("quiz") then
     if is_html then return quiz_html(div) end
     return quiz_latex(div)

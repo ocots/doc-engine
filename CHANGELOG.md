@@ -4,6 +4,15 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- Two builds of the same sources give the same files, byte for byte (PDFs, notebooks, archives and pages), so the public repository only shows what changed. A PDF no longer says when it was compiled, the files of an archive are all dated 1980-01-01, the cells of a notebook are numbered, and the random id of an executed cell is no longer in the page of the site. For ocourses/demo-course.dev#266.
+- The lecture notes and the tutorials of a course without `year` in `metadata.toml` no longer show the day of the compilation: they show no date, as the slides already did.
+
+---
+
 ## v0.21.0 — 2026-12-27
 
 ### Added

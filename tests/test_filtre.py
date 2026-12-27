@@ -918,6 +918,28 @@ class TestTransparents(unittest.TestCase):
         self.assertIn('href="chap-un.html#exo:premier"', self.html)
 
 
+class TestCells(unittest.TestCase):
+    """An executed cell, as Jupyter gives it to the filter."""
+
+    def test_only_a_random_id_is_removed(self):
+        root = assemble("public")
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        page = root / "render/chap-un.qmd"
+        page.write_text(page.read_text() + """
+::: {#c3a07d67 .cell execution_count="1"}
+one
+:::
+
+::: {#my-cell .cell execution_count="2"}
+two
+:::
+""")
+        html = render(root, "chap-un.qmd", "html")
+        self.assertNotIn("c3a07d67", html)
+        self.assertRegex(html, r'<div class="cell"[^>]*>\s*<p>one')
+        self.assertRegex(html, r'<div id="my-cell" class="cell"[^>]*>\s*<p>two')
+
+
 class TestQuiz(unittest.TestCase):
     """Une question du chapitre : répondue sur le site, corrigée à la fin du poly, et une
     question éclair sur un transparent, sans dire laquelle est juste."""
@@ -957,6 +979,11 @@ Oui, par définition.
         self.assertEqual(choices, [("true", "Oui"), ("false", "Non")])
         self.assertRegex(self.html, r'<div class="ocots-quiz-why" hidden="">\s*<p>On confond')
         self.assertIn('data-several="false"', self.html)
+
+    def test_the_attributes_are_always_in_the_same_order(self):
+        tag = re.search(r'<div class="ocots-quiz"[^>]*>', self.html).group(0)
+        self.assertEqual(re.findall(r"(data-[\w-]+)=", tag),
+                         ["data-several", "data-check", "data-text-right", "data-text-wrong"])
 
     def test_sur_le_site_la_reponse_est_repliee_avec_quoi_relire(self):
         answer = self.html.split('<details class="ocots-quiz-answer">')[1].split("</details>")[0]
@@ -1355,6 +1382,15 @@ class TestAccueil(unittest.TestCase):
 
 
 class TestGabaritsPdf(unittest.TestCase):
+    def test_the_date_is_the_year_of_the_course_or_nothing(self):
+        # never the day of the compilation: \\date{} is what stops LaTeX from printing it
+        for template in (Path(__file__).parents[2] / "tools/render/templates").glob("*.latex"):
+            for meta, date in (["-M", "year=2026-2027"], "2026-2027"), ([], ""):
+                tex = subprocess.run([*quarto.pandoc(), "-t", "latex", "--template", str(template),
+                                      "-M", "title=T", *meta], input="", capture_output=True,
+                                     text=True, check=True).stdout
+                self.assertIn(f"\\date{{{date}}}\n", tex, template.name)
+
     def test_sections_without_chapters_are_numbered_alone(self):
         # division = "section": the book class would write 0.1 for the first section
         template = Path(__file__).parents[2] / "tools/render/templates/poly.latex"

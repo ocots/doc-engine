@@ -6,6 +6,7 @@
             institution={$if(institution)$$institution$$else$n7$endif$},
             mode=$if(ocots-mode)$$ocots-mode$$else$draft$endif$]{ocots}
 \input{proof-elements.tex}
+\input{reproducible.tex}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
 \input{macros.tex}
@@ -63,9 +64,7 @@ $endfor$
 \title{$title$}
 \shorttitle{$title$}
 \numero{$td-number$}
-$if(year)$
 \date{$year$}
-$endif$
 \discipline{$discipline$}
 $if(exam)$
 % l'en-tête d'un examen, que \maketitle compose ; la note vient du filtre

@@ -6,6 +6,7 @@
             institution={$if(institution)$$institution$$else$n7$endif$},
             mode=$if(ocots-mode)$$ocots-mode$$else$draft$endif$]{ocots}
 \input{proof-elements.tex}
+\input{reproducible.tex}
 % The table of contents: the whole title is a link, not only the page number.
 \hypersetup{linktoc=all}
 \usepackage{pgfplots}
@@ -67,7 +68,7 @@ $if(subtitle)$
 \subtitle{$subtitle$}
 $endif$
 \author{$for(author)$$author$$sep$ \and $endfor$}
-\date{$if(year)$$year$$else$\today$endif$}
+\date{$year$}
 \makeindex
 $if(sections-alone)$
 % Files that are sections (division = "section"): the class numbers a section within a chapter,

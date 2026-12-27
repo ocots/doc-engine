@@ -24,6 +24,7 @@ import environments
 import host
 import lean_library
 import report
+import reproducible
 import search_index
 import server
 from host import BuildError, say, say_ok, step, tr
@@ -332,6 +333,7 @@ def build_tp(drafts: bool = False, language: str | None = None, assembled: bool 
         folder.mkdir(parents=True)
         shutil.copyfile(rendered, folder / f"{notebook}.ipynb")
         check_notebook_math(folder / f"{notebook}.ipynb")
+        reproducible.number_cells(folder / f"{notebook}.ipynb")
         rendered.unlink()
         source = host.ROOT / "content" / doc["folder"]
         # the environment of the other languages is not in the archive (#47): the Julia
@@ -347,7 +349,7 @@ def build_tp(drafts: bool = False, language: str | None = None, assembled: bool 
                 shutil.copyfile(f, target)
         if python and environments.python_locked(source):
             environments.export_requirements(source, folder / "requirements.txt")
-        shutil.make_archive(str(out / notebook), "zip", out, notebook)
+        reproducible.archive(folder, out / f"{notebook}.zip")
         host.REPORT.result(notebook, time.time() - t)
 
 
