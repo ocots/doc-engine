@@ -1,0 +1,24 @@
+# Notations, bibliography and index
+
+The PDF and the site give the same three resources, from the same sources. On the site each one has its page, in the group "Reference" of the menu; an empty one has no page. How to write them is in [`writing.md`](writing.md): [the citations and the index](writing.md#a-chapter), [the notations](writing.md#notations-and-macros). This guide says what the reader gets.
+
+| Resource | Source | In the PDF | Page of the site |
+|---|---|---|---|
+| Notations | `content/notations.toml` | after the table of contents | `notations.html` |
+| Bibliography | `content/references.bib` | before the index | `bibliographie.html` |
+| Index | the marks `.idxdef` and `.idx` of the chapters | at the end | `index-notions.html` |
+
+## The bibliography
+
+- **A reference has one number** in the whole document, on the site and in the PDF. The assembler computes it once, with citeproc, over all the references cited, sorted by author (`assembler/assembler/numeric.csl`).
+- **A key that is not in `references.bib`** stops the build. A reference that is never cited is not in the bibliography.
+- **Several references, or a place in one**: `[@abbott2015; @rudin1976]`, `[@abbott2015, chap. 2]`.
+- **The PDF of a tutorial** has no bibliography: it writes "[1] of the lecture notes".
+- **A title in English** has double braces, `title = {{Understanding Analysis}}`. Without them, the English version of the document changes its capital letters.
+
+## The index
+
+- **On the site**, an entry says where each mark is ("Definition 1.1.1") and leads there. The definitions come first, in bold.
+- **A mark that the site does not show** is not in the index: one in a solution that is not published, or in the other variant of a proof.
+- **The anchor of a mark in the text**, such as `idx-7`, is its rank in the chapter. It changes when a mark is added before it, so do not link to it from elsewhere. A mark in a statement leads to the label of the statement, which does not change.
+- **An accent in an entry** needs a sort key: `entry="Suite bornee@Suite bornée"`.

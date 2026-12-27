@@ -102,6 +102,9 @@ The message that invites the readers to contribute is generated as soon as `cont
 | `views/` | the default views |
 | `publication/` | what the public repository receives as it is: the script `reproduce`, the issue forms |
 | `docs/writing.md` | the guide for the person who writes: every block, with an example |
+| `docs/resources.md` | the notations, the bibliography and the index: what the reader gets |
+| `docs/programming-languages.md` | the practical works in Julia and Python: the pages, the archives, the environments |
+| `docs/lean.md` | Lean: the toolchain, the store shared by the clones, what the PDF shows |
 | `docs/numbering.md` | the format of `numbering.json`, read by the filter, the search and the checks |
 | `example/` | a minimal host repository |
 | `tests/`, `assembler/tests/` | the tests, with a small course |
