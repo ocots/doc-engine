@@ -9,6 +9,8 @@ One section per version, the most recent first. The section "Unreleased" collect
 ### Added
 
 - `picture` for a `[[td]]` or a `[[tp]]` of `content/structure.toml`: an image of `content/`, shown on the card of the home page as the first figure of a chapter is. Without it, the card has no picture, as before. For ocourses/demo-course.dev#149.
+- Every page of a site with a public repository (`repository` in `content/metadata.toml`) holds what the button "Suggest or report" needs: the version, the issue forms, and the statements, examples, figures and exercises of the page with their Lean links (`script#ocots-discuss`). The button and its window come from design-tokens; with a version that does not have them, nothing changes. `numbering.json` has a new optional object `discuss`. For ocourses/demo-course.dev#213.
+- In the issue forms, the field "Where" takes several lines, one per statement chosen. For ocourses/demo-course.dev#213.
 
 ### Fixed
 

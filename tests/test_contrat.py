@@ -115,7 +115,8 @@ Une phrase avant l'exercice.""")
     write("data/essai.csv", "x,y\n0,0\n")
     write("code/experiments/essai.jl", "# écrit data/essai.csv\n")
     # une activité ; la page et la vignette existent, le chapitre la place
-    change("content/metadata.toml", 'pdf = "poly"', 'pdf = "poly"\nsite = "https://exemple.org/cours"')
+    change("content/metadata.toml", 'pdf = "poly"', 'pdf = "poly"\nsite = "https://exemple.org/cours"\n'
+           'repository = "o/c"')
     write("content/activities.toml", """[[activity]]
 name = "atelier"
 about = "def:objet"

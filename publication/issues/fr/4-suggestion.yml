@@ -6,7 +6,7 @@ body:
     attributes:
       label: Version
       description: Celle qui est affichée sur la page d'accueil du site et au début du PDF.
-  - type: input
+  - type: textarea
     id: place
     attributes:
       label: Où
