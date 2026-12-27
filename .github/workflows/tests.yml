@@ -90,6 +90,33 @@ jobs:
           tools/tikz2svg.sh content/figures/essai.tex figure.svg 12cm 1.25
           test -s figure.svg
 
+  # bin/new, from GitHub: the new repository passes its checks and builds, before any change
+  new:
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [course, document]
+    name: new (${{ matrix.kind }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: bin/new new/essai.dev --kind ${{ matrix.kind }} --title "Un essai"
+      - uses: ./actions/setup
+        with:
+          folder: new/essai.dev
+          practical-works: "true"  # LaTeX for the figures of the site
+      # what latex-template needs more, for the PDFs
+      - run: >
+          sudo apt-get install -y -q --no-install-recommends latexmk biber texlive-bibtex-extra
+          texlive-fonts-extra texlive-lang-french texlive-luatex texlive-science texlive-xetex
+      - run: ./build test
+        working-directory: new/essai.dev
+      - run: ./build pdf
+        working-directory: new/essai.dev
+      - run: ./build site
+        working-directory: new/essai.dev
+
   # the shared rules that a program can check: language, pins of the submodules, commits
   rules:
     runs-on: ubuntu-latest

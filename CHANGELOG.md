@@ -12,6 +12,7 @@ For ocourses/demo-course.dev#188.
 
 - The example is a starting point for a new repository: a short chapter (a definition, a theorem and its proof, a figure, an exercise and its solution), the CI, the hook that refuses personal data, `README.md`, `CLAUDE.md`, `publication.toml` and `scripts/publier`. What differs between a course and a research document is in `kinds/course/` and `kinds/document/`, copied over `example/`: the metadata, `structure.toml`, `AGENTS.md`, and a tutorial for a course.
 - `bin/test` checks and assembles the example of each kind; `bin/test --host DIR --kind course` (or `document`) makes it.
+- `bin/new ../name.dev --kind course` (or `document`) starts a repository from this example: it writes the title and the addresses, adds the submodules, each at a pinned version, turns on the hook, and stops before the first commit. It never writes on GitHub.
 
 ---
 

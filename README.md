@@ -6,6 +6,19 @@ The build engine shared by the author's documents, courses and articles: one sou
 
 To write the text of a document, read [`docs/writing.md`](docs/writing.md).
 
+## Start a repository
+
+From a clone of this one, at a published version:
+
+```bash
+bin/new ../my-course.dev --kind course      # or --kind document, for research
+```
+
+It copies the example into this folder, writes the title and the addresses, adds the submodules, turns on the hook that refuses personal data, and stops before the first commit. It never writes on GitHub: creating the private repository and the public one is up to you.
+
+- `--title "My course"` and `--repository owner/my-course` (the public repository) replace what it takes from the name of the folder and from the kind.
+- The engine is at the version of the clone, the style at the one that this version is tested with, and the other submodules at their last published version.
+
 ## In a repository that uses it
 
 This repository is the submodule `tools/`: the engine finds its host from its own place, and does not run from a clone of its own. The host writes:
@@ -107,6 +120,7 @@ The message that invites the readers to contribute is generated as soon as `cont
 | `docs/lean.md` | Lean: the toolchain, the store shared by the clones, what the PDF shows |
 | `docs/numbering.md` | the format of `numbering.json`, read by the filter, the search and the checks |
 | `example/`, `kinds/` | what a new repository starts with: a short chapter, its settings, its CI, its hook. `example/` has what every document shares; `kinds/course/` and `kinds/document/` what differs (the metadata, `AGENTS.md`, a tutorial for a course), to copy over it |
+| `bin/new`, `bin/test` | start a repository; run the tests of the engine. Both copy the example with `bin/starting_point.py` |
 | `tests/`, `assembler/tests/` | the tests, with a small course |
 
 `donnees_personnelles.py` refuses the personal data of students in git, and every file that it cannot read (a PDF, an image) unless `.donnees-personnelles.toml` accepts its path. A repository runs it in its CI and in a pre-commit hook, `.githooks/pre-commit`; `./build` says when a clone has not turned the hook on.
