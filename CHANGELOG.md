@@ -8,6 +8,10 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 For ocourses/demo-course.dev#187.
 
+### Added
+
+- Three guides that were in the course: `docs/lean.md`, `docs/programming-languages.md` and `docs/resources.md`.
+
 ### Changed
 
 - The example has no style sheet of its own: `site-elements.scss`, `slides-elements.scss` and `proof-elements.scss` are in design-tokens v0.28.0. A repository that has these three files moves `render/ocots-style` to v0.28.0, deletes them, and removes them from the themes of `render/_quarto.yml` and `render/_slides.yml`. Sheets of its own (`render/*.scss`) still work as before.
