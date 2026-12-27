@@ -1,0 +1,109 @@
+"""Tests of actions/setup/needs.py: the tools that the CI installs for a repository."""
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+NEEDS = Path(__file__).resolve().parents[1] / "actions/setup/needs.py"
+BUILD = """schema = 1
+[steps]
+lean = {lean}
+julia = {julia}
+[checks]
+personal-data = true
+"""
+
+
+class TestNeeds(unittest.TestCase):
+    """The script as the action runs it: its arguments, its exit code, the file of outputs."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "host"
+        self.outputs = Path(tmp.name) / "outputs"
+        self.write("content/metadata.toml", 'title = "T"\njulia = "1.10.11"\n')
+
+    def write(self, path, text=""):
+        target = self.root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text)
+
+    def settings(self, lean=False, julia=False):
+        for on, folder in ((lean, "lean"), (julia, "code")):
+            if on:
+                (self.root / folder).mkdir()
+        self.write("build.toml", BUILD.format(lean=str(lean).lower(), julia=str(julia).lower()))
+
+    def run_it(self, practical_works="false"):
+        self.outputs.write_text("")
+        return subprocess.run(
+            [sys.executable, str(NEEDS), str(self.root), "--practical-works", practical_works],
+            env={**os.environ, "GITHUB_OUTPUT": str(self.outputs)}, text=True,
+            capture_output=True, check=False)
+
+    def needs(self, practical_works="false"):
+        r = self.run_it(practical_works)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return dict(line.split("=", 1) for line in self.outputs.read_text().splitlines())
+
+    def refused(self, practical_works="false"):
+        r = self.run_it(practical_works)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertEqual(self.outputs.read_text(), "")
+        self.assertTrue(r.stdout.startswith("::error::"), r.stdout)
+        return r.stdout
+
+    def test_neither_lean_nor_julia(self):
+        self.settings()
+        self.assertEqual(self.needs(), {"lean": "false", "julia": ""})
+
+    def test_lean(self):
+        self.settings(lean=True)
+        self.assertEqual(self.needs(), {"lean": "true", "julia": ""})
+
+    def test_julia_with_the_version_of_the_metadata(self):
+        self.settings(julia=True)
+        self.assertEqual(self.needs(), {"lean": "false", "julia": "1.10.11"})
+
+    def test_a_practical_work_in_julia(self):
+        self.settings()
+        self.write("content/tp/tp1/Project.toml")
+        self.assertEqual(self.needs("true")["julia"], "1.10.11")
+        # only for the job that runs the practical works
+        self.assertEqual(self.needs("false")["julia"], "")
+
+    def test_a_practical_work_in_python_only(self):
+        self.settings()
+        self.write("content/tp/tp1/pyproject.toml")
+        self.assertEqual(self.needs("true")["julia"], "")
+
+    def test_julia_without_a_version(self):
+        self.settings(julia=True)
+        self.write("content/metadata.toml", 'title = "T"\n')
+        self.assertIn('content/metadata.toml: no julia = "<version>"', self.refused())
+
+    def test_a_version_that_is_not_text(self):
+        self.settings(julia=True)
+        self.write("content/metadata.toml", "julia = 1.10\n")
+        self.assertIn('content/metadata.toml: no julia = "<version>"', self.refused())
+
+    def test_no_build_toml(self):
+        self.assertIn("no file build.toml", self.refused())
+
+    def test_a_wrong_build_toml(self):
+        self.write("build.toml", "schema = 1\n[steps]\nlean = false\n")
+        self.assertIn("[steps] julia must be true or false", self.refused())
+
+    def test_an_option_that_is_neither_true_nor_false(self):
+        self.settings()
+        r = self.run_it("yes")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("--practical-works", r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

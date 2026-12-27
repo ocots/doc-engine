@@ -4,6 +4,15 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- `actions/setup`: what the CI of a repository installs before `./build`. It reads `build.toml` and `content/metadata.toml`: Python and Quarto always, Lean and Julia only when the repository uses them, uv, LaTeX and `pdftocairo` with `practical-works: true`. A repository calls it from its submodule (`uses: ./tools/actions/setup`), so the version of the engine is written once. For ocourses/demo-course.dev#216.
+- `bin/test --host DIR` makes the host repository of the tests and runs nothing. For ocourses/demo-course.dev#216.
+
+---
+
 ## v0.21.1 — 2026-12-27
 
 ### Fixed

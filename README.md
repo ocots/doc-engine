@@ -35,6 +35,24 @@ personal-data = true    # ./build test and the publication refuse personal data
 
 Every key is required: a check is off because the file says so, never because a line was forgotten. The Julia of the notebooks is not a step: a practical work declares its languages.
 
+### In its CI
+
+The action [`actions/setup`](actions/setup/action.yml) installs what `./build` needs. Called from the submodule, it has the version that the repository pins:
+
+```yaml
+- uses: actions/checkout@v7
+  with:
+    submodules: true
+- uses: ./tools/actions/setup
+- run: ./build test
+```
+
+- Python and Quarto are always installed; Lean and Julia only when `build.toml` turns them on. A missing or wrong `build.toml` stops the job.
+- `practical-works: "true"`, for a job that runs the practical works or builds the site, adds uv, LaTeX and `pdftocairo`, and Julia when a practical work has a `Project.toml`.
+- The version of Julia is `julia` in `content/metadata.toml`, as for the build. It is required when Julia is installed.
+
+When the workflow runs (events, labels) stays in the repository: an action only starts once its job has.
+
 ### Models and counter-models
 
 A statement names the hypotheses that a counter-model may drop; an example says what it is for the statement:
@@ -78,6 +96,7 @@ The message that invites the readers to contribute is generated as soon as `cont
 | `environments.py`, `lean_library.py`, `server.py` | the Python and Julia environments of the practical works; the Lean library and its status; `./build serve` |
 | `reproducible.py` | what makes two builds give the same notebooks and archives (for the PDFs, `render/templates/reproducible.tex`) |
 | `settings.py`, `assembler/`, `report.py`, `console.py`, `check_numbering.py`, `search_index.py`, `publish.py`, `reproduce.py`, `tikz2svg.sh` | the other commands and the assembler |
+| `actions/setup/` | what the CI of a host repository installs |
 | `render/` | the pandoc filter, the LaTeX templates, the scripts of the pages |
 | `lean/query.lean` | the status of the declarations of a Lean library, for `./build lean` |
 | `views/` | the default views |
@@ -98,7 +117,7 @@ git submodule update --init
 bin/test
 ```
 
-It needs Python 3.11 or later and Quarto; the live progress of `./build` is tested when `rich` is installed; tests that need a missing tool (node, the Lean toolchain of `tests/lean`) are skipped, and nothing is installed. `bin/test --keep` leaves the host repository, to look at it or run its `./build`.
+It needs Python 3.11 or later and Quarto; the live progress of `./build` is tested when `rich` is installed; tests that need a missing tool (node, the Lean toolchain of `tests/lean`) are skipped, and nothing is installed. `bin/test --keep` leaves the host repository, to look at it or run its `./build`; `bin/test --host DIR` only makes it, in `DIR`.
 
 These tests are not run again by the repositories that use the engine: `./build test` checks there what depends on the repository (its style sheets and Quarto files, its personal data, its languages, its computations and proofs).
 
