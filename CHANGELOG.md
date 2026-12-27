@@ -4,7 +4,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
-## Unreleased
+## v0.26.0 — 2026-12-27
 
 ### Added
 
@@ -12,7 +12,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ### Changed
 
-- `actions/setup` installs Quarto 1.11.10 instead of 1.6.36. The engine works with both. With 1.11.10 the practical works run on Julia 1.10 and 1.12. The PDFs have the same text; on the site the formulas are drawn by MathJax 4, in a slightly different font, and each page has a link "Skip to main content", shown by the keyboard only. The titles of the groups of the menu need a version of design-tokens later than v0.29.0: before it, Quarto 1.11 hides them.
+- `actions/setup` installs Quarto 1.11.10 instead of 1.6.36. The engine works with both. With 1.11.10 the practical works run on Julia 1.10 and 1.12. The PDFs have the same text; on the site the formulas are drawn by MathJax 4, in a slightly different font, and each page has a link "Skip to main content", shown by the keyboard only. The titles of the groups of the menu need design-tokens v0.29.1 or later: before it, Quarto 1.11 hides them.
 
 ### Fixed
 
