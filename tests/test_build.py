@@ -618,29 +618,31 @@ class TestModele(unittest.TestCase):
 
 
 class TestFeuillesLocales(unittest.TestCase):
-    """Les feuilles de style (render/*.scss) et les scripts (render/assets/*.html) propres
-    au cours, après le style partagé."""
+    """The style sheets of the repository (render/*.scss), after the shared style, and the
+    scripts of the engine (render/assets/*.html)."""
 
-    def test_seul_le_titre_des_tp_est_cache(self):
-        # régression : une règle sans condition cachait aussi le titre de l'accueil, du journal
-        # et de la page « Comment ce cours est fait ». Quarto met la classe `default` à l'en-tête
-        # d'une page, sauf avec title-block-style: none (les TP, qui écrivent leur titre).
-        css = "\n".join(p.read_text() for p in (ROOT / "render").glob("*.scss"))
-        rules = [r for r in css.splitlines()
-                 if r.startswith("#title-block-header") and "display: none" in r]
-        self.assertEqual(rules, ["#title-block-header:not(.default) h1.title { display: none; }"])
+    def test_the_example_has_none(self):
+        # its styles are all in design-tokens (ocourses/demo-course.dev#187)
+        self.assertEqual(host.LOCAL_STYLES, [])
 
-    def test_chacune_est_chargee_par_un_theme(self):
-        themes = "\n".join((ROOT / "render" / f).read_text()
-                           for f in ("_quarto.yml", "_slides.yml"))
-        self.assertIn("render/site-elements.scss", host.LOCAL_STYLES)
-        for sheet in host.LOCAL_STYLES:
-            self.assertIn(Path(sheet).name, themes, sheet)
-
-    def test_entrees_du_build_du_serveur_et_du_lint(self):
-        for sheet in host.LOCAL_STYLES:
-            self.assertIn(sheet, build.GLOBAL_INPUTS)
-            self.assertIn(sheet, server.WATCHED)
+    def test_a_sheet_is_an_input_of_the_build_the_server_and_the_linter(self):
+        # in a repository with a sheet of its own: the engine finds its host from its place
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            shutil.copytree(ROOT / "tools", root / "tools",
+                            ignore=shutil.ignore_patterns("__pycache__", "tests"))
+            (root / "render").mkdir()
+            (root / "render/own.scss").write_text("")
+            code = ("import json, build, host, server; print(json.dumps([host.LOCAL_STYLES, "
+                    "build.GLOBAL_INPUTS, server.WATCHED, build.input_kind('render/own.scss', '')]))")
+            r = subprocess.run([sys.executable, "-c", code], cwd=root / "tools",
+                               capture_output=True, text=True, check=False)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            sheets, inputs, watched, kind = json.loads(r.stdout)
+        self.assertEqual(sheets, ["render/own.scss"])
+        self.assertIn("render/own.scss", inputs)
+        self.assertIn("render/own.scss", watched)
+        self.assertEqual(kind, "style")
         self.assertIn("render/*.scss", build.STYLE_LINT)
 
     def test_chaque_script_local_est_inclus(self):
@@ -650,12 +652,6 @@ class TestFeuillesLocales(unittest.TestCase):
         self.assertTrue(scripts)
         for script in scripts:
             self.assertIn(f"engine/assets/{script.name}", formats, script.name)
-
-    def test_la_feuille_du_site_apres_le_style_partage(self):
-        yml = (ROOT / "render/_quarto.yml").read_text()
-        for theme in ("light", "dark"):
-            line = next(l for l in yml.splitlines() if f"{theme}: [cosmo," in l)
-            self.assertIn("ocots-site.scss, site-elements.scss", line)
 
 
 class TestBarre(unittest.TestCase):
@@ -908,7 +904,7 @@ class TestCheckQuarto(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.render = Path(tmp.name)
-        for name in ("_quarto.yml", "_slides.yml", *(p.name for p in (ROOT / "render").glob("*.scss"))):
+        for name in ("_quarto.yml", "_slides.yml"):
             shutil.copy(ROOT / "render" / name, self.render / name)
         p = mock.patch.object(host, "RENDER", self.render)
         p.start()

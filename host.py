@@ -39,9 +39,9 @@ ENV = dict(os.environ, TEXINPUTS=":".join(
      f"{ROOT}/template/tex//", f"{ROOT}/template/assets//", ""]))
 
 
-# The style sheets of this course, written on their own and loaded after the shared style
-# (render/*.scss, to move into ocots-style once settled). Every page depends on them, `serve`
-# watches them and the style linter checks them: a new sheet needs only its place in a theme.
+# The style sheets of this repository only (render/*.scss, often none), loaded after the shared
+# style. Every page depends on them, `serve` watches them and the style linter checks them: a new
+# sheet needs only its place in a theme. A style that two documents need goes into design-tokens.
 LOCAL_STYLES = sorted(p.relative_to(ROOT).as_posix() for p in RENDER.glob("*.scss"))
 
 # What this command says; main() gives it the language of the document.

@@ -2,7 +2,7 @@
 # the style of the site (ocots-style/quarto/ocots-slides.scss).
 format:
   revealjs:
-    theme: [default, ocots-style/quarto/ocots-slides.scss, ocots-style/quarto/ocots.scss, slides-elements.scss, proof-elements.scss]
+    theme: [default, ocots-style/quarto/ocots-slides.scss, ocots-style/quarto/ocots.scss]
     include-in-header: ocots-style/assets/slides-scheme.html
     html-math-method: mathjax
     # the size of the slides of the LaTeX template: 24px for 720px (ocots-slides.scss)
