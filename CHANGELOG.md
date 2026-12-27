@@ -12,6 +12,11 @@ For ocourses/demo-course.dev#188.
 
 - `docs/porting.md`, the guide to port a LaTeX document: how to create the private repository and the public one, what Pandoc converts, what is rewritten by hand, what goes wrong, and how to add the rest (practical works, exams, translations, Lean, activities).
 
+### Fixed
+
+- With `division = "section"`, a numbered equation has the number of its file in the PDF (2.1), as on the site. The PDF wrote 1, and the comparison of the numbers stopped `./build pdf`.
+- With `division = "section"`, the solutions at the end of the PDF have no heading "Chapter 0".
+
 ---
 
 ## v0.24.0 — 2026-12-27

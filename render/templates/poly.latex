@@ -75,6 +75,9 @@ $if(sections-alone)$
 % and there is none. Written by the assembler (outputs.py): Quarto keeps top-level-division for
 % itself, and the template never sees it.
 \renewcommand{\thesection}{\arabic{section}}
+% and an equation has the number of its file: 2.1, as the site; without a chapter, the class
+% writes 1
+\counterwithin{equation}{section}
 $endif$
 $if(work-status)$
 % la version, écrite par l'assembleur (assembler/version.py) : sous la date, sur la page de titre
