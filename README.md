@@ -4,7 +4,7 @@ The build engine shared by the author's documents, courses and articles: one sou
 
 **Used by** `ocourses/demo-course.dev`, the model course, from which the code comes. The courses and the research works that follow will use it too.
 
-To write the text of a document, read [`docs/writing.md`](docs/writing.md).
+To write the text of a document, read [`docs/writing.md`](docs/writing.md). To bring a LaTeX document here, read [`docs/porting.md`](docs/porting.md).
 
 ## Start a repository
 
@@ -14,7 +14,7 @@ From a clone of this one, at a published version:
 bin/new ../my-course.dev --kind course      # or --kind document, for research
 ```
 
-It copies the example into this folder, writes the title and the addresses, adds the submodules, turns on the hook that refuses personal data, and stops before the first commit. It never writes on GitHub: creating the private repository and the public one is up to you.
+It copies the example into this folder, writes the title and the addresses, adds the submodules, turns on the hook that refuses personal data, and stops before the first commit. It never writes on GitHub: creating the private repository and the public one is up to you ([how](docs/porting.md#the-two-repositories)).
 
 - `--title "My course"` and `--repository owner/my-course` (the public repository) replace what it takes from the name of the folder and from the kind.
 - The engine is at the version of the clone, the style at the one that this version is tested with, and the other submodules at their last published version.
@@ -115,6 +115,7 @@ The message that invites the readers to contribute is generated as soon as `cont
 | `views/` | the default views |
 | `publication/` | what the public repository receives as it is: the script `reproduce`, the issue forms |
 | `docs/writing.md` | the guide for the person who writes: every block, with an example |
+| `docs/porting.md` | the guide to port a LaTeX document: the two repositories, what Pandoc converts, what is rewritten |
 | `docs/resources.md` | the notations, the bibliography and the index: what the reader gets |
 | `docs/programming-languages.md` | the practical works in Julia and Python: the pages, the archives, the environments |
 | `docs/lean.md` | Lean: the toolchain, the store shared by the clones, what the PDF shows |

@@ -4,6 +4,16 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+For ocourses/demo-course.dev#188.
+
+### Added
+
+- `docs/porting.md`, the guide to port a LaTeX document: how to create the private repository and the public one, what Pandoc converts, what is rewritten by hand, what goes wrong, and how to add the rest (practical works, exams, translations, Lean, activities).
+
+---
+
 ## v0.24.0 — 2026-12-27
 
 For ocourses/demo-course.dev#188.
