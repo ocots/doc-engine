@@ -1,29 +1,31 @@
 #!/usr/bin/env python3
-"""La publication : de ce dépôt privé (.dev) vers le dépôt public, par une PR.
+"""The tree to publish: from this private repository (.dev) to the public one.
 
-Le dépôt public ne reçoit que des produits de l'édition publique, celle des étudiants ;
-jamais les sources (content/, views/, tools/). L'arbre publié :
+The public repository receives only what the public edition produces, that of the students;
+never the sources (content/, views/, tools/). The tree:
 
-    README.md            généré : titre, ligne de version, liens
-    LICENSE.md           celui de ce dépôt : contenu CC BY 4.0, code MIT
-    pdf/                 le poly, l'énoncé de chaque TD, le sujet de chaque examen publié
-                         (et les corrigés publiés)
-    tp/<tp>/             le notebook étudiant, son Project.toml, son Manifest.toml, ses fichiers
-    binder/Project.toml  l'environnement Julia de Binder : les paquets de tous les TP, IJulia
-    site/                le site (GitHub Pages, par le workflow du dépôt public)
+    README.md            generated: title, line of the version, links
+    LICENSE.md           that of this repository: content CC BY 4.0, code MIT
+    pdf/                 the lecture notes, the statement of each TD, the subject of each
+                         published exam (and the published solutions)
+    tp/<tp>/             the notebook of the students, its Project.toml, its Manifest.toml,
+                         its files
+    binder/Project.toml  the Julia environment of Binder: the packages of every TP, IJulia
+    site/                the site (GitHub Pages, by the workflow of the public repository)
     .github/workflows/pages.yml
     lean/, reproduce, REPRODUCE.md, reproduction/, .github/ISSUE_TEMPLATE/…
-                         de quoi refaire les preuves et les calculs, et signaler une
-                         erreur (reproduce.py)
+                         what lets a reader redo the proofs and the computations, and
+                         report a mistake (reproduce.py)
 
-Usage :
-  tools/publish.py --dry-run               construit l'arbre dans out/publication/ et le vérifie
-  tools/publish.py --to <clone du public>  le recopie dans une branche du clone, et commite
-                                           (sans pousser : la PR est ouverte à la main)
+Usage:
+  tools/publish.py     builds the tree, checks it, and puts it in out/publication/
 
-L'outil construit d'abord l'édition publique (./build pdf, tp, site : les artefacts
-d'abord, puis le site qui les reprend). Les vérifications arrêtent la publication : aucun fichier
-source, aucun corrigé non publié, aucun examen non publié, aucune donnée personnelle.
+It builds the public edition first (./build pdf, tp, site: the artifacts, then the site that
+takes them). Then it checks the tree: no source, no unpublished solution, no unpublished exam,
+no personal data. out/publication/ holds a tree that passed, or does not exist: a refused tree
+stays in out/publication-unverified/, to be looked at.
+
+It sends nothing: ocots/publish-tool takes out/publication/ to the public repository.
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ import shutil
 import subprocess
 import sys
 import tomllib
+from html.parser import HTMLParser
 from pathlib import Path
 
 import console
@@ -42,14 +45,10 @@ import reproduce
 import settings
 from reproduce import contribute
 
-# un corrigé dans une page du site, et l'exercice dont il est la réponse
-# (render/filters/ocots/exercises.lua : answer_inline, render_exercise)
-SOLUTION_HTML = re.compile(r'class="[^"]*\bocots-solution\b')
-SOLUTION_OF = re.compile(r'data-solution-of="([^"]+)"')
-
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
-TREE = OUT / "publication"
+TREE = OUT / "publication"  # a tree that passed the checks, or nothing
+UNVERIFIED = OUT / "publication-unverified"  # where it is built, and stays if refused
 SITE = ROOT / "render" / "_site"
 LICENSE = ROOT / "LICENSE.md"  # recopié tel quel : la seule source des licences (#106)
 
@@ -182,12 +181,12 @@ def binder_requirements(tps: list[Path]) -> str:
     return "\n".join(sorted(lines)) + "\n"
 
 
-def build_tree() -> Path:
+def build_tree(tree: Path) -> Path:
     meta = metadata()
     original = meta.get("language", "en")
     docs = documents()
-    shutil.rmtree(TREE, ignore_errors=True)
-    (TREE / "pdf").mkdir(parents=True)
+    shutil.rmtree(tree, ignore_errors=True)
+    (tree / "pdf").mkdir(parents=True)
     if not SITE.exists():
         raise PublishError("render/_site manque : ./build site d'abord")
 
@@ -198,13 +197,13 @@ def build_tree() -> Path:
             src = OUT / original / "tp" / nb
             if not (src / f"{nb}.ipynb").exists():
                 raise PublishError(f"out/{original}/tp/{nb}/ manque : ./build tp d'abord")
-            shutil.copytree(src, TREE / "tp" / nb)
-            tps.append(TREE / "tp" / nb)
+            shutil.copytree(src, tree / "tp" / nb)
+            tps.append(tree / "tp" / nb)
         else:
             pdf = OUT / original / "pdf" / f"{d['name']}.pdf"
             if not pdf.exists():
                 raise PublishError(f"out/{original}/pdf/{d['name']}.pdf manque : ./build pdf d'abord")
-            shutil.copyfile(pdf, TREE / "pdf" / pdf.name)
+            shutil.copyfile(pdf, tree / "pdf" / pdf.name)
             pdfs.append(pdf.name)
     # les traductions (metadata.toml : translations) : pdf/<code>/, tp/<code>/<tp>/ (où les
     # liens Binder et Colab du site traduit les cherchent) ; leur site est dans site/<code>/
@@ -215,31 +214,31 @@ def build_tree() -> Path:
                 src = OUT / code / "tp" / nb
                 if not (src / f"{nb}.ipynb").exists():
                     raise PublishError(f"out/{code}/tp/{nb}/ manque : ./build tp d'abord")
-                shutil.copytree(src, TREE / "tp" / code / nb)
+                shutil.copytree(src, tree / "tp" / code / nb)
             else:
                 pdf = OUT / code / "pdf" / f"{d['name']}.pdf"
                 if not pdf.exists():
                     raise PublishError(f"out/{code}/pdf/{d['name']}.pdf manque : ./build pdf d'abord")
-                (TREE / "pdf" / code).mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(pdf, TREE / "pdf" / code / pdf.name)
+                (tree / "pdf" / code).mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(pdf, tree / "pdf" / code / pdf.name)
         if not (SITE / code / "index.html").exists():
             raise PublishError(f"render/_site/{code}/ manque : ./build site d'abord")
-    shutil.copytree(SITE, TREE / "site")
+    shutil.copytree(SITE, tree / "site")
     if tps:
-        (TREE / "binder").mkdir()
-        (TREE / "binder" / "Project.toml").write_text(binder_project(tps))
+        (tree / "binder").mkdir()
+        (tree / "binder" / "Project.toml").write_text(binder_project(tps))
         requirements = binder_requirements(tps)
         if requirements.strip():
-            (TREE / "binder" / "requirements.txt").write_text(requirements)
-    (TREE / ".github" / "workflows").mkdir(parents=True)
-    (TREE / ".github" / "workflows" / "pages.yml").write_text(PAGES)
+            (tree / "binder" / "requirements.txt").write_text(requirements)
+    (tree / ".github" / "workflows").mkdir(parents=True)
+    (tree / ".github" / "workflows" / "pages.yml").write_text(PAGES)
     if not LICENSE.is_file():
         raise PublishError("LICENSE.md manque à la racine du dépôt")
-    shutil.copyfile(LICENSE, TREE / "LICENSE.md")
+    shutil.copyfile(LICENSE, tree / "LICENSE.md")
 
     lean = ROOT / "lean" if settings.load(ROOT).lean else None
     try:
-        redo = reproduce.write(TREE, lean, meta, numberings(meta), status())
+        redo = reproduce.write(tree, lean, meta, numberings(meta), status())
     except reproduce.ReproduceError as e:
         raise PublishError(str(e)) from e
 
@@ -260,8 +259,38 @@ def build_tree() -> Path:
               *([contribute.message(repo, original), ""] if repo else []),
               contribute.words(original)["pull-requests"], "",
               "Licences : voir [LICENSE.md](LICENSE.md).", ""]
-    (TREE / "README.md").write_text("\n".join(line for line in readme if line is not None))
-    return TREE
+    (tree / "README.md").write_text("\n".join(line for line in readme if line is not None))
+    return tree
+
+
+class Solutions(HTMLParser):
+    """The solutions in a page of the site, and the exercises they answer
+    (render/filters/ocots/exercises.lua: answer_inline, render_exercise).
+
+    Only the tags count: a script may name the same attribute, to look for solutions. The
+    comments are read as the page: they are not displayed, but they are published.
+    """
+
+    def __init__(self, html: str) -> None:
+        super().__init__()
+        self.exercises: set[str] = set()
+        self.found = False
+        self.feed(html)
+        self.close()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        for name, value in attrs:
+            if name == "data-solution-of":
+                self.found = True
+                if value:
+                    self.exercises.add(value)
+            elif name == "class" and re.search(r"\bocots-solution\b", value or ""):
+                self.found = True
+
+    def handle_comment(self, data: str) -> None:
+        inside = Solutions(data)
+        self.exercises |= inside.exercises
+        self.found |= inside.found
 
 
 def check_tree(tree: Path, root: Path = ROOT) -> list[str]:
@@ -303,10 +332,9 @@ def check_tree(tree: Path, root: Path = ROOT) -> list[str]:
             expected.setdefault(f["page"], set()).update(
                 x for x in f.get("exercises", {}) if x in solved)
     for f in (tree / "site").rglob("*.html"):
-        html = f.read_text(errors="replace")
-        shown = set(SOLUTION_OF.findall(html))
-        unknown = len(SOLUTION_HTML.findall(html)) > 0 and not shown
-        extra = shown - expected.get(f.name, set())
+        solutions = Solutions(f.read_text(errors="replace"))
+        unknown = solutions.found and not solutions.exercises
+        extra = solutions.exercises - expected.get(f.name, set())
         if extra or unknown:
             errors.append(f"{f.relative_to(tree)} : corrigé non publié dans le site ("
                           f"{', '.join(sorted(extra)) or 'exercice inconnu'})")
@@ -349,32 +377,17 @@ def draft_exams(tree: Path, structure: dict, root: Path) -> list[str]:
     return errors
 
 
-def sync(tree: Path, public: Path, branch: str) -> None:
-    """Recopie l'arbre dans une branche du clone public et commite (sans pousser)."""
-    git = ["git", "-C", str(public)]
-    if subprocess.run(git + ["status", "--porcelain"], capture_output=True,
-                      text=True, check=False).stdout.strip():
-        raise PublishError(f"{public} a des modifications : le nettoyer d'abord")
-    subprocess.run(git + ["checkout", "-q", "-B", branch, "origin/main"], check=True)
-    # le dépôt public ne garde que ce que la publication produit
-    for f in public.iterdir():
-        if f.name != ".git":
-            shutil.rmtree(f) if f.is_dir() else f.unlink()
-    shutil.copytree(tree, public, dirs_exist_ok=True)
-    subprocess.run(git + ["add", "-A"], check=True)
-    version = status_line().replace("*", "")
-    subprocess.run(git + ["commit", "-q", "-m", f"publication : {version}"], check=True)
-
-
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--dry-run", action="store_true")
-    group.add_argument("--to", type=Path, help="un clone local du dépôt public")
-    parser.add_argument("--branch", default="publication")
-    args = parser.parse_args(argv)
+    parser.add_argument("--dry-run", action="store_true",
+                        help="changes nothing: kept for the commands written before")
+    parser.parse_args(argv)
     try:
-        for command in ("pdf", "tp", "site"):  # les artefacts, puis le site qui les reprend
+        # first of all: whatever stops this run, no earlier tree is left to be sent
+        for folder in (TREE, UNVERIFIED):
+            if folder.exists():
+                shutil.rmtree(folder)
+        for command in ("pdf", "tp", "site"):  # the artifacts, then the site
             r = subprocess.run([str(ROOT / "build"), command], cwd=ROOT, text=True,
                                capture_output=True, check=False)
             if r.returncode != 0:
@@ -383,23 +396,22 @@ def main(argv=None) -> int:
                     console.rule(stream=sys.stderr)
                     console.muted(output, stream=sys.stderr)
                     console.rule(stream=sys.stderr)
-                raise PublishError(f"./build {command} a échoué")
+                raise PublishError(f"./build {command} failed")
         if json.loads((assembly_dir() / "status.json").read_text()) is None:
-            raise PublishError("pas de statut de version")
-        tree = build_tree()
+            raise PublishError("no status of the version")
+        tree = build_tree(UNVERIFIED)
         errors = check_tree(tree)
         if errors:
             for e in errors:
                 console.error(f"{e}")
-            raise PublishError("la publication s'arrête")
+            raise PublishError("nothing to publish: the refused tree is in "
+                               f"{tree.relative_to(ROOT)}/")
+        tree = tree.rename(TREE)
         files = sorted(f.relative_to(tree).as_posix() for f in tree.rglob("*")
                        if f.is_file() and "site/" not in f.relative_to(tree).as_posix())
-        console.ok(f"publication : {len(files)} fichiers hors site, plus site/ -> {tree.relative_to(ROOT)}")
+        console.ok(f"publication: {len(files)} files, and site/ -> {tree.relative_to(ROOT)}")
         for f in files:
             console.muted(f"  {f}")
-        if args.to:
-            sync(tree, args.to.resolve(), args.branch)
-            console.ok(f"publication : branche {args.branch} de {args.to} commitée (non poussée)")
     except PublishError as e:
         console.error(f"{e}")
         return 1

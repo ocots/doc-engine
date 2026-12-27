@@ -4,8 +4,11 @@ d'essai (tools/tests/course) assemblé dans son édition publique, et l'environn
 Lancés par ./build test (l'assemblage appelle `quarto pandoc`).
 """
 
+import contextlib
+import io
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -77,6 +80,26 @@ class TestCheckTree(unittest.TestCase):
         (self.tree / "site/td-1.html").write_text('<div class="ocots-solution">?</div>')
         self.assertIn("(exercice inconnu)", self.check())
 
+    def test_a_script_that_looks_for_solutions(self):
+        # the script of the pages (render/ocots-style/assets/chrome.html) names the attribute
+        script = ("<script>page.querySelectorAll('[data-solution-of=\"' + CSS.escape(el.id) + "
+                  "'\"] [class=\"ocots-solution\"]')</script>")
+        page = self.tree / "site/td-1.html"
+        page.write_text(script + "<p>Le TD, sans corrigé.</p>")
+        self.assertEqual(self.check(), "")
+        # and it does not hide the solution that follows it
+        page.write_text(script + SOLUTION.format("exo:premier"))
+        self.assertIn("site/td-1.html : corrigé non publié dans le site (exo:premier)",
+                      self.check())
+        page.write_text(script + '<div class="ocots-solution">?</div>')
+        self.assertIn("(exercice inconnu)", self.check())
+
+    def test_a_solution_in_a_comment(self):
+        # not displayed, but in the source of the page
+        (self.tree / "site/td-1.html").write_text(f"<!-- {SOLUTION.format('exo:premier')} -->")
+        self.assertIn("site/td-1.html : corrigé non publié dans le site (exo:premier)",
+                      self.check())
+
     def test_une_donnee_personnelle(self):
         (self.tree / "site/liste.csv").write_text("nom,prenom,note\nDupont,Jean,12\n")
         self.assertIn("données personnelles", self.check())
@@ -108,12 +131,11 @@ class TestBuildTree(unittest.TestCase):
             numberings = {code: {"entries": {}, "bricks": {}} for code in ("fr", "en")}
             with (mock.patch.object(publish, "OUT", out),
                   mock.patch.object(publish, "SITE", site),
-                  mock.patch.object(publish, "TREE", tree),
                   mock.patch.object(publish, "metadata", return_value=meta),
                   mock.patch.object(publish, "documents", return_value=docs),
                   mock.patch.object(publish, "numberings", return_value=numberings),
                   mock.patch.object(publish, "status", return_value=None)):
-                built = publish.build_tree()
+                built = publish.build_tree(tree)
             self.assertEqual((built / "pdf/poly.pdf").read_bytes(), b"%PDFfr")
             self.assertEqual((built / "pdf/en/poly.pdf").read_bytes(), b"%PDFen")
             for path, code in (("tp/tp-1/tp-1.ipynb", "fr"), ("tp/en/tp-1/tp-1.ipynb", "en")):
@@ -127,6 +149,87 @@ class TestBuildTree(unittest.TestCase):
             self.assertEqual((built / "LICENSE.md").read_bytes(), publish.LICENSE.read_bytes())
             self.assertTrue((built / "site/index.html").exists())
             self.assertTrue((built / "site/en/index.html").exists())
+
+
+class TestMain(unittest.TestCase):
+    """out/publication/ holds a tree that passed the checks, or nothing: what sends it
+    (ocots/publish-tool) takes the whole folder."""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix="ocots-publication-"))
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+        out = self.root / "out"
+        self.tree, self.unverified = out / "publication", out / "publication-unverified"
+        for folder in (self.tree, self.unverified):  # those of an earlier run
+            folder.mkdir(parents=True)
+            (folder / "old.txt").write_text("old")
+        (self.root / "status.json").write_text("{}")
+        self.built = subprocess.CompletedProcess([], 0, "", "")
+        for name, value in (("ROOT", self.root), ("TREE", self.tree),
+                            ("UNVERIFIED", self.unverified)):
+            self.patch(name, value)
+        self.patch("assembly_dir", mock.Mock(return_value=self.root))
+        self.patch("build_tree", self.build_tree)
+        self.run_build = mock.patch.object(publish.subprocess, "run",
+                                           side_effect=lambda *a, **k: self.built)
+        self.run_build.start()
+        self.addCleanup(self.run_build.stop)
+
+    def patch(self, name, value):
+        p = mock.patch.object(publish, name, value)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def build_tree(self, tree):
+        self.assertFalse(self.tree.exists())  # erased before anything else
+        tree.mkdir(parents=True)
+        (tree / "new.txt").write_text("new")
+        return tree
+
+    def main(self, *argv, errors=()):
+        out, err = io.StringIO(), io.StringIO()
+        with (mock.patch.object(publish, "check_tree", return_value=list(errors)),
+              contextlib.redirect_stdout(out), contextlib.redirect_stderr(err)):
+            code = publish.main(list(argv))
+        self.output = out.getvalue() + err.getvalue()
+        return code
+
+    def files(self, folder):
+        return sorted(f.name for f in folder.iterdir()) if folder.exists() else None
+
+    def test_a_verified_tree_takes_its_place(self):
+        self.assertEqual(self.main(), 0)
+        self.assertEqual(self.files(self.tree), ["new.txt"])
+        self.assertIsNone(self.files(self.unverified))
+
+    def test_a_refused_tree_stays_aside(self):
+        self.assertEqual(self.main(errors=["a solution"]), 1)
+        self.assertIsNone(self.files(self.tree))
+        self.assertEqual(self.files(self.unverified), ["new.txt"])
+        self.assertIn("a solution", self.output)
+        self.assertIn("out/publication-unverified", self.output)
+
+    def test_a_failed_build_leaves_no_tree(self):
+        self.built = subprocess.CompletedProcess([], 1, "", "broken")
+        self.assertEqual(self.main(), 1)
+        self.assertIsNone(self.files(self.tree))
+        self.assertIsNone(self.files(self.unverified))
+
+    def test_an_interrupted_check_leaves_no_tree(self):
+        with (mock.patch.object(publish, "check_tree", side_effect=KeyboardInterrupt),
+              self.assertRaises(KeyboardInterrupt)):
+            publish.main([])
+        self.assertIsNone(self.files(self.tree))
+
+    def test_dry_run_is_still_accepted(self):
+        self.assertEqual(self.main("--dry-run"), 0)
+        self.assertEqual(self.files(self.tree), ["new.txt"])
+
+    def test_it_sends_nothing(self):
+        for option in ("--to", "--branch"):
+            with self.assertRaises(SystemExit):
+                self.main(option, str(self.root))
+            self.assertEqual(self.files(self.tree), ["old.txt"])
 
 
 class TestBinder(unittest.TestCase):

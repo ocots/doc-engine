@@ -16,6 +16,19 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## v0.20.0 — 2026-12-27
+
+### Changed
+
+- **`publish.py` no longer sends the tree**: `--to` and `--branch` are gone, and [`ocots/publish-tool`](https://github.com/ocots/publish-tool) v1.3.0 does it, with `construit = true`. `--dry-run` is still accepted, and changes nothing. For ocourses/demo-course.dev#186.
+- `out/publication/` holds a tree that passed the checks, or does not exist: it is erased first, and a refused tree stays in `out/publication-unverified/`.
+
+### Fixed
+
+- `publish.py` no longer takes a script of the pages for an unpublished solution: it refused the tree of a course that has no unpublished solution. It now reads the tags of the pages, and their comments. For ocourses/demo-course.dev#186.
+
+---
+
 ## v0.19.0 — 2026-12-26
 
 ### Added
