@@ -68,6 +68,38 @@ class TestChapters(unittest.TestCase):
             words("de")
 
 
+class TestAssumptions(unittest.TestCase):
+    """An assumption: H1, H2, … through the whole document, as the template prints it."""
+
+    def tree(self, division, more=""):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        shutil.copytree(FIXTURE, root, dirs_exist_ok=True)
+        for name, labels in (("a/1-first.qmd", ("hyp:state", "hyp:cost")),
+                             ("a/2-second.qmd", ("hyp:time",))):
+            file = root / "content" / name
+            file.write_text(file.read_text() + "".join(
+                f"\n::: {{#{x}}}\nThe map is smooth.\n:::\n\nUnder @{x}.\n" for x in labels) + more)
+            more = ""
+        return build_tree(root, CHAPTERS, "dev", NAMES["fr"], division)
+
+    def test_one_count_for_the_whole_document(self):
+        for division in ("chapter", "section"):
+            with self.subTest(division=division):
+                entries = self.tree(division).entries
+                self.assertEqual([(entries[x].name, entries[x].number, entries[x].counter)
+                                  for x in ("hyp:state", "hyp:cost", "hyp:time")],
+                                 [("Hypothèse", n, "assumption") for n in ("H1", "H2", "H3")])
+
+    def test_the_theorems_keep_their_numbers(self):
+        self.assertEqual(self.tree("chapter").entries["thm:main"].number, "1.1.1")
+
+    def test_it_has_no_lean_statement(self):
+        with self.assertRaises(AssemblyError):
+            self.tree("chapter", '\n::: {#hyp:lean lean="M.good"}\nText.\n:::\n')
+
+
 class TestWords(unittest.TestCase):
     def test_every_language_has_every_word(self):
         for table in (words("en"), words("fr")):

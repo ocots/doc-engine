@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- A numbered assumption: `::: {#hyp:state}`, cited by `@hyp:state`. It has its own numbers, H1, H2, … through the whole document, in the PDF, on the slides and on the site. For ocourses/demo-course.dev#189.
+
+---
+
 ## v0.25.0 — 2026-12-27
 
 For ocourses/demo-course.dev#188.

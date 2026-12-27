@@ -41,8 +41,8 @@ ELSEWHERE = {
     "ocots-lean-note", "ocots-making-of-none", "ocots-ref-omitted",
 }
 
-BOXES = {"definition", "theorem", "proposition", "corollary", "lemma", "remark", "example",
-         "exercise"}
+BOXES = {"definition", "theorem", "proposition", "corollary", "lemma", "assumption", "remark",
+         "example", "exercise"}
 VOID = {"area", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
 
 # what the course of the contract of numbering.json does not have
@@ -61,6 +61,10 @@ Un corollaire.
 
 ::: {#lem:un}
 Un lemme.
+:::
+
+::: {#hyp:une}
+Une hypothèse.
 :::
 
 ::: {#rem:une}
@@ -182,7 +186,7 @@ class TestReading(unittest.TestCase):
 
     def test_a_box_has_the_class_of_its_kind(self):
         labels = {"definition": "def:objet", "theorem": "thm:principal", "proposition": "prop:courte",
-                  "corollary": "cor:un", "lemma": "lem:un", "remark": "rem:une",
+                  "corollary": "cor:un", "lemma": "lem:un", "assumption": "hyp:une", "remark": "rem:une",
                   "example": "exa:un", "exercise": "exo:premier"}
         self.assertEqual(set(labels), BOXES)
         for kind, label in labels.items():

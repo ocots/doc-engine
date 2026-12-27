@@ -12,8 +12,8 @@ from contextlib import contextmanager
 
 from .tree import DOCUMENTS, PREFIXES, AssemblyError, Entry, equation_labels
 
-COUNTERS = ("part", "section", "subsection", "theorem", "remark", "example", "equation",
-            "figure", "exercise", *DOCUMENTS)
+COUNTERS = ("part", "section", "subsection", "theorem", "assumption", "remark", "example",
+            "equation", "figure", "exercise", *DOCUMENTS)
 
 
 def roman(n: int) -> str:
@@ -53,8 +53,8 @@ class Numbering:
         """A document of its own is numbered apart: the counters of the course come back after
         it, except those that count the documents."""
         saved = dict(self.c)
-        self.reset("section", "subsection", "theorem", "remark", "example", "equation",
-                   "exercise")
+        self.reset("section", "subsection", "theorem", "assumption", "remark", "example",
+                   "equation", "exercise")
         yield
         self.c = saved | {k: self.c[k] for k in DOCUMENTS}
 
@@ -107,7 +107,9 @@ class Numbering:
         self.c[counter] += 1
         value = self.c[counter]
         book = self.division == "chapter"
-        if counter == "figure":  # a book: 1.2
+        if counter == "assumption":  # H1, H2, … through the whole document, as the template
+            number = f"H{value}"
+        elif counter == "figure":  # a book: 1.2
             number = f"{self.c['section']}.{value}" if book else str(value)
         elif f["kind"] in DOCUMENTS:  # Exercice 3 of a tutorial
             number = str(value)
