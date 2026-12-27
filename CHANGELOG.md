@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- The example uses design-tokens v0.29.1 instead of v0.28.0. A new repository made from it, with Quarto 1.11, hid the titles of the groups of the menu.
+
+---
+
 ## v0.26.0 — 2026-12-27
 
 ### Added
