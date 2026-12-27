@@ -37,8 +37,8 @@ class TestRunner(unittest.TestCase):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text)
 
-    def run_it(self):
-        return subprocess.run([sys.executable, str(self.engine / "bin/test")], text=True,
+    def run_it(self, *args):
+        return subprocess.run([sys.executable, str(self.engine / "bin/test"), *args], text=True,
                               capture_output=True, check=False)
 
     def test_all_passes(self):
@@ -69,6 +69,22 @@ class TestRunner(unittest.TestCase):
         r = self.run_it()
         self.assertEqual(r.returncode, 1)
         self.assertIn("git submodule update --init", r.stderr)
+
+    def test_only_the_host(self):
+        self.write("tests/test_bad.py", CASE + "self.fail('not run')\n")
+        host = self.engine / "host"  # as in the CI: inside the checkout of the engine
+        r = self.run_it("--host", str(host))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue((host / "content/c.qmd").exists())
+        self.assertTrue((host / "tools/build.py").exists())
+        self.assertFalse((host / "tools/host").exists())
+
+    def test_the_host_does_not_replace_a_folder(self):
+        self.write("host/mine", "kept")
+        r = self.run_it("--host", str(self.engine / "host"))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("is not empty", r.stderr)
+        self.assertEqual([f.name for f in (self.engine / "host").iterdir()], ["mine"])
 
 
 if __name__ == "__main__":

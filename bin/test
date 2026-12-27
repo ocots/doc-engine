@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Run the tests of the engine in a host repository made for them.
 
-Usage: bin/test [--keep]
+Usage: bin/test [--keep | --host DIR]
 
 The engine finds its host from its own place: it is the folder tools/ of a repository that
 has build.toml, content/ and render/. So the tests do not run here but in a temporary
 host: the engine copied into tools/, example/ around it, and the small course of
 tests/course as content. --keep leaves the host and prints its path.
+--host only makes the host, in the new folder DIR, and runs nothing: the CI tries
+actions/setup and ./build there.
 """
 
 from __future__ import annotations
@@ -21,7 +23,7 @@ from pathlib import Path
 
 ENGINE = Path(__file__).resolve().parents[1]
 STYLE = ENGINE / "example/render/ocots-style"
-FOLDERS = ["assembler", "docs", "lean", "publication", "render", "tests", "views"]
+FOLDERS = ["actions", "assembler", "docs", "lean", "publication", "render", "tests", "views"]
 NOT_COPIED = shutil.ignore_patterns(".git", "__pycache__", ".DS_Store")
 
 
@@ -48,11 +50,21 @@ def python(host: Path, *args: str) -> tuple[int, str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", maxsplit=1)[0])
-    parser.add_argument("--keep", action="store_true", help="leave the host repository")
-    keep = parser.parse_args().keep
+    only = parser.add_mutually_exclusive_group()
+    only.add_argument("--keep", action="store_true", help="leave the host repository")
+    only.add_argument("--host", type=Path, metavar="DIR",
+                      help="only make the host repository, in DIR")
+    args = parser.parse_args()
+    keep = args.keep
     if not (STYLE / "bin/ocots-style").exists():
         print("example/render/ocots-style is missing: git submodule update --init", file=sys.stderr)
         return 1
+    if args.host:
+        if args.host.exists() and any(args.host.iterdir()):
+            print(f"{args.host} is not empty", file=sys.stderr)
+            return 1
+        make_host(args.host)
+        return 0
     tmp = Path(tempfile.mkdtemp(prefix="doc-engine-"))
     host = tmp / "host"
     failed = []
