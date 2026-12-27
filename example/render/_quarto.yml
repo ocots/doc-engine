@@ -43,8 +43,8 @@ format:
     # components (ocots.scss) and the pages (ocots-site.scss). Light and dark, as in
     # VitePress: a switch in the bar at the top; without a choice of the reader, the system setting.
     theme:
-      light: [cosmo, ocots-style/quarto/ocots-light.scss, ocots-style/quarto/ocots.scss, ocots-style/quarto/ocots-site.scss, site-elements.scss, proof-elements.scss]
-      dark: [cosmo, ocots-style/quarto/ocots-dark.scss, ocots-style/quarto/ocots.scss, ocots-style/quarto/ocots-site.scss, site-elements.scss, proof-elements.scss]
+      light: [cosmo, ocots-style/quarto/ocots-light.scss, ocots-style/quarto/ocots.scss, ocots-style/quarto/ocots-site.scss]
+      dark: [cosmo, ocots-style/quarto/ocots-dark.scss, ocots-style/quarto/ocots.scss, ocots-style/quarto/ocots-site.scss]
     include-in-header: ocots-style/assets/color-scheme.html
     toc: true
     html-math-method: mathjax
