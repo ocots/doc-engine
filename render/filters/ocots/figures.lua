@@ -81,9 +81,12 @@ local function render_figure(div, label, shown)
   local caption = div.content[1] and div.content[1].content or {}
   if is_latex then
     local name = fig.tex:match("([^/]+)%.tex$")
-    -- on a slide, the figure at the height that leaves room for its caption
+    -- on a slide, the part of the height that leaves room for its caption, and for the text when
+    -- there is some (\\ocotsslidefigure, slides.latex)
     local input = "\\input{figures/" .. name .. "}"
-    if state.view == "slides" then input = "\\resizebox{!}{0.4\\textheight}{" .. input .. "}" end
+    if state.view == "slides" then 
+      input = "\\ocotsslidefigure{" .. (state.figures_alone[label] and "0.6" or "0.4") .. "}{" .. input .. "}"
+    end
     return { impose(e), latexb("\\begin{figure}[ht!]\n\\centering\n" .. input ..
       "\n\\caption{" .. inlines_to_latex(caption) .. "}\n\\label{" .. label .. "}\n\\end{figure}") }
   end

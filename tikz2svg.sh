@@ -20,9 +20,8 @@ cat > "$tmp/fig.tex" <<TEX
 \usepackage{lmodern}
 \usepackage[T1]{fontenc}
 \usepackage{amsmath,amssymb,mathtools}
-\usepackage{pgfplots}
+\input{$root/tools/render/templates/tikz-figures.tex}
 \input{$root/render/ocots-style/latex/ocots-tokens.tex}
-\pgfplotsset{compat=1.18}
 \input{$root/content/macros.tex}
 \setlength{\textwidth}{$width}
 \begin{document}

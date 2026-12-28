@@ -9,9 +9,11 @@ One section per version, the most recent first. The section "Unreleased" collect
 ### Changed
 
 - **Visible change**: in the PDFs, slides included, a word marked where it is defined (`[word]{.idxdef}`) stands out, in bold and in the colour of the template (`\keyword`). It already did on the site. For ocourses/controle-optimal.dev#5. Test: `tests/test_filtre.py`.
+- **Visible change**: in the PDF of the slides, a figure alone on its slide takes 60 % of the height instead of 40 %, and never more than the width. A figure with text around it keeps 40 %. For ocourses/controle-optimal.dev#5. Test: `tests/test_filtre.py`.
 
 ### Fixed
 
+- A TikZ figure has the same libraries in the PDFs and on the site (`render/templates/tikz-figures.tex`): with `calc`, it worked in the PDFs only. Test: `tests/test_filtre.py`.
 - A table without a caption stopped the PDFs: `No counter 'none' defined`. Test: `tests/test_filtre.py`.
 - The page of notations moved every table of the PDF to the right and changed its spacing. Test: `assembler/tests/test_notations.py`.
 - A heading with an accent and no label of its own was "not in the PDF" for the check of the numbers. Test: `tests/test_check_numbering.py`.

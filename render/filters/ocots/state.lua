@@ -47,6 +47,7 @@ return {
   -- what the rendering leaves for the end of a PDF
   appendix = pandoc.List(),       -- proofs sent to the appendix
   lean_appendix = pandoc.List(),  -- statements linked to Lean, in order
+  figures_alone = {},             -- the figures alone on their slide, in PDF: set of labels
   exam_note = nil,                -- the note of the instructions of an exam, for the head of its PDF
   solutions_printed = false,
   index_used = false,             -- at least one .idx/.idxdef entry in the poly

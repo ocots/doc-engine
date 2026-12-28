@@ -7,11 +7,18 @@
             institution={$if(institution)$$institution$$endif$}]{ocots}
 \input{proof-elements.tex}
 \input{reproducible.tex}
-\usepackage{pgfplots}
-\pgfplotsset{compat=1.18}
+\input{tikz-figures.tex}
 \input{macros.tex}
 % the figures numbered as in the poly (a book): chapter.figure
 \renewcommand\thefigure{\thechapter.\arabic{figure}}
+
+% A figure at a part of the height of the slide, and never wider than the text.
+\newsavebox{\ocotsfigurebox}
+\newcommand{\ocotsslidefigure}[2]{%
+  \sbox{\ocotsfigurebox}{\resizebox{!}{#1\textheight}{#2}}%
+  \ifdim\wd\ocotsfigurebox>\linewidth
+    \resizebox{\linewidth}{!}{\usebox{\ocotsfigurebox}}%
+  \else\usebox{\ocotsfigurebox}\fi}
 
 % What the LaTeX produced by pandoc assumes.
 \usepackage{longtable,booktabs,array,calc}
