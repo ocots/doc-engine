@@ -211,7 +211,7 @@ A block inside another one needs a different number of colons, here `::::`, only
 
 ### Figures
 
-A figure has only its caption. Its drawing is found from its label: `fig:inverse` is `content/figures/inverse.tex`, a TikZ source. An interactive version for the site is `content/figures/inverse.ojs`. A drawing that reads `data/<name>.csv` needs the script `code/experiments/<name>.jl` that writes it.
+A figure has only its caption. Its drawing is found from its label: `fig:inverse` is `content/figures/inverse.tex`, a TikZ source. An interactive version for the site is `content/figures/inverse.ojs`; two figures of a page may import the same names. A drawing that reads `data/<name>.csv` needs the script `code/experiments/<name>.jl` that writes it.
 
 <!-- file: sequences/sequences.qmd -->
 ```markdown

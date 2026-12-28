@@ -5,7 +5,30 @@ import unittest
 from pathlib import Path
 
 from assembler.figures import figure_files, unused_files
+from assembler.outputs import shared_imports
 from assembler.tree import AssemblyError
+
+
+class TestSharedImports(unittest.TestCase):
+    """Observable refuses a name imported twice in a page: "colours is defined more than once",
+    and no figure of the page was shown."""
+
+    def test_a_name_is_imported_once_in_a_page(self):
+        first = 'import { animation, colours } from "./i.js"\na = 1'
+        second = 'import { colours, scheme } from "./i.js"\nb = 2'
+        self.assertEqual(shared_imports({"a.ojs": first, "b.ojs": second, "c.ojs": first}), {
+            "a.ojs": first,
+            "b.ojs": 'import { scheme } from "./i.js"\nb = 2',
+            "c.ojs": "\na = 1"})
+
+    def test_names_of_their_own_are_kept(self):
+        codes = {"a.ojs": 'import {colours as x} from "./i.js"', "b.ojs": 'import {colours as y} from "./i.js"'}
+        self.assertEqual(shared_imports(codes)["b.ojs"], 'import { colours as y } from "./i.js"')
+
+    def test_one_name_for_two_things_is_refused(self):
+        for other in ('import { scheme as colours } from "./i.js"', 'import { colours } from "./j.js"'):
+            with self.assertRaisesRegex(AssemblyError, "b.ojs: .*colours.*a.ojs"):
+                shared_imports({"a.ojs": 'import { colours } from "./i.js"', "b.ojs": other})
 
 
 class TestFigures(unittest.TestCase):

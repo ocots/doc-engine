@@ -15,6 +15,9 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ### Fixed
 
+- Two interactive figures of a page that import the same name, as `colours`, stopped each other ("defined more than once"): the name is now imported once. Two different things under one name are refused, with a message. Test: `assembler/tests/test_figures.py`.
+- "Next", at the foot of the last page of the course, no longer leads to the PDF, nor "Previous", from the notations, to the slides. It needs the next version of design-tokens, which hides a second rule in the menu. Test: `tests/test_filtre.py`.
+- The note of an activity has no full stop after a title that ends with a question mark. Test: `tests/test_activites.py`.
 - A comment before the chapter, in a slides file, made an empty slide on the web, and a block of LaTeX a white page in the PDF. Test: `tests/test_filtre.py`.
 - A TikZ figure has the same libraries in the PDFs and on the site (`render/templates/tikz-figures.tex`): with `calc`, it worked in the PDFs only. Test: `tests/test_filtre.py`.
 - A table without a caption stopped the PDFs: `No counter 'none' defined`. Test: `tests/test_filtre.py`.
