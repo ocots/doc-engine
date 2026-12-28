@@ -230,6 +230,10 @@ The first terms of $u_n = 1/(n+1)$.
 \end{tikzpicture}
 ```
 
+### For one format only
+
+A sentence that is true of the PDF only ("the solutions are at the end"), or of the site only, goes in a block of Quarto: `::: {.content-visible when-format="pdf"}`, or `when-format="html"`. Keep it rare: a text that is true everywhere is written once.
+
 ## Exercises
 
 An exercise holds its solution: an `::: answer` after each question it answers, **in the item of the list** (indented as its text), or at the end of an exercise without questions. The engine puts the answers where each document needs them, or leaves them out when `solutions = "draft"`.
