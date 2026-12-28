@@ -107,6 +107,33 @@ def _page(path: Path, front: dict, includes: list[str], tail: str = "", yaml: st
     path.write_text("\n".join(lines) + tail)
 
 
+OJS_IMPORT = re.compile(r'^import\s*\{([^}]*)\}\s*from\s*(["\'])([^"\']+)\2[ \t]*;?[ \t]*$', re.MULTILINE)
+
+
+def shared_imports(codes: dict[str, str]) -> dict[str, str]:
+    """The Observable JS of the figures of one page (file -> code), each name imported once.
+
+    A page is one Observable module: a name that two figures import, however alike, is "defined
+    more than once", and none of them is shown. The import of the first one serves them all."""
+    known: dict[str, tuple[str, str, str]] = {}  # local name -> what it is, from where, first file
+    out = {}
+    for file, code in codes.items():
+        def keep(m, file=file):
+            kept = []
+            for item in filter(None, (" ".join(i.split()) for i in m.group(1).split(","))):
+                name, _, alias = item.partition(" as ")
+                local = alias or name
+                what, source, first = known.setdefault(local, (name, m.group(3), file))
+                if (what, source) != (name, m.group(3)):
+                    raise AssemblyError(f"{file}: imports {local!r}, which is something else in "
+                                        f"{first}, on the same page: give it another name (as)")
+                if first == file:
+                    kept.append(item)
+            return f'import {{ {", ".join(kept)} }} from "{m.group(3)}"' if kept else ""
+        out[file] = OJS_IMPORT.sub(keep, code)
+    return out
+
+
 def _interactive(root: Path, tree: Tree, files: list[str]) -> str:
     """The Observable JS of the interactive figures of these files, at the end of the page.
 
@@ -114,12 +141,13 @@ def _interactive(root: Path, tree: Tree, files: list[str]) -> str:
     filter: they are written here, each in a div #ocots-interactive-<label> that the filter
     moves into its figure.
     """
+    figures = [b for b in tree.bricks if b.file in files and b.figure and "ojs" in b.figure]
+    codes = shared_imports({b.figure["ojs"]: (root / b.figure["ojs"]).read_text().strip()
+                            for b in figures})
     out = []
-    for b in tree.bricks:
-        if b.file in files and b.figure and "ojs" in b.figure:
-            code = (root / b.figure["ojs"]).read_text().strip()
-            out += ["", f"::: {{#ocots-interactive-{b.label.replace(':', '-')}}}",
-                    "```{ojs}", "//| echo: false", code, "```", ":::", ""]
+    for b in figures:
+        out += ["", f"::: {{#ocots-interactive-{b.label.replace(':', '-')}}}",
+                "```{ojs}", "//| echo: false", codes[b.figure["ojs"]], "```", ":::", ""]
     return "\n".join(out)
 
 
@@ -470,7 +498,11 @@ class _RenderWriter:
         self._resource_pages(resources, reference)
         self._journal_page(about)
         self._about_page(about)
+        # "Next" and "Previous" at the foot of a page stop at a separator: they lead neither from
+        # the last chapter to the PDF, nor from the notations back to the slides
+        self.sidebar += SEPARATOR
         self._menu_group("resources", resources)
+        self.sidebar += SEPARATOR
         self._menu_group("menu-reference", reference)
         self._menu_group("menu-about", about)
 
@@ -658,6 +690,10 @@ class _RenderWriter:
 
 def _stem(page: str) -> str:
     return page.removesuffix(".html")
+
+
+# Quarto draws it as a rule in the menu, which design-tokens hides (it has its own)
+SEPARATOR = ['      - text: "---"']
 
 
 def _menu_item(stem: str, text: str, suffix: str = "qmd") -> list[str]:

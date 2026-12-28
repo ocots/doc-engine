@@ -499,12 +499,14 @@ class TestMenu(unittest.TestCase):
         contents:
           - href: td-1.qmd
             text: "TD 1"
+      - text: "---"
       - section: "Ressources"
         contents:
           - href: poly.pdf
             text: "Polycopié (PDF)"
           - href: slides.qmd
             text: "Transparents"
+      - text: "---"
       - section: "Repères"
         contents:
           - href: notations.qmd

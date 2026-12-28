@@ -71,6 +71,10 @@ class TestActivities(unittest.TestCase):
         self.assertNotIn("On peut essayer", tex)
         self.assertNotIn("activite-corps", tex)
 
+    def test_a_title_that_ends_with_a_question_mark_has_no_full_stop(self):
+        root = self.assembled(declared=DECLARED.replace("L’atelier & co", "Jusqu’où ?"))
+        self.assertRegex(render(root, "poly.qmd", "latex"), r"Jusqu'où \?\\\\ \\href")
+
     def test_two_activities_after_one_paragraph_share_a_footnote(self):
         # regression: two footnotes side by side, whose marks 2 and 3 read as 23
         second = DECLARED.replace('"atelier"', '"essai"').replace("L’atelier & co", "Un essai")

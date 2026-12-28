@@ -211,7 +211,7 @@ A block inside another one needs a different number of colons, here `::::`, only
 
 ### Figures
 
-A figure has only its caption. Its drawing is found from its label: `fig:inverse` is `content/figures/inverse.tex`, a TikZ source. An interactive version for the site is `content/figures/inverse.ojs`. A drawing that reads `data/<name>.csv` needs the script `code/experiments/<name>.jl` that writes it.
+A figure has only its caption. Its drawing is found from its label: `fig:inverse` is `content/figures/inverse.tex`, a TikZ source. An interactive version for the site is `content/figures/inverse.ojs`; two figures of a page may import the same names. A drawing that reads `data/<name>.csv` needs the script `code/experiments/<name>.jl` that writes it.
 
 <!-- file: sequences/sequences.qmd -->
 ```markdown
@@ -229,6 +229,10 @@ The first terms of $u_n = 1/(n+1)$.
   \foreach \n in {0,...,4} \fill (\n,{2/(\n+1)}) circle (1.5pt);
 \end{tikzpicture}
 ```
+
+### For one format only
+
+A sentence that is true of the PDF only ("the solutions are at the end"), or of the site only, goes in a block of Quarto: `::: {.content-visible when-format="pdf"}`, or `when-format="html"`. Keep it rare: a text that is true everywhere is written once.
 
 ## Exercises
 
