@@ -83,7 +83,7 @@ local function render_figure(div, label, shown)
     local name = fig.tex:match("([^/]+)%.tex$")
     -- on a slide, the part of the height that leaves room for its caption, and for the text when
     -- there is some (\\ocotsslidefigure, slides.latex)
-    local input = "\\input{figures/" .. name .. "}"
+    local input = "\\ocotsfigure{" .. name .. "}"
     if state.view == "slides" then 
       input = "\\ocotsslidefigure{" .. (state.figures_alone[label] and "0.6" or "0.4") .. "}{" .. input .. "}"
     end

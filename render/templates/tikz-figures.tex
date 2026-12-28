@@ -3,3 +3,8 @@
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
 \usetikzlibrary{arrows,arrows.meta,backgrounds,babel,calc,decorations.markings,patterns,shapes}
+% The figure of figures/<name>.tex. In French, babel makes these characters active: in a macro that
+% the figure defines before its tikzpicture, \addplot and TikZ would not recognise them.
+\newcommand{\ocotsfigure}[1]{\begingroup
+  \catcode`\;=12 \catcode`\:=12 \catcode`\!=12 \catcode`\?=12 \relax
+  \input{figures/#1}\endgroup}

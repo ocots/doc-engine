@@ -45,13 +45,13 @@ local function title_inlines(title)
   return out
 end
 
--- What ends a note: nothing after a title that has its own punctuation (« Jusqu'où ? »).
-local function full_stop(title)
-  return title:match("[%.!%?]$") and "" or "."
+-- What follows a title in a note, unless it has its own punctuation (« Jusqu'où ? »).
+local function after_title(title, mark)
+  return title:match("[%.!%?]$") and "" or mark
 end
 
--- « À faire sur le site : Atelier ε–N. » ; on paper the address follows on a line of its own,
--- without its scheme, on a slide the title is the link.
+-- « À faire sur le site : Atelier ε–N, exemple.org/a/epsilon » ; on paper the address follows the
+-- title, without its scheme, on a slide the title is the link.
 local function activity_note(list, printed)
   local out = pandoc.List({ pandoc.Str(S["activity-note"]), pandoc.Space() })
   for i, a in ipairs(list) do
@@ -61,7 +61,7 @@ local function activity_note(list, printed)
     if printed or not address then
       out:extend(title)
       if address then
-        out:extend({ pandoc.Str(full_stop(a.title)), pandoc.LineBreak(),
+        out:extend({ pandoc.Str(after_title(a.title, ",")), pandoc.Space(),
                      latex("\\href{" .. address .. "}{\\nolinkurl{" .. address:gsub("^https?://", "") .. "}}") })
         return out
       end
@@ -69,7 +69,7 @@ local function activity_note(list, printed)
       out:insert(pandoc.Link(title, address, "", is_html and { target = "_blank" } or {}))
     end
   end
-  out:insert(pandoc.Str(full_stop(list[#list].title)))
+  out:insert(pandoc.Str(after_title(list[#list].title, ".")))
   return out
 end
 

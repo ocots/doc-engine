@@ -66,14 +66,14 @@ class TestActivities(unittest.TestCase):
     def test_the_pdf_has_a_footnote_at_the_end_of_the_paragraph_before(self):
         tex = render(self.assembled(), "poly.qmd", "latex")
         self.assertRegex(tex, r"Une phrase avant l'exercice\.\\footnote\{À faire sur le site : "
-                              r"L'atelier \\& co\.\\\\ \\href\{" + URL + r"\}"
+                              r"L'atelier \\& co, \\href\{" + URL + r"\}"
                               r"\{\\nolinkurl\{exemple\.org/cours/activites/atelier\.html\}\}\}")
         self.assertNotIn("On peut essayer", tex)
         self.assertNotIn("activite-corps", tex)
 
-    def test_a_title_that_ends_with_a_question_mark_has_no_full_stop(self):
+    def test_a_title_that_ends_with_a_question_mark_has_no_comma(self):
         root = self.assembled(declared=DECLARED.replace("L’atelier & co", "Jusqu’où ?"))
-        self.assertRegex(render(root, "poly.qmd", "latex"), r"Jusqu'où \?\\\\ \\href")
+        self.assertRegex(render(root, "poly.qmd", "latex"), r"Jusqu'où \? \\href")
 
     def test_two_activities_after_one_paragraph_share_a_footnote(self):
         # regression: two footnotes side by side, whose marks 2 and 3 read as 23
