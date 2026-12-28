@@ -54,7 +54,28 @@ local function beamer_inner(blocks)
   return out
 end
 
+-- The label of the figure that a block of a slide is, if it is one.
+local function figure_of(b)
+  if b.t ~= "Div" then return nil end
+  if b.classes:includes("ocots-slide-brick") and #b.content == 1 then return figure_of(b.content[1]) end
+  local label = brick_of(b)
+  return label and label:match("^fig:") and label or nil
+end
+
+-- The figures alone on their slide, under its title: figures.lua makes them larger.
+local function find_figures_alone(blocks)
+  for i, b in ipairs(blocks) do
+    local label = figure_of(b)
+    local before, after = blocks[i - 1], blocks[i + 1]
+    if label then
+      state.figures_alone[label] = before ~= nil and before.t == "Header"
+        and (after == nil or after.t == "Header" or after.t == "HorizontalRule")
+    end
+  end
+end
+
 local function beamer_blocks(blocks)
+  find_figures_alone(blocks)
   local out = pandoc.List()
   local open = false
   local function close()

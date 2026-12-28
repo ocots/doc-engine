@@ -1388,6 +1388,17 @@ class TestAccueil(unittest.TestCase):
 
 
 class TestGabaritsPdf(unittest.TestCase):
+    def test_one_preamble_for_the_figures(self):
+        # calc was loaded in the PDFs and not for the site: a figure could work in one only
+        engine = Path(__file__).parents[2] / "tools"
+        preamble = (engine / "render/templates/tikz-figures.tex").read_text()
+        self.assertIn("\\usepackage{pgfplots}", preamble)
+        self.assertRegex(preamble, r"\\usetikzlibrary\{[^}]*calc")
+        for file in (*(engine / "render/templates").glob("*.latex"), engine / "tikz2svg.sh"):
+            text = file.read_text()
+            self.assertRegex(text, r"\\input\{[^}]*tikz-figures\.tex\}", file.name)
+            self.assertNotIn("{pgfplots}", text, file.name)
+
     def test_a_table_without_a_caption(self):
         # Pandoc writes \\def\\LTcaptype{none} before it: "LaTeX Error: No counter 'none' defined"
         for template in (Path(__file__).parents[2] / "tools/render/templates").glob("*.latex"):
@@ -1473,6 +1484,19 @@ class TestBeamer(unittest.TestCase):
         self.assertIn("\\begin{slide}{Une section du discours}{Le théorème principal tient}",
                       self.tex)
         self.assertIn("{Une invite\\hfill{\\normalsize\\emphB{Bonus}}}", self.tex)
+
+    def test_a_figure_alone_on_its_slide_is_larger(self):
+        # it had 0.4 of the height, whatever else was on the slide
+        self.assertIn("\\ocotsslidefigure{0.6}{\\input{figures/essai}}", self.tex)
+
+        def change(content):
+            slides = content / "1-chap/chap.slides.qmd"
+            slides.write_text(slides.read_text().replace("### Un segment\n",
+                                                         "### Un segment\n\nUn texte.\n"))
+
+        root = assemble("public", change)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        self.assertIn("\\ocotsslidefigure{0.4}{", render(root, "transparents-16x9.qmd", "latex"))
 
     def test_a_defined_word_stands_out(self):
         self.assertIn("Un \\keyword{objet} est", self.tex)

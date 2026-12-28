@@ -226,6 +226,7 @@ def figures() -> None:
     if not (host.ROOT / "content/figures").exists():
         return
     shared = [host.ROOT / "content/macros.tex", host.ROOT / "tools/tikz2svg.sh", TOKENS,
+              host.ROOT / "tools/render/templates/tikz-figures.tex",
               host.ROOT / "render/ocots-style/latex/ocots-tokens.tex", *host.files_under("data")]
     newest_shared = max(f.stat().st_mtime for f in shared if f.exists())
     out = host.RENDER / "generated"

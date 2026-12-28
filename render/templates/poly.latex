@@ -9,8 +9,7 @@
 \input{reproducible.tex}
 % The table of contents: the whole title is a link, not only the page number.
 \hypersetup{linktoc=all}
-\usepackage{pgfplots}
-\pgfplotsset{compat=1.18}
+\input{tikz-figures.tex}
 \input{macros.tex}
 % The mark of a statement formalised in Lean (the option lean of the view), alone or as a
 % link to its entry in the appendix.
