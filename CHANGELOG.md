@@ -13,6 +13,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ### Fixed
 
+- A formula in a line of text is cut after a relation, as LaTeX does, and no longer before any sign, inside a parenthesis or before a "dt"; a long part also after a + or a −, outside the parentheses. On the site (screens under 1400px, where design-tokens lets it be cut) and on the slides. Script: `render/assets/inline-breaks.js`. For ocourses/controle-optimal.dev#5. Test: `tests/test_inline_breaks.py`.
 - In a French PDF, a TikZ figure that defines a macro before its `tikzpicture` could stop the build ("ill-formatted floating point number") although it worked on the site: babel makes `;`, `:`, `!` and `?` active there. They are ordinary characters in a figure (`\ocotsfigure`, `render/templates/tikz-figures.tex`), so babel no longer adds a space before them in the text of a figure, as on the site. Test: `tests/test_filtre.py`.
 
 ## v0.27.0 — 2026-12-28

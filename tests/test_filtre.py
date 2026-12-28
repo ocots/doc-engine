@@ -1110,6 +1110,7 @@ HEADER
 const settings = globalThis.MathJax || {};
 let typeset;
 globalThis.MathJax = { ...settings, startup: { ...settings.startup,
+  document: { inputJax: [], outputJax: {} },
   defaultReady() { log.push("ready"); this.promise = new Promise((r) => { typeset = r; }); } } };
 (MathJax.startup.ready || MathJax.startup.defaultReady).call(MathJax.startup);
 MathJax.Hub.Config({ tex2jax: {} });
@@ -1142,8 +1143,12 @@ setTimeout(() => {
                 # the slides are laid out again once the formulas are typeset, not before
                 self.assertEqual(r.stdout.split(), ["ready", "typeset", "layout"])
 
+    def test_the_pages_and_the_slides_say_where_a_formula_may_be_cut(self):
+        for page, to in (("chap-un.qmd", "html"), ("slides.qmd", "revealjs")):
+            self.assertIn("chooseBreaks", self.includes(page, to, TestMacros.MACROS), page)
+
     def test_not_in_the_pages_of_the_site(self):
-        self.assertNotIn("MathJax", self.includes("chap-un.qmd", "html", TestMacros.MACROS))
+        self.assertNotIn("MathJax.Hub", self.includes("chap-un.qmd", "html", TestMacros.MACROS))
 
 
 class TestPageDesTransparents(unittest.TestCase):
