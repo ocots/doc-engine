@@ -1498,6 +1498,27 @@ class TestBeamer(unittest.TestCase):
         self.addCleanup(shutil.rmtree, root, ignore_errors=True)
         self.assertIn("\\ocotsslidefigure{0.4}{", render(root, "transparents-16x9.qmd", "latex"))
 
+    def test_what_is_before_the_chapter_makes_no_slide(self):
+        # a comment made an empty slide on the web, a block of LaTeX a white page in the PDF
+        def change(content):
+            slides = content / "1-chap/chap.slides.qmd"
+            slides.write_text("<!-- A note. -->\n\n```{=latex}\n\\newcommand{\\setting}{1}\n```\n\n"
+                              + slides.read_text())
+
+        root = assemble("public", change)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        tex = render(root, "transparents-16x9.qmd", "latex")
+        self.assertIn("\\newcommand{\\setting}{1}", tex)
+        self.assertEqual(tex.count("\\begin{slide}"), self.tex.count("\\begin{slide}"))
+        self.assertLess(tex.index("\\slidechapter"), tex.index("\\begin{slide}"))
+        self.assertNotIn("A note.", render(root, "slides.qmd", "revealjs"))
+
+    def test_the_spaces_of_a_slide(self):
+        # an empty line between the title of a box and its text, and none between two paragraphs
+        template = (Path(__file__).parents[2] / "tools/render/templates/slides.latex").read_text()
+        self.assertIn("\\setlength{\\parskip}{0.4em}", template)
+        self.assertIn("append style={top=0mm}", template)
+
     def test_a_defined_word_stands_out(self):
         self.assertIn("Un \\keyword{objet} est", self.tex)
 

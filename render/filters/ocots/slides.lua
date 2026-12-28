@@ -162,6 +162,10 @@ local function source_slides(blocks)
         title:insert(pandoc.Span({ pandoc.Str(S.bonus) }, { class = "ocots-bonus" }))
       end
       slide(title, { class = b.classes:includes("bonus") and "ocots-bonus-slide" or nil })
+    elseif b.t == "RawBlock" and chapter == "" then
+      -- before the chapter, what shows nothing makes no slide: a comment is left out, and the
+      -- settings of the PDF stay out of its slides (beamer.lua)
+      if is_latex and b.format:match("tex$") then out:insert(b) end
     elseif b.t == "Div" and b.classes:includes("opening") then
       out:insert(pandoc.HorizontalRule())
       out:insert(pandoc.Div(expand_slide(b.content), { class = "ocots-opening" }))
