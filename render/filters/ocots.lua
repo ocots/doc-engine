@@ -239,6 +239,7 @@ local function Pandoc(doc)
     doc = doc:walk({ Inlines = guillemets })
   end
   if is_html and state.view == "slides" then mathjax_hub_for_slides() end
+  if is_html then macros.inline_breaks() end
   if is_html and meta["ocots-macros"] then
     local text = macros_text(pandoc.utils.stringify(meta["ocots-macros"]))
     if text and state.view == "slides" then

@@ -1,5 +1,5 @@
 -- The shared macros of the course (content/macros.tex), in each format: expanded in the
--- notebooks, given to MathJax in the pages and the slides.
+-- notebooks, given to MathJax in the pages and the slides; and what MathJax is told besides.
 --
 -- The KaTeX of VS Code and of JupyterLab renders each cell alone, and a cell of \newcommand does
 -- not reach the others. A notebook has thus no macro of its own: \abs{x} is written out.
@@ -105,7 +105,19 @@ local function macros_before_slides(text)
     '<div class="ocots-macros" style="display:none">\\[' .. escaped .. '\\]</div>')
 end
 
+-- Where MathJax may cut an inline formula (render/assets/inline-breaks.js). In the slides, after
+-- the settings of mathjax_hub_for_slides, which this script completes.
+local function inline_breaks()
+  -- beside this module, not PANDOC_SCRIPT_FILE: Quarto runs the filter from a script of its own
+  local here = debug.getinfo(1, "S").source:match("^@(.*)/") or "."
+  local f = assert(io.open(here .. "/../../assets/inline-breaks.js", "r"))
+  local script = f:read("a")
+  f:close()
+  quarto.doc.include_text("in-header", "<script>\n" .. script .. "</script>")
+end
+
 return {
+  inline_breaks = inline_breaks,
   read_macros = read_macros,
   expand_macros = expand_macros,
   macros_text = macros_text,
