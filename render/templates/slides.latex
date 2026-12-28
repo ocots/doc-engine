@@ -20,6 +20,14 @@
     \resizebox{\linewidth}{!}{\usebox{\ocotsfigurebox}}%
   \else\usebox{\ocotsfigurebox}\fi}
 
+% The spaces of a slide: some between two paragraphs, less between the title of a box and its text.
+\makeatletter
+\apptocmd{\ocots@slidetitle@}{\setlength{\parskip}{0.4em}}{}{%
+  \PackageWarning{doc-engine}{the paragraphs of the slides touch each other}}
+\@for\ocots@family:=theorem,definition,proposition,corollary,conjecture\do{%
+  \tcbset{ocots@box@\ocots@family/.append style={top=0mm}}}
+\makeatother
+
 % What the LaTeX produced by pandoc assumes.
 \usepackage{longtable,booktabs,array,calc}
 \newcounter{none}% a table without a caption counts on it

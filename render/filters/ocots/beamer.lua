@@ -116,6 +116,8 @@ local function beamer_blocks(blocks)
       end
       out:insert(latexb("\\begin{slide}{" .. crumb .. "}{" .. inlines_to_latex(title) .. "}"))
       open = true
+    elseif not open and b.t == "RawBlock" then
+      out:insert(b)  -- before the chapter: a setting, not a slide
     else
       if not open then  -- content before any slide: a slide without title
         out:insert(latexb("\\begin{slide}"))
