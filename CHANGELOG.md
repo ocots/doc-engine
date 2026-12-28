@@ -10,13 +10,13 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 - **Visible change**: in the PDFs, slides included, a word marked where it is defined (`[word]{.idxdef}`) stands out, in bold and in the colour of the template (`\keyword`). It already did on the site. For ocourses/controle-optimal.dev#5. Test: `tests/test_filtre.py`.
 - **Visible change**: in the PDF of the slides, a figure alone on its slide takes 60 % of the height instead of 40 %, and never more than the width. A figure with text around it keeps 40 %. For ocourses/controle-optimal.dev#5. Test: `tests/test_filtre.py`.
-
 - **Visible change**: in the PDF of the slides, there is some space between two paragraphs, and less between the title of a box and its text. For ocourses/controle-optimal.dev#5. Test: `tests/test_filtre.py`.
+- The example uses design-tokens v0.30.0 instead of v0.29.1.
 
 ### Fixed
 
 - Two interactive figures of a page that import the same name, as `colours`, stopped each other ("defined more than once"): the name is now imported once. Two different things under one name are refused, with a message. Test: `assembler/tests/test_figures.py`.
-- "Next", at the foot of the last page of the course, no longer leads to the PDF, nor "Previous", from the notations, to the slides. It needs the next version of design-tokens, which hides a second rule in the menu. Test: `tests/test_filtre.py`.
+- "Next", at the foot of the last page of the course, no longer leads to the PDF, nor "Previous", from the notations, to the slides. It needs design-tokens v0.30.0 or later, which hides a second rule in the menu. Test: `tests/test_filtre.py`.
 - The note of an activity has no full stop after a title that ends with a question mark. Test: `tests/test_activites.py`.
 - A comment before the chapter, in a slides file, made an empty slide on the web, and a block of LaTeX a white page in the PDF. Test: `tests/test_filtre.py`.
 - A TikZ figure has the same libraries in the PDFs and on the site (`render/templates/tikz-figures.tex`): with `calc`, it worked in the PDFs only. Test: `tests/test_filtre.py`.
