@@ -692,7 +692,7 @@ def _stem(page: str) -> str:
     return page.removesuffix(".html")
 
 
-# Quarto draws it as a rule in the menu, which design-tokens hides (it has its own)
+# Quarto draws it as a rule in the menu, which design-tokens hides (v0.30.0 and later)
 SEPARATOR = ['      - text: "---"']
 
 
