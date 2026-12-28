@@ -155,7 +155,7 @@ STRINGS = {
         "activities-intro": "Le cours se lit sans elles. Elles servent à manipuler une définition, à se mettre au défi, à vérifier qu’on a compris.",
         "activity-note": "À faire sur le site :", "activity-manipulate": "Manipuler", "activity-play": "Jouer", "activity-quiz": "Se tester",
         "notations": "Notations",
-        "notations-intro": "Les notations ci-dessous sont fixées pour tout le polycopié : un même objet garde le même nom dans tout le texte.",
+        "notations-intro": "Les notations ci-dessous sont fixées pour tout le cours : un même objet garde le même nom dans tout le texte.",
         "untranslated-part": "Pas encore traduit : cette partie est donnée dans sa langue "
                              "d'origine.",
         "untranslated": "Cette page n'est pas encore traduite : elle est donnée dans sa langue "

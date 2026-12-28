@@ -4,6 +4,17 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Changed
+
+- **Visible change**: in the PDF, the address of an activity follows its title in the footnote instead of starting a new line. For ocourses/controle-optimal.dev#5. Test: `tests/test_activites.py`.
+- The page of notations in French says "tout le cours" and no longer "tout le polycopié": it is also a page of the site.
+
+### Fixed
+
+- In a French PDF, a TikZ figure that defines a macro before its `tikzpicture` could stop the build ("ill-formatted floating point number") although it worked on the site: babel makes `;`, `:`, `!` and `?` active there. They are ordinary characters in a figure (`\ocotsfigure`, `render/templates/tikz-figures.tex`), so babel no longer adds a space before them in the text of a figure, as on the site. Test: `tests/test_filtre.py`.
+
 ## v0.27.0 — 2026-12-28
 
 ### Changed

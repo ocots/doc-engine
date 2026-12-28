@@ -1401,6 +1401,25 @@ class TestGabaritsPdf(unittest.TestCase):
             self.assertRegex(text, r"\\input\{[^}]*tikz-figures\.tex\}", file.name)
             self.assertNotIn("{pgfplots}", text, file.name)
 
+    @unittest.skipUnless(shutil.which("pdflatex"), "pdflatex is not installed")
+    def test_a_macro_of_a_figure_ends_with_an_ordinary_semicolon(self):
+        # in French, babel makes ; an active character: \\addplot did not find the end of its
+        # expression in a macro written before the tikzpicture ("ill-formatted floating point
+        # number"), and the figure worked on the site only
+        engine = Path(__file__).parents[2] / "tools"
+        figure = (r"\def\curve#1{\addplot[domain=0:1, samples=#1+1]{min(round(x*#1), #1 - 1)};}"
+                  "\n\\begin{tikzpicture}\\begin{axis}\\curve{3}\\end{axis}\\end{tikzpicture}\n")
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "figures").mkdir()
+            (Path(d) / "figures/essai.tex").write_text(figure)
+            (Path(d) / "t.tex").write_text(
+                "\\documentclass{article}\n\\usepackage[french]{babel}\n\\input{"
+                + str(engine / "render/templates/tikz-figures.tex")
+                + "}\n\\begin{document}\n\\ocotsfigure{essai}\n\\end{document}\n")
+            r = subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "t.tex"],
+                               cwd=d, capture_output=True, check=False)
+            self.assertEqual(r.returncode, 0, r.stdout.decode("latin-1")[-1500:])
+
     def test_a_table_without_a_caption(self):
         # Pandoc writes \\def\\LTcaptype{none} before it: "LaTeX Error: No counter 'none' defined"
         for template in (Path(__file__).parents[2] / "tools/render/templates").glob("*.latex"):
@@ -1489,7 +1508,7 @@ class TestBeamer(unittest.TestCase):
 
     def test_a_figure_alone_on_its_slide_is_larger(self):
         # it had 0.4 of the height, whatever else was on the slide
-        self.assertIn("\\ocotsslidefigure{0.6}{\\input{figures/essai}}", self.tex)
+        self.assertIn("\\ocotsslidefigure{0.6}{\\ocotsfigure{essai}}", self.tex)
 
         def change(content):
             slides = content / "1-chap/chap.slides.qmd"
