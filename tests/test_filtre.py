@@ -158,7 +158,7 @@ class TestPoly(unittest.TestCase):
 
     def test_l_index_des_notions(self):
         # #74 : une définition marquée indexe sa page en gras ; l'index termine le poly
-        self.assertIn("\\index{Objet|textbf}objet", self.tex)
+        self.assertIn("\\index{Objet|textbf}\\keyword{objet}", self.tex)
         self.assertIn("\\backmatter\n\n\\printindex", self.tex)
         self.assertNotIn("\\idxdef", self.tex)
         self.assertLess(self.tex.index("\\index{Objet|textbf}"),
@@ -1388,6 +1388,11 @@ class TestAccueil(unittest.TestCase):
 
 
 class TestGabaritsPdf(unittest.TestCase):
+    def test_a_table_without_a_caption(self):
+        # Pandoc writes \\def\\LTcaptype{none} before it: "LaTeX Error: No counter 'none' defined"
+        for template in (Path(__file__).parents[2] / "tools/render/templates").glob("*.latex"):
+            self.assertIn("\\newcounter{none}", template.read_text(), template.name)
+
     def test_the_date_is_the_year_of_the_course_or_nothing(self):
         # never the day of the compilation: \\date{} is what stops LaTeX from printing it
         for template in (Path(__file__).parents[2] / "tools/render/templates").glob("*.latex"):
@@ -1468,6 +1473,9 @@ class TestBeamer(unittest.TestCase):
         self.assertIn("\\begin{slide}{Une section du discours}{Le théorème principal tient}",
                       self.tex)
         self.assertIn("{Une invite\\hfill{\\normalsize\\emphB{Bonus}}}", self.tex)
+
+    def test_a_defined_word_stands_out(self):
+        self.assertIn("Un \\keyword{objet} est", self.tex)
 
     def test_l_index_n_est_pas_compose_dans_les_transparents(self):
         self.assertNotIn("\\index{Objet", self.tex)

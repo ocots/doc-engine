@@ -32,12 +32,20 @@ def aux_numbers(path: Path) -> dict[str, str]:
     return numbers
 
 
+def latex_label(label: str) -> str:
+    """The label of a heading as Pandoc writes it in the LaTeX: é is uxe9 there."""
+    return "".join(c if c.isascii() else f"ux{ord(c):x}" for c in label)
+
+
 def main(argv) -> int:
     if len(argv) < 3:
         print(__doc__, file=sys.stderr)
         return 2
     aux = aux_numbers(Path(argv[1]))
     numbering = json.loads(Path(argv[2]).read_text())
+    for label in numbering["entries"]:
+        if latex_label(label) in aux:
+            aux.setdefault(label, aux[latex_label(label)])
     entries = numbering["entries"]
     errors = []
     checked = 0

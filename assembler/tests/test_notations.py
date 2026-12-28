@@ -92,6 +92,15 @@ class TestLatex(unittest.TestCase):
         self.assertIn("\\notamesure{(u_n)_{n \\in \\N}}", out)
         self.assertNotIn("\\settowidth{\\notagauche}{$", out)
 
+    def test_the_layout_of_its_tables_stays_on_the_page(self):
+        # \LTleft and the others moved every table of the PDF to the right
+        out = latex(load(write(self, VALID), "fr"), "Notations")
+        group = out[out.index("\\begingroup"):out.index("\\endgroup")]
+        for setting in ("\\LTleft", "\\LTright", "\\LTpre", "\\LTpost", "\\arraystretch"):
+            self.assertEqual(out.count(setting), group.count(setting), setting)
+            self.assertIn(setting, group)
+        self.assertEqual(out.count("\\begin{longtable}"), group.count("\\begin{longtable}"))
+
 
 if __name__ == "__main__":
     unittest.main()

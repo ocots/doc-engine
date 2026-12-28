@@ -4,6 +4,20 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Changed
+
+- **Visible change**: in the PDFs, slides included, a word marked where it is defined (`[word]{.idxdef}`) stands out, in bold and in the colour of the template (`\keyword`). It already did on the site. For ocourses/controle-optimal.dev#5. Test: `tests/test_filtre.py`.
+
+### Fixed
+
+- A table without a caption stopped the PDFs: `No counter 'none' defined`. Test: `tests/test_filtre.py`.
+- The page of notations moved every table of the PDF to the right and changed its spacing. Test: `assembler/tests/test_notations.py`.
+- A heading with an accent and no label of its own was "not in the PDF" for the check of the numbers. Test: `tests/test_check_numbering.py`.
+
+---
+
 ## v0.26.1 — 2026-12-27
 
 ### Fixed
