@@ -103,6 +103,8 @@ def latex(entries: list[dict], title: str, intro: str = "") -> str:
     lines += [
         "\\newcolumntype{N}{@{}>{$}p{\\notagauche}<{$}@{\\hspace{2em}}"
         ">{\\raggedright\\arraybackslash}p{\\dimexpr\\linewidth-\\parindent-\\notagauche-2em\\relax}@{}}",
+        "% in a group: the tables of the rest of the PDF keep their own layout",
+        "\\begingroup",
         "\\renewcommand{\\arraystretch}{1.1}",
         "\\setlength{\\LTleft}{\\parindent}\\setlength{\\LTright}{0pt plus 1fill}",
         "\\setlength{\\LTpre}{0.4\\baselineskip}\\setlength{\\LTpost}{0.8\\baselineskip}",
@@ -115,6 +117,7 @@ def latex(entries: list[dict], title: str, intro: str = "") -> str:
         lines += [f"\\paragraph*{{{escape_text(group)}.}}", "\\begin{longtable}{N}"]
         lines += [f"\\notarow{{{row['symbol']}}}{{{latex_text(row['description'])}}}" for row in rows]
         lines += ["\\end{longtable}", ""]
+    lines += ["\\endgroup", ""]
     return "\n".join(lines)
 
 

@@ -19,6 +19,7 @@
 
 % What the LaTeX produced by pandoc assumes.
 \usepackage{longtable,booktabs,array,calc}
+\newcounter{none}% a table without a caption counts on it
 \providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
 \makeatletter
 \newcommand*\pandocbounded[1]{#1}

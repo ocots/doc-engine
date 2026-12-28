@@ -112,11 +112,17 @@ local function Span(span)
     return nil
   end
   if is_latex then
-    if not state.in_poly then return span.content end  -- a tutorial or the slides: no index
+    -- a word where it is defined stands out, as on the site (\\keyword, of the template)
+    local word = pandoc.List(span.content)
+    if def then
+      word:insert(1, latex("\\keyword{"))
+      word:insert(latex("}"))
+    end
+    if not state.in_poly then return word end  -- a tutorial or the slides: no index
     local entry = span.attributes["entry"] or escape_index_entry(pandoc.utils.stringify(span.content))
     state.index_used = true
     local out = pandoc.List({ latex("\\index{" .. entry .. (def and "|textbf" or "") .. "}") })
-    out:extend(span.content)
+    out:extend(word)
     return out
   end
   if not def and span.identifier == "" then return span.content end

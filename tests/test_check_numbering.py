@@ -21,11 +21,11 @@ FILES = [{"file": "c.qmd", "kind": "section", "slides": "c.slides.qmd",
           "slides-bricks": ["thm:a", "fig:c", "p:d"]}]
 
 
-def run(aux: str, *files: str) -> subprocess.CompletedProcess:
+def run(aux: str, *files: str, entries: dict = ENTRIES) -> subprocess.CompletedProcess:
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "doc.aux").write_text(aux)
         (Path(tmp) / "numbering.json").write_text(
-            json.dumps({"entries": ENTRIES, "files": FILES}))
+            json.dumps({"entries": entries, "files": FILES}))
         return subprocess.run([sys.executable, str(SCRIPT), "doc.aux", "numbering.json", *files],
                               cwd=tmp, capture_output=True, text=True, check=False)
 
@@ -48,6 +48,16 @@ class TestTransparents(unittest.TestCase):
 
 
 class TestPoly(unittest.TestCase):
+    def test_an_accented_label(self):
+        # the heading « Organisation du polycopié » without a label of its own: Pandoc writes é as
+        # uxe9 in the .aux, and it was "not in the PDF"
+        entries = ENTRIES | {"polycopié": {"kind": "section", "counter": "section", "number": "1.6",
+                                           "file": "d.qmd"}}
+        r = run("\\newlabel{polycopiuxe9}{{1.6}{3}}\n", "d.qmd", entries=entries)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        r = run("\\newlabel{polycopiuxe9}{{1.7}{3}}\n", "d.qmd", entries=entries)
+        self.assertIn("polycopié: PDF 1.7, assembler 1.6", r.stderr)
+
     def test_tout_le_chapitre(self):
         r = run("\\newlabel{thm:a}{{1.1.2}{3}}\n\\newlabel{fig:c}{{1.1}{4}}\n", "c.qmd")
         self.assertEqual(r.returncode, 1)  # rem:b manque : le poly a tout le chapitre
