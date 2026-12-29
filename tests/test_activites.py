@@ -65,7 +65,7 @@ class TestActivities(unittest.TestCase):
 
     def test_the_pdf_has_a_footnote_at_the_end_of_the_paragraph_before(self):
         tex = render(self.assembled(), "poly.qmd", "latex")
-        self.assertRegex(tex, r"Une phrase avant l'exercice\.\\footnote\{À faire sur le site : "
+        self.assertRegex(tex, r"Une phrase avant l'exercice\.\\footnote\{Sur le site : "
                               r"L'atelier \\& co, \\href\{" + URL + r"\}"
                               r"\{\\nolinkurl\{exemple\.org/cours/activites/atelier\.html\}\}\}")
         self.assertNotIn("On peut essayer", tex)
@@ -104,7 +104,7 @@ class TestActivities(unittest.TestCase):
         # just after a heading, there is no paragraph to carry the note
         tex = render(self.assembled(before="Une phrase avant la définition."), "poly.qmd", "latex")
         self.assertNotIn("\\footnote", tex)
-        self.assertRegex(tex, r"À faire sur le site : L'atelier")
+        self.assertRegex(tex, r"Sur le site : L'atelier")
 
     def test_without_a_published_site_the_note_has_no_address(self):
         root = self.assembled(site=False)

@@ -4,6 +4,12 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Changed
+
+- **Visible change**: in French, the note of an activity, in the PDF and on the slides, starts with « Sur le site : » instead of « À faire sur le site : ». Shorter, it stays more often on one line with its address, and it says the same as the English one, "On the site:". For ocourses/controle-optimal.dev#8. Test: `tests/test_activites.py`.
+
 ## v0.31.0 — 2026-12-29
 
 ### Added
