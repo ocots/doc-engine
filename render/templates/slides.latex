@@ -12,10 +12,17 @@
 % the figures numbered as in the poly (a book): chapter.figure
 \renewcommand\thefigure{\thechapter.\arabic{figure}}
 
-% A figure at a part of the height of the slide, and never wider than the text.
+% A figure at a part of the height of the slide, and never wider than the text. In a varwidth, it
+% starts between two paragraphs, as in the poly: the ends of the lines of what it computes before
+% its tikzpicture are no spaces, which would push the drawing out of the slide. The varwidth has no
+% limit, for a wide figure; the lengths that a figure reads stay those of the slide.
+\usepackage{varwidth}
 \newsavebox{\ocotsfigurebox}
 \newcommand{\ocotsslidefigure}[2]{%
-  \sbox{\ocotsfigurebox}{\resizebox{!}{#1\textheight}{#2}}%
+  \edef\ocotsslidewidths{\linewidth=\the\linewidth\columnwidth=\the\columnwidth
+    \textwidth=\the\textwidth\relax}%
+  \sbox{\ocotsfigurebox}{\resizebox{!}{#1\textheight}{%
+    \begin{varwidth}[b]{\maxdimen}\ocotsslidewidths\setlength{\parindent}{0pt}#2\end{varwidth}}}%
   \ifdim\wd\ocotsfigurebox>\linewidth
     \resizebox{\linewidth}{!}{\usebox{\ocotsfigurebox}}%
   \else\usebox{\ocotsfigurebox}\fi}

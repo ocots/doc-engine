@@ -4,6 +4,12 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- Slides in PDF: a figure that computes its data in a loop before its `tikzpicture` is in its place. The end of each line of the loop was a space, which pushed the figure to the right, out of the slide, without a message. For ocourses/controle-optimal.dev#6. Test: `tests/test_filtre.py`.
+
 ## v0.30.0 — 2026-12-29
 
 ### Added

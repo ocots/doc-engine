@@ -1803,6 +1803,32 @@ class TestBeamer(unittest.TestCase):
         self.assertIn("\\setlength{\\parskip}{0.4em}", template)
         self.assertIn("append style={top=0mm}", template)
 
+    @unittest.skipUnless(shutil.which("pdflatex"), "pdflatex is not installed")
+    def test_a_computation_before_a_drawing_does_not_move_it(self):
+        # regression: each end of line of the loop was a space, and the figure left the slide
+        template = (Path(__file__).parents[2] / "tools/render/templates/slides.latex").read_text()
+        command = re.search(r"\\usepackage\{varwidth\}.*?\\fi\}\n", template, re.DOTALL).group(0)
+        draw = "\\begin{tikzpicture}\\draw (0,0) rectangle (4,2);\\end{tikzpicture}\n"
+        # wider than the slide, then a width that the figure reads: neither changes
+        wide = draw.replace("(4,2)", "(30,1)")
+        relative = draw.replace("(4,2)", "(\\linewidth,1)")
+        loop = "\\foreach \\i in {1,...,40} {\n  \\pgfmathsetmacro{\\x}{\\i}\n}\n"
+        text = "".join(f"\\ocotsslidefigure{{0.4}}{{{f}}}\\typeout{{WIDTH \\the\\wd\\ocotsfigurebox}}\n"
+                       for f in (draw, loop + draw, wide, relative))
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "t.tex").write_text(
+                "\\documentclass{article}\\usepackage{tikz}\n" + command
+                + "\\begin{document}\n" + text + "\\end{document}\n")
+            r = subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "t.tex"],
+                               cwd=tmp, capture_output=True, text=True, check=False)
+        self.assertEqual(r.returncode, 0, r.stdout[-1000:])
+        plain, computed, wide, relative = (
+            float(w) for w in re.findall(r"^WIDTH (.*)pt$", r.stdout, re.MULTILINE))
+        self.assertEqual(computed, plain)
+        height, line = 0.4 * 550, 345  # those of the class article, in points
+        self.assertAlmostEqual(wide / height, 30, delta=0.5)
+        self.assertAlmostEqual(relative / height, line / 28.45, delta=0.2)
+
     def test_a_defined_word_stands_out(self):
         self.assertIn("Un \\keyword{objet} est", self.tex)
 
