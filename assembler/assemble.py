@@ -225,6 +225,7 @@ def main(argv=None) -> int:
     if args.edition == "dev":  # the rules of the writing conventions, for the review build
         from assembler.conventions import check as conventions
         warnings += conventions(tree)
+        warnings += activities.not_placed(games, tree)
     if meta["language"] == meta["original-language"]:
         warnings += untranslated(tree, meta, root)
     if args.edition == "dev":  # the public edition may leave out the figures of drafts

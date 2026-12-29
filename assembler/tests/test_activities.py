@@ -5,7 +5,15 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace as Obj
 
-from assembler.activities import ActivityError, load, markdown, numbering, redirects, unknown
+from assembler.activities import (
+    ActivityError,
+    load,
+    markdown,
+    not_placed,
+    numbering,
+    redirects,
+    unknown,
+)
 from assembler.lang import words
 
 ONE = '''
@@ -129,6 +137,13 @@ class TestActivities(unittest.TestCase):
         ]:
             with self.subTest(bad), self.assertRaisesRegex(ActivityError, message):
                 load(self.course(bad), "fr")
+
+    def test_one_that_no_chapter_places_is_warned_of(self):
+        activities = load(self.course(TWO), "fr")
+        warnings = not_placed(activities, Obj(activities={"game": "1.qmd"}))
+        self.assertEqual(len(warnings), 1)
+        self.assertIn('activity lab: placed in no chapter', warnings[0])
+        self.assertIn('::: {activity="lab"}', warnings[0])
 
     def test_unknown_statement(self):
         activities = load(self.course(ONE.replace("def:b", "def:zzz")), "fr")

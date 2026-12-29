@@ -116,6 +116,13 @@ def placed(root: Path, tree) -> list[str]:
             for name, file in tree.activities.items() if name not in names]
 
 
+def not_placed(activities: list[dict], tree) -> list[str]:
+    """A warning for each activity that no chapter places: a reader of the text does not meet it."""
+    return [f"content/activities.toml: activity {a['name']}: placed in no chapter, only on the page "
+            f"\"Activities\"; in the text where it helps: ::: {{activity=\"{a['name']}\"}}, with a "
+            "sentence" for a in activities if a["name"] not in tree.activities]
+
+
 def numbering(activities: list[dict], tree, meta: dict) -> list[dict]:
     """What the filter reads (docs/numbering.md). The address is for the PDF: only a course
     with a published site has one."""
