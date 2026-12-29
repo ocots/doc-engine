@@ -53,6 +53,7 @@ modules of ocots/, one per subject:
   quiz.lua        the questions                activities.lua  the activities
   render.lua      what a view shows of a div   titles.lua      titles, and what scripts read
   appendix.lua    the appendices of a PDF      slides.lua, beamer.lua   the slides
+  tables.lua      the tables of the slides in PDF
 ]]
 
 -- Quarto and pandoc look for ocots/<module>.lua beside this file.
@@ -69,6 +70,7 @@ local titles = require("ocots.titles")
 local appendix = require("ocots.appendix")
 local slides = require("ocots.slides")
 local beamer = require("ocots.beamer")
+local tables = require("ocots.tables")
 local activities = require("ocots.activities")
 
 local is_latex, is_html, is_ipynb = state.is_latex, state.is_html, state.is_ipynb
@@ -237,6 +239,8 @@ local function Pandoc(doc)
     doc.blocks = blocks
     -- last: a text read before (an index entry) has the spaces of the source
     doc = doc:walk({ Inlines = guillemets })
+    -- after it: a table without a header becomes LaTeX
+    if state.view == "slides" then doc = doc:walk({ Table = tables.slide_table }) end
   end
   if is_html and state.view == "slides" then mathjax_hub_for_slides() end
   if is_html then macros.inline_breaks() end
