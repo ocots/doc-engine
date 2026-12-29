@@ -156,6 +156,7 @@ class Entry:
     value: int | None
     page: str
     file: str
+    title: str | None = None  # for a subsection: what a reference on the site says
 
 
 @dataclass

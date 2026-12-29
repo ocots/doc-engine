@@ -8,6 +8,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ### Added
 
+- A reference to a title of level 3 that has a label, `### The price {#sec:price}`: `@sec:price` is "Section 1.1.2" in the PDFs, and "Section “The price”" on the site and on the web slides, which do not number it. It was an unknown reference. `numbering.json` has the kind `subsection`, and its field `title`. For ocourses/controle-optimal.dev#6. Tests: `tests/test_filtre.py`, `tests/test_contrat.py`.
 - `./build pdf poly` builds only this PDF, or the ones named: `td-1-enonce`, `transparents` for the slides in both formats. The PDFs already built stay. Without a name, every PDF, as before. For ocourses/controle-optimal.dev#6. Tests: `tests/test_build.py`.
 
 ### Fixed

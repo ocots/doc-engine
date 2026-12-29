@@ -166,7 +166,7 @@ $$
 The terms of @eq:inverse decrease.
 ```
 
-- **A reference** is `@` and the label: `@thm:monotone`, `@eq:inverse`, `@sec:convergence`. The engine writes the name and the number. A reference to a label that does not exist is an error.
+- **A reference** is `@` and the label: `@thm:monotone`, `@eq:inverse`, `@sec:convergence`. The engine writes the name and the number. A title of level 3 may have a label too, `### The price {#sec:price}`: a reference gives its number in the PDFs, and its title on the site, which does not number it. A reference to a label that does not exist is an error.
 - **A formula** is between two `$`, with no space just inside them. A dollar sign in the text is written `\$`.
 - **An equation** has a number only when it has a `\label{eq:...}`.
 - **A citation** is `[@key]`, with the key of an entry of `content/references.bib`. A key has no colon.

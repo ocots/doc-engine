@@ -3,7 +3,7 @@
 local state = require("ocots.state")
 local helpers = require("ocots.helpers")
 
-local is_latex, is_ipynb = state.is_latex, state.is_ipynb
+local is_latex, is_html, is_ipynb = state.is_latex, state.is_html, state.is_ipynb
 local latexb, html, concat = helpers.latexb, helpers.html, helpers.concat
 local inlines_to_latex, impose = helpers.inlines_to_latex, helpers.impose
 
@@ -48,6 +48,7 @@ local function Header(h)
     return { impose(r), h, latexb("\\minitoc") }
   end
   if is_latex then return { impose(r), h } end
+  if r.kind == "subsection" and is_html then return nil end  -- no number there
   if is_ipynb then
     h.content = concat({ pandoc.Str(r.number), pandoc.Space() }, h.content)
     h.classes:insert("unnumbered")

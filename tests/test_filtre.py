@@ -917,6 +917,42 @@ class TestRessources(unittest.TestCase):
                          r"\\ref\*\{thm:principal\}\}\s\{\[\}\\citeproc\{ref-a\}\{1\}")
 
 
+class TestSubsections(unittest.TestCase):
+    """A reference to a title of level 3."""
+
+    @classmethod
+    def setUpClass(cls):
+        def change(content):
+            path = content / "1-chap/chap.qmd"
+            path.write_text(path.read_text()
+                            + "\n### Une première\n\nUn texte.\n"
+                            + "\n### À part {.unnumbered}\n\nUn texte.\n"
+                            + "\n### Le prix de $x^2$ {#sec:prix}\n\nUn texte, voir la @sec:prix.\n")
+            slides = content / "1-chap/chap.slides.qmd"
+            slides.write_text(slides.read_text() + "\n### Un renvoi\n\nVoir la @sec:prix.\n")
+        cls.root = assemble("public", change)
+        cls.addClassCleanup(shutil.rmtree, cls.root, ignore_errors=True)
+
+    def test_the_pdf_gives_its_number(self):
+        entry = json.loads((assembly_dir(self.root) / "numbering.json").read_text())["entries"]["sec:prix"]
+        self.assertEqual(entry["number"], "1.1.2")  # the title without a label counts
+        tex = render(self.root, "poly.qmd", "latex")
+        self.assertIn("\\hyperref[sec:prix]{Section~\\ref*{sec:prix}}", tex)
+        self.assertIn("\\setcounter{subsection}{1}", tex)
+
+    def test_the_site_gives_its_title(self):
+        page = render(self.root, "chap-un.qmd", "html").replace("\n", " ")
+        self.assertRegex(page, r'<a href="#sec:prix"[^>]*>Section\u00a0«\u00a0Le prix de '
+                               r'<span class="math inline">[^»]*</span>\u00a0»</a>')
+        self.assertNotIn("1.1.2</span> Le prix", page)
+
+    def test_the_slides(self):
+        self.assertRegex(render(self.root, "slides.qmd", "revealjs").replace("\n", " "),
+                         r'<a href="chap-un.html#sec:prix"[^>]*>Section\u00a0«\u00a0Le prix de ')
+        self.assertIn("Voir la Section 1.1.2",
+                      render(self.root, "transparents-16x9.qmd", "latex").replace("\u00a0", " "))
+
+
 class TestTransparents(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
