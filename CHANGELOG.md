@@ -4,6 +4,12 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- `./build clean` removed `render/transparents.scss`, a versioned style sheet of a repository: its name matched the generated documents, and the next build of the slides failed. No `.scss` is removed. For ocourses/controle-optimal.dev#11. Test: `tests/test_build.py`.
+
 ## v0.33.0 — 2026-12-29
 
 ### Added

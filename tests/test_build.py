@@ -940,6 +940,25 @@ class TestChosenPdfs(unittest.TestCase):
             self.assertEqual((root / "pdf/complements.pdf").read_text(), "old")
 
 
+class TestClean(unittest.TestCase):
+    def test_the_generated_files_only(self):
+        """A style sheet of the repository may bear the name of a generated document."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / "render").mkdir()
+            styles = ["transparents.scss", "poly.scss"]
+            generated = ["transparents-16x9.tex", "poly.aux", "chap-one.qmd"]
+            for name in styles + generated:
+                (root / "render" / name).write_text("x")
+            with (mock.patch.object(host, "ROOT", root),
+                  mock.patch.object(host, "RENDER", root / "render"),
+                  mock.patch.object(host, "OUT", root / "out"),
+                  mock.patch.object(server, "stop", lambda: None),
+                  contextlib.redirect_stdout(io.StringIO())):
+                build.clean()
+            self.assertEqual(sorted(p.name for p in (root / "render").iterdir()), sorted(styles))
+
+
 class TestSourceOf(unittest.TestCase):
     LINES = ["/-- Un énoncé. -/", "theorem a (n : Nat) :", "    n = n := by", "  rfl", ""]
 
