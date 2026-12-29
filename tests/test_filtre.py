@@ -61,9 +61,9 @@ def assembly_dir(root: Path) -> Path:
     return found[0]
 
 
-def render(root: Path, page: str, to: str, *meta: str) -> str:
+def render(root: Path, page: str, to: str, *meta: str, options: tuple[str, ...] = ()) -> str:
     """Une page générée, ses inclusions faites, rendue par pandoc avec le filtre ; `meta` :
-    des métadonnées de plus (« clé=valeur »). Ce que le filtre ajoute par
+    des métadonnées de plus (« clé=valeur ») ; `options` : des options de pandoc. Ce que le filtre ajoute par
     quarto.doc.include_text est écrit dans root/includes.txt."""
     render_dir = root / "render"
     text = INCLUDE.sub(lambda m: (render_dir / m.group(1)).read_text(),
@@ -73,7 +73,7 @@ def render(root: Path, page: str, to: str, *meta: str) -> str:
     if not match:
         raise RuntimeError("ocots-assembly manque dans _quarto-generated.yml")
     assembly = json.loads(match.group(1))
-    r = subprocess.run([*quarto.pandoc(), "-f", "markdown", "-t", to,
+    r = subprocess.run([*quarto.pandoc(), "-f", "markdown", "-t", to, *options,
                         "-M", f"ocots-assembly={assembly}",
                         *[a for m in meta for a in ("-M", m)],
                         "--lua-filter", str(FAKE_QUARTO)],
@@ -1529,6 +1529,38 @@ class TestBeamer(unittest.TestCase):
         root = assemble("public", change)
         self.addCleanup(shutil.rmtree, root, ignore_errors=True)
         self.assertIn("\\ocotsslidefigure{0.4}{", render(root, "transparents-16x9.qmd", "latex"))
+
+    def with_table(self, table):
+        """The PDF of the slides, with this table on a slide."""
+        def change(content):
+            slides = content / "1-chap/chap.slides.qmd"
+            slides.write_text(slides.read_text().replace(
+                "### Un segment\n", "### Un tableau\n\n" + table + "\n\n### Un segment\n"))
+
+        root = assemble("public", change)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        # a whole document, as Quarto asks for: the table must not bring the template with it
+        tex = render(root, "transparents-16x9.qmd", "latex", options=("--standalone",))
+        self.assertEqual(tex.count("\\begin{document}"), 1)
+        return tex[tex.index("\\begin{longtable}"):tex.index("\\end{longtable}")]
+
+    def test_a_narrow_table_has_the_width_of_its_text(self):
+        # a line of the source over 72 characters gave it the whole width
+        dashes = "|:" + "-" * 40 + "|:" + "-" * 40 + "|\n"
+        table = self.with_table("| nom | valeur |\n" + dashes + "| $u$ | le contrôle |")
+        self.assertIn("\\begin{longtable}[]{@{}ll@{}}", table)
+        self.assertIn("\\toprule", table)
+        self.assertIn("\\midrule", table)
+
+    def test_a_wide_table_still_folds_its_text(self):
+        table = self.with_table(f"| a | b |\n|:--|:--|\n| {'mot ' * 12}| {'mot ' * 12}|")
+        self.assertIn("\\linewidth", table)
+        self.assertIn("\\toprule", table)
+
+    def test_a_table_without_a_header_has_no_rule(self):
+        table = self.with_table("|   |   |\n|:--|:--|\n| « un » | $u$ |")
+        self.assertNotIn("rule", table)
+        self.assertIn("\\(u\\) \\\\", table)
 
     def test_what_is_before_the_chapter_makes_no_slide(self):
         # a comment made an empty slide on the web, a block of LaTeX a white page in the PDF
