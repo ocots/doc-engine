@@ -1,8 +1,8 @@
 """The files of an edition: which files of structure.toml it holds, in which order.
 
 The students' edition ("public") holds the published files only, the teachers' one ("dev")
-all of them. The chapters come first, then the documents of their own (tutorials, practical
-works, exams). A file is a dict: its path, its label, its kind, its status; the reading
+all of them. The chapters come first, then those of the supplement, then the documents of
+their own (tutorials, practical works, exams). A file is a dict: its path, its label, its kind, its status; the reading
 (reading.py) adds its page, its title and its number.
 """
 
@@ -15,6 +15,7 @@ from .figures import figure_files
 from .tree import (
     DOCUMENTS,
     INCLUDE,
+    SUPPLEMENT,
     AssemblyError,
     attr,
     brick_kind,
@@ -29,6 +30,7 @@ KEYS = {"id", "file", "status", "short", "solutions", "picture"}
 KEYS_OF = {
     "section": KEYS | {"slides"},
     "part": KEYS - {"picture"} | {"slides", "section"},  # its chapters have the cards
+    SUPPLEMENT: {"id", "file", "status", "solutions"},  # neither page, nor card, nor slides
     "td": KEYS,
     "tp": KEYS | {"programming-languages"},
     "exam": KEYS - {"picture"} | {"year", "session"},  # it has no card
@@ -42,7 +44,7 @@ def check_structure(structure: dict) -> None:
     a misspelt one must not leave a file out silently. Those of an exam: exams.declared."""
     _check_entries(structure)
     parts = structure.get("part", [])
-    entries = [*structure.get("section", []), *parts,
+    entries = [*structure.get("section", []), *parts, *structure.get(SUPPLEMENT, []),
                *(s for part in parts for s in part.get("section", [])),
                *(t for kind in DOCUMENTS if kind != "exam" for t in structure.get(kind, []))]
     for e in entries:
@@ -89,8 +91,9 @@ def _check_table(entries: list, kind: str, name: str, seen: dict[str, str]) -> N
 
 def files_of(root: Path, structure: dict, edition: str) -> list[dict]:
     """The files of the edition, in order: the chapters at the top level ([[section]]), then the
-    parts ([[part]]) with theirs, then the tutorials, the practical works and the exams. A
-    chapter outside the parts comes before them: in a PDF, a part goes on until the next one."""
+    parts ([[part]]) with theirs, then the chapters of the supplement ([[supplement]]), the
+    tutorials, the practical works and the exams. A chapter outside the parts comes before them: in a PDF, a part goes on until the next
+    one."""
     check_structure(structure)
     files = [_chapter(root, s, edition) for s in structure.get("section", [])
              if _in_edition(s, edition)]
@@ -100,6 +103,8 @@ def files_of(root: Path, structure: dict, edition: str) -> list[dict]:
             files.append(_chapter(root, part, edition, "part"))
             files += [_chapter(root, s, edition) for s in part.get("section", [])
                       if _in_edition(s, edition)]
+    files += [_chapter(root, s, edition, SUPPLEMENT) for s in structure.get(SUPPLEMENT, [])
+              if _in_edition(s, edition)]
     files += documents
     for f in files:
         if not (root / "content" / f["file"]).exists():
@@ -199,8 +204,8 @@ def published_solutions(files: list[dict], asts: dict[str, list]) -> set[str]:
 def exercises_of_drafts(root: Path, structure: dict, asts: dict) -> set[str]:
     """The exercises of the chapters left out of this edition, for a clearer error."""
     found: set[str] = set()
-    for s in structure.get("section", []) + [x for p in structure.get("part", [])
-                                             for x in p.get("section", [])]:
+    for s in [*structure.get("section", []), *structure.get(SUPPLEMENT, []),
+              *(x for p in structure.get("part", []) for x in p.get("section", []))]:
         if s["file"] not in asts:
             found |= {brick_kind(b)[1] for b in read_ast(root / "content" / s["file"])
                       if brick_kind(b)[0] == "exercise"}

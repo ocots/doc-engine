@@ -1242,6 +1242,133 @@ class TestDeuxFormats(unittest.TestCase):
                       "[4:3](transparents-4x3.pdf)]{.ocots-also}", index)
 
 
+class TestSupplement(unittest.TestCase):
+    """The supplement: a second PDF, that the course and it refer to in words."""
+
+    @staticmethod
+    def change(content):
+        (content / "complements").mkdir()
+        (content / "complements/outils.qmd").write_text(
+            "# Des outils {#chap:outils}\n\nAvant le @thm:principal.\n\n## Un lemme {#sec:lemme}\n\n"
+            "Une phrase.\n\n::: {#lem:outil}\nAlors $$x = 0. \\label{eq:outil}$$\n:::\n\n"
+            "D'après le @lem:outil et @eq:outil.\n")
+        p = content / "structure.toml"
+        p.write_text(p.read_text() + '\n[[supplement]]\nid = "chap:outils"\n'
+                     'file = "complements/outils.qmd"\nstatus = "published"\n')
+        p = content / "metadata.toml"
+        p.write_text('site = "https://exemple.org/cours/"\n' + p.read_text())
+        for name in ("1-chap/chap.qmd", "td/td1.qmd", "1-chap/chap.slides.qmd"):
+            p = content / name
+            p.write_text(p.read_text() + "\n\nVoir le @lem:outil et @eq:outil.\n")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.root = assemble("public", cls.change)
+        cls.addClassCleanup(shutil.rmtree, cls.root, ignore_errors=True)
+
+    def read(self, name):
+        return (self.root / "render" / name).read_text()
+
+    def test_its_document(self):
+        source = self.read("complements.qmd")
+        for line in ('subtitle: "Compléments"', "supplement: true", "ocots-view: poly",
+                     "{{< include ../content/complements/outils.qmd >}}"):
+            self.assertIn(line, source)
+        self.assertNotIn("chap.qmd", source)
+        self.assertNotIn("outils.qmd", self.read("poly.qmd"))
+        documents = json.loads((assembly_dir(self.root) / "documents.json").read_text())
+        self.assertEqual([d["name"] for d in documents][:2], ["poly", "complements"])
+
+    def test_the_site_leads_to_it(self):
+        self.assertIn("[Transparents](slides.html){.btn .btn-outline-primary .ocots-button}\n"
+                      "[Compléments](complements.pdf){.btn .btn-outline-primary .ocots-button}\n",
+                      self.read("index.qmd"))
+        self.assertIn('- href: complements.pdf\n            text: "Compléments (PDF)"',
+                      self.read("_quarto-generated.yml"))
+        self.assertFalse((self.root / "render/chap-outils.qmd").exists())
+        self.assertNotIn("outils", self.read("index.qmd") + self.read("slides.qmd"))
+
+    def test_without_a_supplement(self):
+        root = Cours.root("public")
+        self.assertNotIn("complements", (root / "render/index.qmd").read_text()
+                         + (root / "render/_quarto-generated.yml").read_text())
+        self.assertFalse((root / "render/complements.qmd").exists())
+
+    def test_the_references_to_it(self):
+        for page in ("chap-un.qmd", "td-1.qmd"):
+            with self.subTest(page):
+                html = " ".join(render(self.root, page, "html").split())
+                self.assertRegex(html, r'<a href="complements.pdf#nameddest=lem:outil"[^>]*>'
+                                       "Lemme A.1.1 des Compléments</a>")
+                self.assertRegex(html, r'nameddest=eq:outil"[^>]*>\(A.1\) des Compléments</a>')
+        self.assertNotIn("chap-outils", render(self.root, "chap-un.qmd", "html"))
+        for source in ("poly.qmd", "td-1-enonce.qmd"):
+            with self.subTest(source):
+                self.assertIn("\\href{https://exemple.org/cours/complements.pdf\\#nameddest=lem:outil}"
+                              "{Lemme A.1.1 des Compléments}",
+                              " ".join(render(self.root, source, "latex").split()))
+
+    def test_its_references(self):
+        tex = " ".join(render(self.root, "complements.qmd", "latex").split())
+        self.assertIn("\\href{https://exemple.org/cours/chap-un.html\\#thm:principal}"
+                      "{Théorème 1.1.2 du poly}", tex)
+        self.assertIn("\\hyperref[lem:outil]{Lemme~\\ref*{lem:outil}} et \\eqref{eq:outil}", tex)
+
+    def test_its_bibliography_is_what_it_cites(self):
+        self.assertNotIn("#refs", self.read("complements.qmd"))
+
+        def cites(content):
+            self.change(content)
+            (content / "references.bib").write_text("".join(
+                f"@book{{{k}, author = {{{k.title()}, Ann}}, title = {{Le {k}}}, year = {{1999}}}}\n"
+                for k in ("alpha", "beta")))
+            for name, key in (("1-chap/chap.qmd", "alpha"), ("complements/outils.qmd", "beta")):
+                p = content / name
+                p.write_text(p.read_text() + f"\n\nVoir [@{key}].\n")
+        root = assemble("public", cites)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        tex = render(root, "complements.qmd", "latex")
+        self.assertIn("\\citeproc{ref-beta}{2}", tex)  # the number of the course
+        self.assertIn("\\bibitem[\\citeproctext]{ref-beta}", tex)
+        self.assertNotIn("alpha", tex)
+        self.assertIn("ref-alpha", render(root, "poly.qmd", "latex"))
+
+    def test_the_template_prints_letters(self):
+        tpl = Path(__file__).parents[2] / "tools/render/templates/poly.latex"
+
+        def head(*meta):
+            return subprocess.run([*quarto.pandoc(), "-f", "markdown", "-t", "latex", "-s",
+                                   "--template", str(tpl), "-M", "title=T", *meta], input="x",
+                                  capture_output=True, text=True, check=True).stdout
+        self.assertIn("\\renewcommand{\\thechapter}{\\Alph{chapter}}", head("-M", "supplement=true"))
+        self.assertNotIn("notations.tex", head("-M", "supplement=true"))
+        self.assertIn("\\renewcommand{\\thesection}{\\Alph{section}}",
+                      head("-M", "supplement=true", "-M", "sections-alone=true"))
+        self.assertNotIn("\\Alph", head())
+        self.assertIn("notations.tex", head())
+
+    def test_the_search_leaves_it_out(self):
+        found = json.dumps(search_index.entries(assembly_dir(self.root)))
+        self.assertIn("thm:principal", found)
+        self.assertNotIn("outil", found)
+
+    def refused(self, name, text, message):
+        def change(content):
+            self.change(content)
+            p = content / name
+            p.write_text(p.read_text() + text)
+        r, root = assemble_run("public", change)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn(message, r.stderr)
+
+    def test_what_belongs_to_the_course_only(self):
+        self.refused("1-chap/chap.slides.qmd", '\n\n::: {include="lem:outil"}\n:::\n',
+                     "lem:outil is in the supplement")
+        self.refused("complements/outils.qmd", '\n\n::: {activity="x"}\nEssayer.\n:::\n',
+                     "not in the supplement")
+
+
 class TestAccueil(unittest.TestCase):
     # l'accueil : trois boutons, puis une carte par chapitre, TD et TP (revue de style, lot 3)
     @classmethod

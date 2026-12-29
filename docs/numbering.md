@@ -35,7 +35,7 @@ La clé est le label. C'est ce qu'un renvoi `@thm:principal` trouve.
 | `entries.*.number` | texte | le numéro imprimé (« 1.1.2 », « I ») ; vide pour de la prose |
 | `entries.*.counter` | texte, facultatif | le compteur LaTeX que le filtre impose ; absent d'un TD, d'un TP, d'un examen et de la prose |
 | `entries.*.value` | entier, facultatif | la valeur de ce compteur |
-| `entries.*.page` | texte | la page du site (`chap-un.html`) |
+| `entries.*.page` | texte | la page du site (`chap-un.html`), ou le PDF des Compléments (`complements.pdf`), qui n'ont pas de page |
 | `entries.*.file` | texte | le fichier source, relatif à `content/` |
 
 ## `bricks` : les blocs
@@ -75,19 +75,19 @@ La clé est le label ; `proof:<label>` pour une preuve, `solution:<label>` pour 
 
 ## `files` : les fichiers du cours
 
-Dans l'ordre du cours : les parties et leurs chapitres, puis les TD, les TP et les examens.
+Dans l'ordre du cours : les parties et leurs chapitres, puis les chapitres des Compléments, les TD, les TP et les examens.
 
 | Champ | Type | Sens |
 |---|---|---|
 | `files` | liste | un élément par fichier de `content/structure.toml` présent dans l'édition |
 | `files[].file` | texte | le fichier, relatif à `content/` |
 | `files[].label` | texte | son label dans `structure.toml` (`id`) |
-| `files[].kind` | texte | `part`, `section`, `td`, `tp` ou `exam` |
+| `files[].kind` | texte | `part`, `section`, `supplement`, `td`, `tp` ou `exam` |
 | `files[].status` | texte | `published` ou `draft` |
 | `files[].title` | texte | son titre |
 | `files[].short` | texte | son titre court, pour le menu ; vide sans titre court |
 | `files[].number` | texte, facultatif | son numéro ; pour un examen, « 2026-2027, session 1 » ; absent d'une partie (voir `entries`) |
-| `files[].page` | texte | sa page du site ; pour un TP, celle du premier langage |
+| `files[].page` | texte | sa page du site ; pour un TP, celle du premier langage ; pour un chapitre des Compléments, leur PDF |
 | `files[].solutions` | texte | `published` ou `draft`, comme dans `structure.toml` |
 | `files[].with_solutions` | booléen | cette édition a ses corrigés |
 | `files[].slides` | texte, facultatif | les transparents écrits pour ce chapitre |
@@ -142,6 +142,9 @@ Dans l'ordre du cours : les parties et leurs chapitres, puis les TD, les TP et l
 | `index[].place` | texte | où elle est (« Théorème 1.1.2 ») |
 | `index[].definition` | booléen | la notion y est définie |
 | `index[].words` | liste | d'autres mots pour la recherche : les synonymes et les clés de tri |
+| `supplement` | objet, facultatif | présent si le cours a des Compléments, un second PDF |
+| `supplement.page` | texte | ce PDF (`complements.pdf`) |
+| `supplement.site` | texte, facultatif | l'adresse du site dans cette langue : un renvoi d'un PDF à l'autre passe par lui ; absent si `metadata.toml` n'a pas `site` |
 | `citations` | objet, facultatif | clé d'une référence citée -> son numéro ; le texte des références est dans `references.json` |
 | `activities` | liste, facultatif | les activités qui ont un titre dans cette langue (`assembler/activities.py`) |
 | `activities[].name` | texte | son nom, celui de ses fichiers |

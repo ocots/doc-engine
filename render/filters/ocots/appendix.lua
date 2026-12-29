@@ -52,7 +52,8 @@ end
 local function appendix_blocks()
   local out = pandoc.List()
   if #state.appendix == 0 and #state.lean_appendix == 0 then return out end
-  out:insert(latexb("\\appendix"))
+  -- the chapters of the supplement already have letters: its appendices take the next ones
+  if not state.in_supplement then out:insert(latexb("\\appendix")) end
   if #state.appendix > 0 then out:insert(appendix_title(1, S.proofs, "app:proofs")) end
   for _, a in ipairs(state.appendix) do
     local r = state.entries[a.target]

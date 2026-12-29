@@ -70,6 +70,36 @@
    "page": "chap-un.html",
    "file": "1-chap/chap.qmd"
   },
+  "chap:outils": {
+   "label": "chap:outils",
+   "kind": "section",
+   "name": "Chapitre",
+   "number": "A",
+   "counter": "chapter",
+   "value": 1,
+   "page": "complements.pdf",
+   "file": "complements/outils.qmd"
+  },
+  "sec:lemme": {
+   "label": "sec:lemme",
+   "kind": "section",
+   "name": "Section",
+   "number": "A.1",
+   "counter": "section",
+   "value": 1,
+   "page": "complements.pdf",
+   "file": "complements/outils.qmd"
+  },
+  "lem:outil": {
+   "label": "lem:outil",
+   "kind": "lemma",
+   "name": "Lemme",
+   "number": "A.1.1",
+   "counter": "theorem",
+   "value": 1,
+   "page": "complements.pdf",
+   "file": "complements/outils.qmd"
+  },
   "td:1": {
    "label": "td:1",
    "kind": "td",
@@ -211,6 +241,14 @@
     "ojs": "content/figures/essai.ojs"
    }
   },
+  "lem:outil": {
+   "kind": "lemma",
+   "variants": [
+    "full"
+   ],
+   "page": "complements.pdf",
+   "title": ""
+  },
   "exo:examen": {
    "kind": "exercise",
    "variants": [
@@ -249,6 +287,18 @@
     "fig:essai",
     "def:objet"
    ]
+  },
+  {
+   "file": "complements/outils.qmd",
+   "label": "chap:outils",
+   "kind": "supplement",
+   "status": "published",
+   "short": "",
+   "solutions": "published",
+   "with_solutions": true,
+   "page": "complements.pdf",
+   "title": "Des outils",
+   "number": "A"
   },
   {
    "file": "td/td1.qmd",
@@ -345,6 +395,10 @@
     "prefix": "en/"
    }
   ]
+ },
+ "supplement": {
+  "page": "complements.pdf",
+  "site": "https://exemple.org/cours"
  },
  "discuss": {
   "version": "développement",

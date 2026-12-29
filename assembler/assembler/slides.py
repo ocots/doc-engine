@@ -41,11 +41,13 @@ from pathlib import Path
 from . import quiz
 from .tree import (
     STATEMENTS,
+    SUPPLEMENT,
     AssemblyError,
     Tree,
     attr,
     brick_kind,
     cited_labels,
+    page_of,
     read_ast,
 )
 from .views import Decision
@@ -91,6 +93,9 @@ def read_slides(root: Path, tree: Tree) -> tuple[dict[str, dict[str, str | None]
                     if b_ is None or b_.kind in ("proof", "solution"):
                         errors.append(f"{name}: {target} is not a brick of this edition "
                                       "(a proof comes with its statement: proof=...)")
+                    elif b_.page == page_of("", SUPPLEMENT):
+                        errors.append(f"{name}: {target} is in the supplement: the slides "
+                                      "include what is in the course")
                     elif b_.place == "collection":
                         errors.append(f"{name}: {target} is in the collection, on the site only "
                                       '(place="prose" puts it in the text)')

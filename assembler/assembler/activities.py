@@ -35,6 +35,7 @@ import re
 import tomllib
 from pathlib import Path
 
+from .contribute import site_address
 from .vocabulary import hint
 
 TYPES = ("manipulate", "play", "quiz")
@@ -118,9 +119,7 @@ def placed(root: Path, tree) -> list[str]:
 def numbering(activities: list[dict], tree, meta: dict) -> list[dict]:
     """What the filter reads (docs/numbering.md). The address is for the PDF: only a course
     with a published site has one."""
-    site = meta.get("site", "").rstrip("/")
-    if site and meta["language"] != meta.get("original-language", meta["language"]):
-        site += "/" + meta["language"]
+    site = site_address(meta)
     out = []
     for a in activities:
         if a["about"] in tree.entries:

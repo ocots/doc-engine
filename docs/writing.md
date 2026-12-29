@@ -119,6 +119,20 @@ file = "sequences/sequences.qmd"
 status = "published"
 ```
 
+A course may have a supplement, a second PDF for what the course only admits or recalls: a long proof, a reminder. Its chapters are `[[supplement]]` entries, with the same `id`, `file`, `status` and `solutions` as a chapter, by custom in `content/complements/`. They are written as the others and numbered on their own, A, B, C.
+
+- `./build pdf` writes `complements.pdf`, and `./build open complements` opens it. The home page has a button for it, and the menu an item.
+- Its bibliography lists what it cites, with the numbers of the course.
+- The supplement has no page on the site, no slides and no activity. The search of the site leaves it out.
+- `@lem:open` in the course gives "Lemma A.1.2 of the Supplement" and leads to that place in the PDF. A reference from the supplement to the course says where it is too. From one PDF to the other, the link goes through the site (`site` in `metadata.toml`); without a site, there is no link.
+
+```
+[[supplement]]
+id = "chap:tools"
+file = "complements/tools.qmd"
+status = "published"
+```
+
 `content/journal.md` tells the students what changed; it is a page of the site. What is new goes under `## Unreleased`, which becomes `## X.Y.Z` when that version is published.
 
 <!-- file: journal.md -->

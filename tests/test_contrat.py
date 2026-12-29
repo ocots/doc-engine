@@ -47,7 +47,8 @@ LEAN = {"toolchain": "leanprover/lean4:v4.35.0", "mathlib": "v4.35.0", "declarat
 
 def contract_course(content: Path) -> None:
     """Le cours d'essai, avec de quoi remplir chaque champ : une partie, une traduction, un TP en
-    deux langages, une figure interactive avec ses données, un énoncé en Lean, une référence."""
+    deux langages, une figure interactive avec ses données, un énoncé en Lean, une référence, un chapitre de
+    Compléments."""
     root = content.parent
 
     def write(path: str, text: str) -> None:
@@ -69,6 +70,11 @@ short = "Une"
 
 [[part.section]]''')
     write("content/structure.toml", (content / "structure.toml").read_text() + '''
+[[supplement]]
+id = "chap:outils"
+file = "complements/outils.qmd"
+status = "published"
+
 [[tp]]
 id = "tp:1"
 file = "tp/tp1.qmd"
@@ -91,6 +97,8 @@ status = "published"
 Une question.
 :::
 """)
+    write("content/complements/outils.qmd", "# Des outils {#chap:outils}\n\n## Un lemme {#sec:lemme}\n\n"
+          "Une phrase.\n\n::: {#lem:outil}\nPour le @thm:principal.\n:::\n")
     write("content/partie.qmd", "# Une partie {#part:une}\n\nUne phrase.\n")
     write("content/partie.en.qmd", "# A part {#part:une}\n\nA sentence.\n")
     write("content/tp/tp1.qmd", "# Un TP {#tp:1}\n\nUne phrase.\n")

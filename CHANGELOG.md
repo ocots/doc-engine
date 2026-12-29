@@ -6,6 +6,10 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ## Unreleased
 
+### Added
+
+- A supplement, a second PDF for longer proofs and reminders: `[[supplement]]` in `content/structure.toml`, a table per chapter. Its chapters are numbered A, B, C, and `./build pdf` writes `complements.pdf`. The home page has a button for it and the menu an item; it has no page on the site. The course and the supplement refer to each other with `@label`: "Lemma A.1.2 of the Supplement", with a link to that place. `numbering.json` has the field `supplement`, and the kind `supplement` in `files`. A course without one does not change. For ocourses/controle-optimal.dev#6. Tests: `assembler/tests/test_course.py`, `tests/test_filtre.py`, `tests/test_contrat.py`.
+
 ### Changed
 
 - **Visible change**: with parts (`[[part]]`), the home page has a card per chapter, under the title of its part, instead of a card per part. The title leads to the page of the part, and the first sentence of its file is below it. A part has no `picture` any more. A course without parts does not change. For ocourses/controle-optimal.dev#6. Tests: `assembler/tests/test_home.py`, `tests/test_filtre.py`.

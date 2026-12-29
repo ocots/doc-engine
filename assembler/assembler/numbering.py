@@ -35,6 +35,8 @@ class Numbering:
         self.top, self.sub = (("chapter", "section") if division == "chapter"
                               else ("section", "subsection"))
         self.c = dict.fromkeys(COUNTERS, 0)
+        self.others = dict.fromkeys(COUNTERS, 0)  # those of the supplement (supplement())
+        self.letters = False  # in the supplement: its chapters are A, B, C
         self.entries: dict[str, Entry] = {}
 
     def add(self, f: dict, label: str, kind: str, name: str = "", number: str = "",
@@ -57,6 +59,13 @@ class Numbering:
                    "equation", "exercise")
         yield
         self.c = saved | {k: self.c[k] for k in DOCUMENTS}
+
+    @contextmanager
+    def supplement(self) -> Iterator[None]:
+        """A chapter of the supplement: that document counts on its own, in letters."""
+        self.c, self.others, self.letters = self.others, self.c, True
+        yield
+        self.c, self.others, self.letters = self.others, self.c, False
 
     # ------------------------------------------------------------ headers
 
@@ -85,7 +94,7 @@ class Numbering:
         self.reset("subsection", "theorem", "remark", "example", "equation", "exercise")
         if self.division == "chapter":  # the figures of a book: per chapter
             self.reset("figure")
-        f["number"] = str(self.c["section"])
+        f["number"] = self._file()
         self.add(f, label, "section", self.names[self.division], f["number"], self.top,
                  self.c["section"])
 
@@ -97,8 +106,13 @@ class Numbering:
         self.add(f, label, "section", self.names["section"], self._section(), self.sub,
                  self.c["subsection"])
 
+    def _file(self) -> str:
+        """The number of the file: 2, or B in the supplement."""
+        n = self.c["section"]
+        return chr(ord("A") + n - 1) if self.letters and n else str(n)
+
     def _section(self) -> str:
-        return f"{self.c['section']}.{self.c['subsection']}"
+        return f"{self._file()}.{self.c['subsection']}"
 
     # ------------------------------------------------------------ bricks and equations
 
@@ -110,15 +124,15 @@ class Numbering:
         if counter == "assumption":  # H1, H2, … through the whole document, as the template
             number = f"H{value}"
         elif counter == "figure":  # a book: 1.2
-            number = f"{self.c['section']}.{value}" if book else str(value)
+            number = f"{self._file()}.{value}" if book else str(value)
         elif f["kind"] in DOCUMENTS:  # Exercice 3 of a tutorial
             number = str(value)
         else:
-            number = f"{self._section() if book else self.c['section']}.{value}"
+            number = f"{self._section() if book else self._file()}.{value}"
         self.add(f, label, kind, self.names[prefix_kind], number, counter, value)
 
     def equations(self, f: dict, fragment) -> None:
         for label in equation_labels(fragment):
             self.c["equation"] += 1
-            self.add(f, label, "equation", "", f"{self.c['section']}.{self.c['equation']}",
+            self.add(f, label, "equation", "", f"{self._file()}.{self.c['equation']}",
                      "equation", self.c["equation"])

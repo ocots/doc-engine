@@ -17,6 +17,8 @@ return {
   activities = pandoc.List(),  -- the activities of this language
   course_files = {},           -- the files of the course, to which a tutorial says "of the lecture notes"
   part_name = "Part",
+  supplement = nil,            -- the PDF of the supplement: its page, and the address of the site
+  in_supplement = false,       -- this document is that PDF
 
   -- the view and the page
   view = "",

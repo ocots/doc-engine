@@ -92,7 +92,7 @@ local function page_titles(files)
   local titles = {}
   for _, f in ipairs(files) do
     local r = state.entries[f.label]
-    if r and f.page and f.title then
+    if r and f.page and f.title and f.kind ~= "supplement" then
       titles[f.page] = r.name .. " " .. r.number .. " · " .. f.title
     end
   end
