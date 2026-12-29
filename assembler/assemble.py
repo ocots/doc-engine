@@ -27,7 +27,7 @@ import console  # noqa: E402
 from assembler import activities, contribute, engine, lean  # noqa: E402
 from assembler import status as work_status  # noqa: E402
 from assembler.contribute import Means  # noqa: E402
-from assembler.figures import unused_files  # noqa: E402
+from assembler.figures import figure_files, unused_files  # noqa: E402
 from assembler.lang import KINDS, NAMES, NATIVE, words  # noqa: E402
 from assembler.license import load as load_license  # noqa: E402
 from assembler.notations import load as load_notations  # noqa: E402
@@ -228,7 +228,9 @@ def main(argv=None) -> int:
     if meta["language"] == meta["original-language"]:
         warnings += untranslated(tree, meta, root)
     if args.edition == "dev":  # the public edition may leave out the figures of drafts
-        warnings += unused_files(root, [b.figure for b in tree.bricks if b.figure])
+        cards = [figure_files(root, f["picture"]) for f in tree.files
+                 if f.get("picture", "").startswith("fig:")]
+        warnings += unused_files(root, [b.figure for b in tree.bricks if b.figure] + cards)
         warnings += lean.unlinked_modules(tree.bricks, lean_status)
     decisions = {}
     for name, view in views.items():

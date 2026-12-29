@@ -11,6 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import exams, proglang
+from .figures import figure_files
 from .tree import (
     DOCUMENTS,
     INCLUDE,
@@ -24,13 +25,13 @@ from .tree import (
 from .vocabulary import hint
 
 # What structure.toml may say of a file: for all of them, then for one kind.
-KEYS = {"id", "file", "status", "short", "solutions"}
+KEYS = {"id", "file", "status", "short", "solutions", "picture"}
 KEYS_OF = {
     "section": KEYS | {"slides"},
     "part": KEYS | {"slides", "section"},
-    "td": KEYS | {"picture"},
-    "tp": KEYS | {"picture", "programming-languages"},
-    "exam": KEYS | {"year", "session"},
+    "td": KEYS,
+    "tp": KEYS | {"programming-languages"},
+    "exam": KEYS - {"picture"} | {"year", "session"},  # it has no card
 }
 WHERE = "content/structure.toml"
 IMAGES = (".svg", ".png", ".jpg", ".jpeg", ".webp")  # what a browser shows
@@ -111,11 +112,19 @@ def files_of(root: Path, structure: dict, edition: str) -> list[dict]:
 
 
 def _check_picture(root: Path, f: dict) -> None:
-    """The picture of the card of a tutorial or a practical work: an image of content/."""
+    """The picture of a card: a figure of content/figures/, by its label, or an image of
+    content/."""
     picture = f["picture"]
     where = f"{WHERE}: [[{f['kind']}]] {f['file']}: picture = {picture!r}"
+    if isinstance(picture, str) and picture.startswith("fig:"):
+        try:
+            figure_files(root, picture)
+        except AssemblyError as e:
+            raise AssemblyError(f"{where}: {e}") from None
+        return
     if not isinstance(picture, str) or not picture.lower().endswith(IMAGES):
-        raise AssemblyError(f"{where}: an image is expected ({', '.join(IMAGES)})")
+        raise AssemblyError(f"{where}: a figure (fig:...) or an image is expected "
+                            f"({', '.join(IMAGES)})")
     if not (root / "content" / picture).is_file():
         raise AssemblyError(f"{where}: no file content/{picture}")
 
@@ -131,6 +140,8 @@ def _chapter(root: Path, s: dict, edition: str, kind: str = "section") -> dict:
     out = {"file": s["file"], "label": s["id"], "kind": kind, "status": s["status"],
            "short": s.get("short", ""), "solutions": solutions,
            "with_solutions": edition == "dev" or solutions == "published"}
+    if "picture" in s:
+        out["picture"] = s["picture"]
     if s.get("slides"):  # the slides of the chapter, a file of their own (slides.py)
         if not (root / "content" / s["slides"]).exists():
             raise AssemblyError(f"{s['file']}: no slides file content/{s['slides']}")

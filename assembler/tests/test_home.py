@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from assembler.home import first_sentence, in_order, objectives, picture
+from assembler.home import animations, first_sentence, in_order, objectives, picture
 from assembler.lang import NAMES
 from assembler.tree import _pandoc_json, build_tree, stringify
 
@@ -131,6 +131,24 @@ class TestPicture(Course):
         tree.files[2]["picture"] = "figures/heron.svg"
         self.assertEqual([picture(f, tree) for f in tree.files],
                          ["", "", "generated/card-tp-tp1.svg"])
+
+    def test_the_one_that_a_chapter_declares_replaces_its_first_figure(self):
+        _, tree = self.course()
+        tree.bricks[0].figure = {"tex": "content/figures/one.tex"}
+        for declared, path in (("fig:two", "generated/two.svg"),
+                               ("figures/heron.png", "generated/card-chap-a.png")):
+            tree.files[0]["picture"] = declared
+            self.assertEqual(picture(tree.files[0], tree), path)
+
+    def test_the_animated_ones(self):
+        root, tree = self.course(tp1="Alone.")
+        (root / "content/figures").mkdir()
+        for name in ("still.tex", "moving.tex", "moving.ojs"):
+            (root / "content/figures" / name).write_text("")
+        for f, declared in zip(tree.files, ("fig:moving", "fig:still", "figures/heron.svg")):
+            f["picture"] = declared
+        self.assertEqual(animations(root, tree.files),
+                         {"chap:a": "content/figures/moving.ojs"})
 
     def test_the_first_figure(self):
         _, tree = self.course()

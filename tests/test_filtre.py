@@ -1280,6 +1280,44 @@ class TestAccueil(unittest.TestCase):
         self.assertIn('![](generated/essai.svg){.ocots-card-picture .nolightbox alt=""}\n', self.index)
         self.assertEqual(self.index.count(".ocots-card-picture"), 1)
 
+    def with_figure_on_the_card(self, name, **files):
+        """The course whose chapter declares fig:<name>, with these files in content/figures/."""
+        def change(content):
+            for suffix, text in files.items():
+                (content / f"figures/{name}.{suffix}").write_text(text)
+            p = content / "structure.toml"
+            p.write_text(p.read_text().replace('id = "chap:un"\n',
+                                               f'id = "chap:un"\npicture = "fig:{name}"\n'))
+        r, root = assemble_run("public", change)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        return r, root
+
+    def test_the_figure_that_a_chapter_declares(self):
+        r, root = self.with_figure_on_the_card("carte", tex="\\begin{tikzpicture}\\end{tikzpicture}")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertNotIn("used by no figure", r.stderr + r.stdout)
+        index = (root / "render/index.qmd").read_text()
+        self.assertIn('![](generated/carte.svg){.ocots-card-picture .nolightbox alt=""}', index)
+        self.assertNotIn("generated/essai.svg", index)
+        self.assertNotIn("{ojs}", index)
+
+    def test_an_animated_figure_on_a_card(self):
+        r, root = self.with_figure_on_the_card(
+            "carte", tex="\\begin{tikzpicture}\\end{tikzpicture}", ojs="carte = 1\n")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        index = (root / "render/index.qmd").read_text()
+        # the still image and the cell together: the contract with design-tokens (ocots-site.scss)
+        self.assertIn('::::: {.ocots-card-animation}\n![](generated/carte.svg){.ocots-card-picture '
+                      '.nolightbox alt=""}\n\n```{ojs}\n//| echo: false\ncarte = 1\n```\n:::::\n', index)
+        self.assertRegex(render(root, "index.qmd", "html"),
+                         r'<div class="ocots-card-animation">\s*<p><img')
+
+    def test_a_figure_without_a_drawing_is_refused(self):
+        r, _ = self.with_figure_on_the_card("carte", ojs="carte = 1\n")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("[[section]] 1-chap/chap.qmd: picture = 'fig:carte': fig:carte: no file "
+                      "content/figures/carte.tex", r.stderr + r.stdout)
+
     def with_picture(self, name, written=True):
         def change(content):
             if written:
@@ -1302,7 +1340,7 @@ class TestAccueil(unittest.TestCase):
 
     def test_a_picture_that_cannot_be_shown_is_refused(self):
         for name, written, message in (("none.svg", False, "no file content/none.svg"),
-                                       ("td.tex", True, "an image is expected")):
+                                       ("td.tex", True, "a figure (fig:...) or an image is expected")):
             with self.subTest(name):
                 r, _ = self.with_picture(name, written)
                 self.assertEqual(r.returncode, 1)

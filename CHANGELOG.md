@@ -4,6 +4,12 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- `picture` of `content/structure.toml` also for a chapter or a part, and also a figure by its label: `picture = "fig:..."`, animated on the card when it has an interactive version (`.ojs`). Without `picture`, nothing changes. An animated card needs the version of design-tokens that has `.ocots-card-animation`. For ocourses/controle-optimal.dev#6. Tests: `assembler/tests/test_home.py`, `tests/test_filtre.py`.
+
 ## v0.28.0 — 2026-12-28
 
 ### Changed

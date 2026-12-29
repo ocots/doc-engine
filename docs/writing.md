@@ -93,7 +93,12 @@ status = "draft"                             # "published" once the exam is over
 solutions = "draft"
 ```
 
-A tutorial or a practical work may have `picture = "..."`, an image of `content/` (SVG, PNG, JPEG or WebP) shown on its card of the home page. It is a decoration: a screen reader skips it, and the dark theme changes its colours as those of the figures. The card of a chapter shows its first figure.
+A chapter, a part, a tutorial or a practical work may have `picture = "..."`, shown on its card of the home page:
+
+- `picture = "fig:inverse"`: a figure of `content/figures/`, by its label. The text does not have to include it. When it has an interactive version (`inverse.ojs`), the card shows that one, for instance an animation, and the drawing `inverse.tex` without JavaScript. A card is small: draw a figure for it, with one panel and no table.
+- `picture = "figures/heron.svg"`: an image of `content/` (SVG, PNG, JPEG or WebP).
+
+It is a decoration: a screen reader skips the image, and the dark theme changes its colours as those of the figures. Without `picture`, the card of a chapter shows its first figure, fixed, and the others show none.
 
 A file may also have `short = "..."`, a shorter title for the menu of the site. The chapters may be grouped in parts: `[[part]]`, with its own file, then its `[[part.section]]`.
 
