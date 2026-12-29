@@ -93,14 +93,31 @@ status = "draft"                             # "published" once the exam is over
 solutions = "draft"
 ```
 
-A chapter, a part, a tutorial or a practical work may have `picture = "..."`, shown on its card of the home page:
+A chapter, a tutorial or a practical work may have `picture = "..."`, shown on its card of the home page:
 
 - `picture = "fig:inverse"`: a figure of `content/figures/`, by its label. The text does not have to include it. When it has an interactive version (`inverse.ojs`), the card shows that one, for instance an animation, and the drawing `inverse.tex` without JavaScript. A card is small: draw a figure for it, with one panel and no table.
 - `picture = "figures/heron.svg"`: an image of `content/` (SVG, PNG, JPEG or WebP).
 
 It is a decoration: a screen reader skips the image, and the dark theme changes its colours as those of the figures. Without `picture`, the card of a chapter shows its first figure, fixed, and the others show none.
 
-A file may also have `short = "..."`, a shorter title for the menu of the site. The chapters may be grouped in parts: `[[part]]`, with its own file, then its `[[part.section]]`.
+A file may also have `short = "..."`, a shorter title for the menu of the site. The chapters may be grouped in parts: `[[part]]`, with its own file, then its `[[part.section]]`. A chapter that belongs to no part, such as an introduction, stays a `[[section]]` and comes before the parts, wherever it is in the file. The chapters are numbered through the whole document. On the home page, the cards of the chapters of a part are under its title, with the first sentence of its file.
+
+```
+[[section]]
+id = "chap:introduction"
+file = "introduction.qmd"
+status = "published"
+
+[[part]]
+id = "part:limits"
+file = "limits.qmd"
+status = "published"
+
+[[part.section]]
+id = "chap:sequences"
+file = "sequences/sequences.qmd"
+status = "published"
+```
 
 `content/journal.md` tells the students what changed; it is a page of the site. What is new goes under `## Unreleased`, which becomes `## X.Y.Z` when that version is published.
 

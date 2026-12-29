@@ -1,8 +1,8 @@
 """The cards of the home page of the site (ocourses/demo-course.dev#149).
 
-A card per chapter (or per part), tutorial and practical work, in the order in which one works:
-a tutorial comes right after the last chapter it draws on. Each says what its page is for, in
-the words of the page itself, so that nothing is written twice:
+A card per chapter, tutorial and practical work, in the order in which one works: a tutorial
+comes right after the last chapter it draws on. The cards of a part are under its title. Each
+says what its page is for, in the words of the page itself, so that nothing is written twice:
 
 - a tutorial has its objectives (::: {.objectives});
 - any other page, its opening paragraph, before its first section.
@@ -148,19 +148,12 @@ def _drawn_on(f: dict, tree: Tree) -> set[str]:
 
 
 def in_order(tree: Tree) -> list[dict]:
-    """The files that have a card, in the order in which one works: the parts, or the chapters
-    when there are none, each followed by the tutorials then the practical works whose last
-    chapter is one of its own. One that draws on no chapter comes at the end.
+    """What the home page shows, in the order in which one works: the parts, which are titles,
+    and the files that have a card, the chapters, each followed by the tutorials then the
+    practical works whose last chapter it is. One that draws on no chapter comes at the end.
     An exam has no card: the menu lists them."""
-    course = [f for f in tree.files if f["kind"] not in DOCUMENTS]
-    parts = any(f["kind"] == "part" for f in course)
-    shown = [f for f in course if f["kind"] == "part"] if parts else course
-    place: dict[str, int] = {}  # the page of a chapter -> the rank of its card
-    rank = -1
-    for f in course:
-        if not parts or f["kind"] == "part":
-            rank += 1
-        place[f["page"]] = rank
+    shown = [f for f in tree.files if f["kind"] not in DOCUMENTS]
+    place = {f["page"]: rank for rank, f in enumerate(shown)}  # the page of a chapter -> its rank
     after: dict[int, list[dict]] = {}
     for f in tree.files:
         if f["kind"] == "exam":  # in the menu only: a course gains some every year

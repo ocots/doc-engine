@@ -55,11 +55,22 @@ class TestChapters(unittest.TestCase):
         tree = build_tree(FIXTURE, CHAPTERS, "public", NAMES["fr"], "chapter")
         self.assertEqual([f["label"] for f in tree.files], ["sec:first"])
 
-    def test_parts_and_top_level_sections_do_not_mix(self):
-        mixed = dict(CHAPTERS, part=[{"id": "part:one", "file": "a/0-part.qmd",
-                                      "status": "published"}])
-        with self.assertRaises(AssemblyError):
-            build_tree(FIXTURE, mixed, "dev", NAMES["fr"], "chapter")
+    def test_a_chapter_outside_the_parts_comes_before_them(self):
+        first, second = CHAPTERS["section"]
+        tree = build_tree(FIXTURE, {
+            "part": [{"id": "part:one", "file": "a/0-part.qmd", "status": "published",
+                      "section": [second]}],
+            "section": [first]}, "dev", NAMES["fr"], "chapter")
+        self.assertEqual([f["label"] for f in tree.files],
+                         ["sec:first", "part:one", "sec:second"])
+        # a part does not start the numbers of the chapters again
+        self.assertEqual([tree.entries[f["label"]].number for f in tree.files], ["1", "I", "2"])
+
+    def test_a_part_has_no_picture(self):
+        part = {"id": "part:one", "file": "a/0-part.qmd", "status": "published",
+                "picture": "fig:one"}
+        with self.assertRaisesRegex(AssemblyError, "unknown key 'picture'"):
+            build_tree(FIXTURE, {"part": [part]}, "dev", NAMES["fr"], "chapter")
 
     def test_unknown_division_and_language(self):
         with self.assertRaises(AssemblyError):
