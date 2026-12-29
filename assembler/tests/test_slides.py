@@ -4,6 +4,8 @@ include, the errors they raise, their translation and the decisions of the view 
 Run from the repository root: ./build test (they call `quarto pandoc`).
 """
 
+import shutil
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -80,6 +82,30 @@ class TestBadSlides(unittest.TestCase):
 
     def test_unknown_reference(self):
         self.assertIn("unknown reference thm:nowhere", self.errors)
+
+
+class TestHeight(unittest.TestCase):
+    def test_a_percentage_for_a_figure(self):
+        for height in ("10%", "45%", "90%"):
+            self.assertEqual(slides._height_errors("s.qmd", "fig:a", height), [], height)
+
+    def test_anything_else_is_refused(self):
+        for height in ("9%", "91%", "45", "4.5%", "300px", ""):
+            self.assertIn("a whole percentage", slides._height_errors("s.qmd", "fig:a", height)[0])
+        self.assertEqual(slides._height_errors("s.qmd", "thm:a", "45%"),
+                         ["s.qmd: thm:a: height is for a figure"])
+
+    def test_the_inclusions_are_checked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(FIXTURE / "content", root / "content")
+            file = root / "content/s/good.slides.qmd"
+            text = file.read_text()
+            file.write_text(text.replace('include="def:object"', 'include="def:object" height="45%"'))
+            self.assertNotEqual(file.read_text(), text)
+            tree = build_tree(root, structure("s/good.slides.qmd"), "dev", NAMES["en"])
+            self.assertEqual(slides.read_slides(root, tree)[1],
+                             ["s/good.slides.qmd: def:object: height is for a figure"])
 
 
 class TestPdf(unittest.TestCase):

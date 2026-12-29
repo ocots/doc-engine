@@ -48,6 +48,7 @@ return {
   appendix = pandoc.List(),       -- proofs sent to the appendix
   lean_appendix = pandoc.List(),  -- statements linked to Lean, in order
   figures_alone = {},             -- the figures alone on their slide, in PDF: set of labels
+  figure_heights = {},            -- the height asked for on the slides (height=): label -> percent
   exam_note = nil,                -- the note of the instructions of an exam, for the head of its PDF
   solutions_printed = false,
   index_used = false,             -- at least one .idx/.idxdef entry in the poly
