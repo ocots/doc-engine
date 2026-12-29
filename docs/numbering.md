@@ -30,13 +30,14 @@ La clé est le label. C'est ce qu'un renvoi `@thm:principal` trouve.
 |---|---|---|
 | `entries` | objet | un élément par titre, énoncé, figure, équation étiquetée ou bloc de prose |
 | `entries.*.label` | texte | le label, répété |
-| `entries.*.kind` | texte | `part`, `section` (un chapitre aussi), `td`, `tp`, `exam`, `equation`, `prose`, ou le genre du bloc |
+| `entries.*.kind` | texte | `part`, `section` (un chapitre aussi), `subsection` (un titre `###` qui a un label), `td`, `tp`, `exam`, `equation`, `prose`, ou le genre du bloc |
 | `entries.*.name` | texte | le nom dans la langue du cours (« Théorème ») ; vide pour une équation ou de la prose |
 | `entries.*.number` | texte | le numéro imprimé (« 1.1.2 », « I ») ; vide pour de la prose |
 | `entries.*.counter` | texte, facultatif | le compteur LaTeX que le filtre impose ; absent d'un TD, d'un TP, d'un examen et de la prose |
 | `entries.*.value` | entier, facultatif | la valeur de ce compteur |
 | `entries.*.page` | texte | la page du site (`chap-un.html`), ou le PDF des Compléments (`complements.pdf`), qui n'ont pas de page |
 | `entries.*.file` | texte | le fichier source, relatif à `content/` |
+| `entries.*.title` | texte, facultatif | pour une sous-section, son titre : le site n'affiche pas son numéro, un renvoi y dit son titre |
 
 ## `bricks` : les blocs
 

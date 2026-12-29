@@ -160,6 +160,8 @@ class FileReader:
             self.section_label = ident
         elif level == 2:
             self.numbering.section(f, ident)
+        elif level == 3 and f["kind"] != "part" and "unnumbered" not in attr(b)[1]:
+            self.numbering.subsection(f, ident, stringify(b["c"][2]))
 
     # ------------------------------------------------------------ what is not a brick
 

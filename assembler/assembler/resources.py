@@ -185,8 +185,9 @@ def index_marks(root: Path, tree: Tree, decisions: dict) -> list[Mark]:
             continue
         rank, section = 0, f["label"]
         for block in read_ast(root / "content" / f["file"]):
-            if block["t"] == "Header" and attr(block)[0] in tree.entries:
-                section = attr(block)[0]
+            header = tree.entries.get(attr(block)[0]) if block["t"] == "Header" else None
+            if header and header.kind != "subsection":  # the site does not show its number
+                section = header.label
             _, label = brick_kind(block)
             for span, variant, answer in _marks_of(block):
                 rank += 1

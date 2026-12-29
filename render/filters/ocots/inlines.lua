@@ -45,6 +45,17 @@ local function citation(cite)
   return out
 end
 
+-- A subsection where its number is not shown (the site): Section « Its title », the formulas
+-- of the title included.
+local function named_by_title(r)
+  local out = pandoc.List({ pandoc.Str(r.name .. "\u{a0}") })
+  local before, after = S.quoted:match("^(.-){title}(.*)$")
+  out:insert(pandoc.Str(before))
+  out:extend(pandoc.utils.blocks_to_inlines(pandoc.read(r.title, "markdown-smart").blocks))
+  out:insert(pandoc.Str(after))
+  return out
+end
+
 -- Cross-references: @thm:adjoint (pandoc Cite) -> "Theorem 1.4", link or \ref.
 local function Cite(cite)
   local bibliographic = 0
@@ -97,7 +108,8 @@ local function Cite(cite)
       out:insert(pandoc.Span(ref_text(r), { class = "ocots-ref-omitted",
                                             title = S.omitted }))
     else
-      out:insert(pandoc.Link(ref_text(r), ref_href(c.id, r), "", { class = "ocots-ref" }))
+      local text = r.kind == "subsection" and is_html and named_by_title(r) or ref_text(r)
+      out:insert(pandoc.Link(text, ref_href(c.id, r), "", { class = "ocots-ref" }))
     end
   end
   return out

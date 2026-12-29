@@ -50,6 +50,17 @@
    "page": "chap-un.html",
    "file": "1-chap/chap.qmd"
   },
+  "sec:sous": {
+   "label": "sec:sous",
+   "kind": "subsection",
+   "name": "Section",
+   "number": "1.1.1",
+   "counter": "subsection",
+   "value": 1,
+   "page": "chap-un.html",
+   "file": "1-chap/chap.qmd",
+   "title": "Une sous-section"
+  },
   "exo:premier": {
    "label": "exo:premier",
    "kind": "exercise",

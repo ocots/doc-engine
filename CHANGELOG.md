@@ -4,6 +4,12 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- A reference to a title of level 3 that has a label, `### The price {#sec:price}`: `@sec:price` is "Section 1.1.2" in the PDFs, and "Section “The price”" on the site and on the web slides, which do not number it. It was an unknown reference. `numbering.json` has the kind `subsection`, and its field `title`. For ocourses/controle-optimal.dev#6. Tests: `tests/test_filtre.py`, `tests/test_contrat.py`.
+
 ## v0.30.0 — 2026-12-29
 
 ### Added
