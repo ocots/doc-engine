@@ -4,6 +4,12 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- `./build pdf poly` builds only this PDF, or the ones named: `td-1-enonce`, `transparents` for the slides in both formats. The PDFs already built stay. Without a name, every PDF, as before. For ocourses/controle-optimal.dev#6. Tests: `tests/test_build.py`.
+
 ## v0.30.0 — 2026-12-29
 
 ### Added
