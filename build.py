@@ -271,11 +271,29 @@ def part(title: str, language: str | None) -> None:
     host.REPORT.part(title, host.language_code(language) if several else None)
 
 
-def build_pdf(drafts: bool = False, language: str | None = None) -> Path:
+def chosen_pdfs(names: list[str], pdfs: list[dict]) -> list[dict]:
+    """The documents asked for by their NAMES, all of them without names; `transparents` is the
+    slides in both formats."""
+    if not names:
+        return pdfs
+    built = [doc["name"] for doc in pdfs]
+    wanted = set()
+    for name in names:
+        found = {n for n in built if n == name
+                 or name == "transparents" and n.startswith("transparents-")}
+        if not found:
+            raise BuildError(f"no PDF {name!r}; there are: {', '.join(built)}")
+        wanted |= found
+    return [doc for doc in pdfs if doc["name"] in wanted]
+
+
+def build_pdf(drafts: bool = False, language: str | None = None,
+              names: list[str] | None = None) -> Path:
     """Every PDF of the edition: the poly, and the statement (and solutions) of each tutorial.
 
     In the public edition (the students'), the solutions of a tutorial are built only when
     published (content/structure.toml). The drafts edition writes <name>-drafts.pdf.
+    With NAMES, only these documents; the PDFs already built stay.
     """
     edition = "dev" if drafts else "public"
     part("PDF, teachers' edition" if drafts else "PDF", language)
@@ -284,7 +302,8 @@ def build_pdf(drafts: bool = False, language: str | None = None) -> Path:
     out.mkdir(parents=True, exist_ok=True)
     docs = host.documents(edition, language)
     first = None
-    pdfs = [doc for doc in docs if doc.get("format") != "ipynb"]  # the notebooks: ./build tp
+    # the notebooks: ./build tp
+    pdfs = chosen_pdfs(names or [], [doc for doc in docs if doc.get("format") != "ipynb"])
     for i, doc in enumerate(pdfs):
         t = time.time()
         name = doc["name"]
@@ -713,7 +732,10 @@ same kind already running, on the same port: they do not pile up."""),
 ./build open transparents     the slides in PDF (beamer), 16:9; transparents-4x3: 4:3
 --drafts: the teachers' edition (<name>-drafts.pdf); --lang en: a translation."""),
     ("Build", "pdf", "every PDF, students' edition: the poly, the tutorials, the slides",
-     """Every PDF of the public edition, the students' one (published sections only):
+     """./build pdf              every PDF
+./build pdf poly         only this one, or these: td-1-enonce, transparents (16:9 and 4:3)…
+
+Every PDF of the public edition, the students' one (published sections only):
 out/<language>/pdf/poly.pdf, and for each tutorial out/<language>/pdf/td-N-enonce.pdf,
 with td-N-corrige.pdf when its solutions are published (content/structure.toml), and the
 slides of the chapters that have their own (beamer), in both formats from the same sources:
@@ -824,7 +846,7 @@ def run_command(args: argparse.Namespace) -> None:
     """What the command line asks for."""
     if args.command == "pdf":
         for language in host.build_languages(args.lang):
-            pdf = build_pdf(args.drafts, language)
+            pdf = build_pdf(args.drafts, language, args.names)
         host.REPORT.done(results("pdf", args.lang))
         if args.open:
             open_file(pdf)
@@ -892,9 +914,11 @@ def main(argv=None) -> int:
                                  help="poly (default), td-1-enonce, td-1-corrige…, transparents (16:9), "
                                       "transparents-4x3, slides")
     parsers["open"].add_argument("--drafts", action="store_true", help="the teachers' edition")
+    parsers["pdf"].add_argument("names", nargs="*", metavar="name",
+                                help="only these PDFs: poly, td-1-enonce, transparents… (default: all)")
     parsers["pdf"].add_argument("--drafts", action="store_true",
                                 help="the teachers' edition: drafts and every solution")
-    parsers["pdf"].add_argument("--open", action="store_true", help="open the poly when built")
+    parsers["pdf"].add_argument("--open", action="store_true", help="open the first one when built")
     parsers["tp"].add_argument("--drafts", action="store_true", help="also the notebooks with solutions")
     for name in ("site", "review"):
         parsers[name].add_argument("--full", action="store_true", help="render every page")
