@@ -10,6 +10,12 @@ local function latexb(s) return pandoc.RawBlock("latex", s) end
 
 local function html(s) return pandoc.RawBlock("html", s) end
 
+-- A plain text that becomes raw HTML, with the spaces of French (french_spaces, inlines.lua).
+local function french_text(s)
+  if not (state.is_html and state.french) then return s end
+  return (s:gsub(" ([:;?!])", "\u{a0}%1"):gsub(" »", "\u{a0}»"):gsub("« ", "«\u{a0}"))
+end
+
 -- open .. items .. close, without table.unpack in the middle of a list
 -- (there, Lua would only expand its first element).
 local function wrap(open, items, close)
@@ -149,6 +155,7 @@ return {
   latex = latex,
   latexb = latexb,
   html = html,
+  french_text = french_text,
   wrap = wrap,
   named_ref = named_ref,
   concat = concat,

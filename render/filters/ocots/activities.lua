@@ -5,7 +5,7 @@ local S = require("ocots.words")
 local helpers = require("ocots.helpers")
 
 local is_latex, is_html = state.is_latex, state.is_html
-local latex, html = helpers.latex, helpers.html
+local latex, html, french_text = helpers.latex, helpers.html, helpers.french_text
 
 local function escape_html(s)
   return (s:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;"))
@@ -15,8 +15,8 @@ local function activity_card(a)
   return html('<a class="activite dans-le-cours" href="' .. a.page .. '"><img src="' .. a.image
     .. '" alt=""><span class="activite-corps"><span class="activite-type"><b>'
     .. escape_html(S["activity-" .. a.type]) .. "</b> · " .. string.format("%d", a.minutes) .. " min</span>"
-    .. '<span class="activite-titre">' .. escape_html(a.title) .. "</span>"
-    .. '<span class="activite-resume">' .. escape_html(a.summary) .. "</span></span></a>")
+    .. '<span class="activite-titre">' .. escape_html(french_text(a.title)) .. "</span>"
+    .. '<span class="activite-resume">' .. escape_html(french_text(a.summary)) .. "</span></span></a>")
 end
 
 -- A title is plain text (« Atelier ε–N »); pdflatex has no Greek letter outside a formula.

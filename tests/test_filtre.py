@@ -190,6 +190,38 @@ class TestGuillemets(unittest.TestCase):
                       "(«~fin~»).", tex)
 
 
+class TestFrenchSpaces(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        def change(content):
+            chapter = content / "1-chap/chap.qmd"
+            text = chapter.read_text()
+            before = "Une phrase avant l'exercice."
+            assert text.count(before) == 1
+            chapter.write_text(text.replace(before, (
+                "On a deux cas : $x$ ; « $y$ » ou *z* ? Non ! Avec `a : b`, $c : d$ et 1 :2. "
+                + before)))
+        cls.root = assemble("public", change)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.root, ignore_errors=True)
+
+    def text(self, page, *meta):
+        html = " ".join(render(self.root, page, "html", *meta).split(" "))
+        return re.sub(r"<[^>]+>", "", html).replace("\n", " ").replace("&nbsp;", "\u00a0")
+
+    def test_no_mark_starts_a_line_of_the_site(self):
+        # regression: ":" was alone at the start of a line, on the home page of a course
+        text = self.text("chap-un.qmd", "lang=fr")
+        self.assertIn("deux cas\u00a0: x\u2060\u00a0; «\u00a0\u2060y\u2060\u00a0» ou z\u00a0? Non\u00a0! ", text)
+        self.assertIn("a : b", text)  # neither code nor a formula
+        self.assertIn("et 1 :2.", text)
+
+    def test_english_has_none(self):
+        self.assertIn("deux cas : x ; ", self.text("chap-un.qmd", "lang=en"))
+
+
 class TestTd(unittest.TestCase):
     def test_l_enonce_sans_corrige(self):
         root = Cours.root("dev")

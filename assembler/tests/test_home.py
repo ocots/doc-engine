@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from assembler.home import animations, first_sentence, in_order, objectives, picture
+from assembler.home import animations, cut, first_sentence, in_order, objectives, picture
 from assembler.lang import NAMES
 from assembler.tree import _pandoc_json, build_tree, stringify
 
@@ -119,6 +119,16 @@ class TestObjectives(Course):
         self.assertEqual(found["td:td1"], "You can: compute $N$ of @exo:a; measure it.")
         self.assertEqual(found["td:td2"], "You can: compute, measure")
         self.assertEqual(found["tp:tp1"], "A list follows.")
+
+
+class TestCut(Course):
+    def test_a_warning_for_a_chapter_and_not_for_a_tutorial(self):
+        long = "A word " * 40 + "ends."
+        root, tree = self.course(td1=long)
+        self.assertEqual(cut(root, tree), [])
+        (root / "content/a.qmd").write_text(f"# A {{#chap:a}}\n\n{long} Then more.\n")
+        warning, = cut(root, tree)
+        self.assertIn("a.qmd: the first sentence has 285 characters", warning)
 
 
 class TestPicture(Course):

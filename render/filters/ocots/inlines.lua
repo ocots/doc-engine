@@ -1,5 +1,5 @@
 -- What is inside the text: citations, cross-references, marks of the index, equations, and the
--- spaces of the guillemets.
+-- spaces that do not break.
 
 local state = require("ocots.state")
 local S = require("ocots.words")
@@ -203,10 +203,31 @@ local function guillemets(inlines)
   return inlines
 end
 
+-- In French, a page of the site or a slide: neither the spaces inside « … » nor the one before
+-- : ; ? ! breaks, so none of these marks is alone at the start of a line. In a PDF, LaTeX does it
+-- for the marks. A browser may cut between a formula and such a space: a word joiner (U+2060)
+-- between the two forbids it.
+local function french_spaces(inlines)
+  for i, x in ipairs(inlines) do
+    if x.t == "Space" or x.t == "SoftBreak" then
+      local before, after = inlines[i - 1], inlines[i + 1]
+      local opening = before and before.t == "Str" and before.text:match("«$")
+      local mark = after and after.t == "Str" and (after.text:match("^»")
+        or (after.text:match("^[:;?!]") and not after.text:match("^[:;?!]+[%w=]")))
+      if opening or mark then
+        inlines[i] = pandoc.Str((before and before.t == "Math" and "\u{2060}" or "") .. "\u{a0}"
+                                .. (after and after.t == "Math" and "\u{2060}" or ""))
+      end
+    end
+  end
+  return inlines
+end
+
 return {
   Cite = Cite,
   Span = Span,
   index_anchors = index_anchors,
   Math = Math,
   guillemets = guillemets,
+  french_spaces = french_spaces,
 }
