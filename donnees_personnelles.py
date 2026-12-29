@@ -23,6 +23,10 @@ The file .donnees-personnelles.toml, at the root of the repository, has the path
 after a look at them (`autorises`) and the accepted domains (`domaines`). Exit status: 1 if a
 file is refused or if git cannot be read, 0 otherwise.
 
+The data of a figure are accepted without that: data/<name>.csv (and its copy for the site) when
+code/experiments/<name>.jl computes it, and when it has only numbers under its header. Its
+content is read as the others'.
+
 A check does not prove that there is no personal data: it stops the common cases. The rule
 is still the one of AGENTS.md: in doubt, do not commit.
 """
@@ -90,6 +94,26 @@ def allowed(path: str, config: dict) -> bool:
     return any(fnmatch.fnmatch(path, pattern) for pattern in config.get("autorises", []))
 
 
+def computed(path: str, data: bytes | None, in_git: bool = True) -> bool:
+    """The data of a figure: data/<name>.csv, that the script of the same name computes, with
+    only numbers under its header. Outside git, also its copy in a folder data/ of the site."""
+    p = Path(path)
+    if (p.suffix != ".csv" or p.parent.name != "data" or (in_git and len(p.parts) != 2)
+            or not (ROOT / "code/experiments" / f"{p.stem}.jl").is_file()):
+        return False
+    rows = [line for line in (text_of(data or b"") or "").splitlines()
+            if line.strip() and not line.startswith("#")]
+    return len(rows) > 1 and all(is_number(cell) for row in rows[1:] for cell in row.split(","))
+
+
+def is_number(cell: str) -> bool:
+    try:
+        float(cell or "nan")  # an empty cell: a value that is missing
+    except ValueError:
+        return False
+    return True
+
+
 def text_of(data: bytes) -> str | None:
     """The text of a content, None if it is not text. Spreadsheets also export in UTF-16 and
     in the encoding of Windows: both are read."""
@@ -115,7 +139,7 @@ def faults_of(path: str, data: bytes | None, config: dict, in_git: bool = True) 
     folders = [d for d in p.parts[:-1] if plain(d) in FOLDERS]
     if folders:
         faults.append(f"folder {folders[0]}/: data of the year, kept out of git")
-    if p.suffix.lower() in EXTENSIONS:
+    if p.suffix.lower() in EXTENSIONS and not computed(path, data, in_git):
         faults.append(f"file {p.suffix}: a list or a table of marks")
     known = p.suffix.lower() in TEXT
     if data is None or (not in_git and "site_libs" in p.parts and not known):

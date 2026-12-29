@@ -11,6 +11,10 @@ One section per version, the most recent first. The section "Unreleased" collect
 - A reference to a title of level 3 that has a label, `### The price {#sec:price}`: `@sec:price` is "Section 1.1.2" in the PDFs, and "Section “The price”" on the site and on the web slides, which do not number it. It was an unknown reference. `numbering.json` has the kind `subsection`, and its field `title`. For ocourses/controle-optimal.dev#6. Tests: `tests/test_filtre.py`, `tests/test_contrat.py`.
 - `./build pdf poly` builds only this PDF, or the ones named: `td-1-enonce`, `transparents` for the slides in both formats. The PDFs already built stay. Without a name, every PDF, as before. For ocourses/controle-optimal.dev#6. Tests: `tests/test_build.py`.
 
+### Changed
+
+- A course may compute the data of a figure with a script without a package: `./build data` runs the scripts of `code/experiments/` without a `Project.toml` when there is none, and `./build test` runs the tests of `code/` only when it has one. The check of personal data accepts `data/<name>.csv`, and its copy on the site, when `code/experiments/<name>.jl` exists and the file has only numbers under its header; its content is still read. For ocourses/controle-optimal.dev#6. Tests: `tests/test_build.py`, `tests/test_donnees_personnelles.py`.
+
 ### Fixed
 
 - Slides in PDF: a figure that computes its data in a loop before its `tikzpicture` is in its place. The end of each line of the loop was a space, which pushed the figure to the right, out of the slide, without a message. For ocourses/controle-optimal.dev#6. Test: `tests/test_filtre.py`.

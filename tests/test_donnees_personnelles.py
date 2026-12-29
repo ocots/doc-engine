@@ -42,6 +42,37 @@ class TestPaths(unittest.TestCase):
                                "La note de bas de page cite le nom d'un théorème."), [])
 
 
+class TestComputedData(unittest.TestCase):
+    """data/<name>.csv, with the script that computes it."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        experiments = Path(tmp.name) / "code/experiments"
+        experiments.mkdir(parents=True)
+        (experiments / "gradient.jl").write_text("# writes data/gradient.csv\n")
+        p = mock.patch.object(donnees_personnelles, "ROOT", Path(tmp.name))
+        p.start()
+        self.addCleanup(p.stop)
+
+    NUMBERS = "k,norm,bound\n0,1.5,NaN\n1,2e-3,\n"
+
+    def test_accepted(self):
+        self.assertEqual(check("data/gradient.csv", self.NUMBERS), [])
+        self.assertEqual(check("render/generated/data/gradient.csv", self.NUMBERS, in_git=False), [])
+
+    def test_refused(self):
+        for path, text in [("data/other.csv", self.NUMBERS),       # no script
+                           ("gradient.csv", self.NUMBERS),         # elsewhere
+                           ("td/data/gradient.csv", self.NUMBERS),
+                           ("data/gradient.xlsx", self.NUMBERS),
+                           ("data/gradient.csv", ""),
+                           ("data/gradient.csv", "a,b\nDupont,12\n"),  # not only numbers
+                           ("data/gradient.csv", "n,x,y\n21000001,12,3\n")]:  # student numbers
+            with self.subTest(path=path, text=text):
+                self.assertTrue(check(path, text))
+
+
 class TestContents(unittest.TestCase):
     def test_header_of_a_list(self):
         self.assertTrue(check("a.md", "| Nom | Prénom | Groupe |\n|---|---|---|\n"))

@@ -40,7 +40,7 @@ schema = 1
 
 [steps]
 lean = false            # lean/: proofs checked by every build
-julia = false           # code/: its tests in ./build test, its experiments in ./build data
+julia = false           # code/: its tests in ./build test (with code/Project.toml), its experiments in ./build data
 
 [checks]
 personal-data = true    # ./build test and the publication refuse personal data
