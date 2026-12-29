@@ -21,7 +21,7 @@ from pathlib import Path
 
 from . import quarto
 from .figures import figure_files
-from .tree import DOCUMENTS, Tree, _pandoc_json, attr, brick_kind, read_ast, stringify
+from .tree import COURSE, DOCUMENTS, Tree, _pandoc_json, attr, brick_kind, read_ast, stringify
 
 LIMIT = 240            # characters of an objective
 ENDS = (".", "!", "?", "…")
@@ -152,7 +152,7 @@ def in_order(tree: Tree) -> list[dict]:
     and the files that have a card, the chapters, each followed by the tutorials then the
     practical works whose last chapter it is. One that draws on no chapter comes at the end.
     An exam has no card: the menu lists them."""
-    shown = [f for f in tree.files if f["kind"] not in DOCUMENTS]
+    shown = [f for f in tree.files if f["kind"] in COURSE]
     place = {f["page"]: rank for rank, f in enumerate(shown)}  # the page of a chapter -> its rank
     after: dict[int, list[dict]] = {}
     for f in tree.files:

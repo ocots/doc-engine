@@ -9,6 +9,7 @@ local macros = require("ocots.macros")
 local is_latex, is_html, is_ipynb = state.is_latex, state.is_html, state.is_ipynb
 local latex, named_ref, ref_text = helpers.latex, helpers.named_ref, helpers.ref_text
 local ref_href, of_course, omitted = helpers.ref_href, helpers.of_course, helpers.omitted
+local other_document = helpers.other_document
 local expand_macros = macros.expand_macros
 
 -- A bibliographic citation: [@abbott2015, chap. 2] -> "[1, chap. 2]". The number is that of
@@ -65,7 +66,10 @@ local function Cite(cite)
     local r = state.entries[c.id]
     if i > 1 then out:insert(pandoc.Str(", ")) end
     local n = state.td_numbers and state.td_numbers[c.id]
-    if n then
+    local elsewhere = not n and other_document(c.id, r)
+    if elsewhere then
+      out:insert(elsewhere)
+    elseif n then
       -- an exercise this tutorial includes: its number here
       if is_latex then
         out:insert(latex(named_ref(r.name, c.id)))

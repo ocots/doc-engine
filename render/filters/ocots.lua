@@ -105,6 +105,13 @@ local function Pandoc(doc)
     local file = assert(io.open(dir .. "/references.json", "r"))
     references = pandoc.read(file:read("a"), "json").blocks
     file:close()
+    if meta["ocots-references"] then  -- the supplement: only those it cites
+      local cited = {}
+      for _, key in ipairs(meta["ocots-references"]) do
+        cited["ref-" .. pandoc.utils.stringify(key)] = true
+      end
+      references[1].content = references[1].content:filter(function(b) return cited[b.identifier] end)
+    end
   end
   if numbering.lang then
     for k, v in pairs(numbering.lang.strings) do S[k] = v end
@@ -125,6 +132,7 @@ local function Pandoc(doc)
       if page == state.current_page then state.recorded_page = f.page end
     end
   end
+  state.supplement = numbering.supplement
   if meta["ocots-files"] then
     state.doc_files = {}
     for _, f in ipairs(meta["ocots-files"]) do state.doc_files[pandoc.utils.stringify(f)] = true end
@@ -132,6 +140,9 @@ local function Pandoc(doc)
 
   for _, f in ipairs(numbering.files) do
     if f.kind == "section" or f.kind == "part" then state.course_files[f.file] = true end
+    if f.kind == "supplement" and state.doc_files and state.doc_files[f.file] then
+      state.in_supplement = true
+    end
   end
   for _, f in ipairs(numbering.files) do
     if f.kind == "td" and (f.page == state.recorded_page or (state.doc_files and state.doc_files[f.file])) then

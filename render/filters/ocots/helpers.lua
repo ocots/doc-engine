@@ -83,6 +83,9 @@ local function on_slide(label)
 end
 
 local function ref_href(label, r)
+  if state.supplement and r.page == state.supplement.page then
+    return r.page .. "#nameddest=" .. label  -- a PDF
+  end
   if state.view == "slides" then
     -- pandoc writes an internal link of reveal.js #/id: the id alone here
     if state.bricks[label] and on_slide(label) then return "#" .. slide_id(label) end
@@ -103,7 +106,21 @@ local function exercise_entry(label)
 end
 
 local function of_course(r)
-  return (r.kind == "equation" and ("(" .. r.number .. ")") or ref_text(r)) .. " " .. S["of-course"]
+  return ref_text(r) .. " " .. S["of-course"]
+end
+
+-- Between the course and its supplement, two documents numbered apart: "Théorème A.1.2 des
+-- Compléments" from the course, "Théorème 1.2.3 du poly" from the supplement. nil for a
+-- reference that stays in its document. A PDF leads there through the site, when there is one.
+local function other_document(label, r)
+  if not state.supplement or (state.doc_files and state.doc_files[r.file]) then return nil end
+  local there = r.page == state.supplement.page
+  if not there and not (state.in_supplement and state.course_files[r.file]) then return nil end
+  local text = there and ref_text(r) .. " " .. S["of-supplement"] or of_course(r)
+  local address = r.page .. (there and "#nameddest=" or "#") .. label
+  if state.is_html then return pandoc.Link(text, address, "", { class = "ocots-ref" }) end
+  local site = state.supplement.site
+  return site and pandoc.Link(text, site .. "/" .. address) or pandoc.Str(text)
 end
 
 local function omitted(label)
@@ -145,6 +162,7 @@ return {
   ref_href = ref_href,
   exercise_entry = exercise_entry,
   of_course = of_course,
+  other_document = other_document,
   omitted = omitted,
   point_after = point_after,
   lead_words = lead_words,

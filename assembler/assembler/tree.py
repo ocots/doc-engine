@@ -72,6 +72,12 @@ CATEGORY = {k: "statement" for k in STATEMENTS} | {
 # The kinds of the files of structure.toml that are documents of their own, numbered apart:
 # tutorials, practical works and exams (exams.py).
 DOCUMENTS = ("td", "tp", "exam")
+# The files of the course itself: its parts and its chapters.
+COURSE = ("part", "section")
+# The chapters of the supplement, a second PDF numbered A, B, C: longer proofs, reminders. They
+# have no page on the site, so what leads to them leads to that PDF.
+SUPPLEMENT = "supplement"
+SUPPLEMENT_PDF = "complements"
 # The attribute of a div of a tutorial that includes an exercise of the course.
 INCLUDE = "exercise"
 ACTIVITY = "activity"
@@ -156,7 +162,7 @@ class Entry:
 class Tree:
     bricks: list[Brick]
     entries: dict[str, Entry]
-    files: list[dict]          # {file, page, kind: "part"|"section"|..., label, title, short, status}
+    files: list[dict]          # {file, page, kind: "part"|"section"|"supplement"|..., label, title, short, status}
     loose_refs: dict[str, set[str]]  # file -> labels cited outside bricks
     # file -> the sequence of its blocks, for the rules of the conventions (conventions.py):
     # ("brick", label), ("text", ""), ("header", label), ("ignore", "P5 reason")
@@ -444,7 +450,10 @@ def solution_refs(answers: list, label: str) -> dict[str, set[str]]:
     return {name: cited_labels([v.get(name, v["full"]) for v in each]) for name in names}
 
 
-def page_of(label: str) -> str:
+def page_of(label: str, kind: str = "") -> str:
+    """Where the site shows a file: its page, or the PDF of the supplement."""
+    if kind == SUPPLEMENT:
+        return f"{SUPPLEMENT_PDF}.pdf"
     return label.replace(":", "-") + ".html"
 
 

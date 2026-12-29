@@ -24,7 +24,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import quarto
-from .tree import AssemblyError, Tree, attr, brick_kind, is_answer, read_ast, stringify, walk
+from .tree import (
+    COURSE,
+    SUPPLEMENT,
+    AssemblyError,
+    Tree,
+    attr,
+    brick_kind,
+    is_answer,
+    read_ast,
+    stringify,
+    walk,
+)
 
 CSL = Path(__file__).with_name("numeric.csl")
 INDEX_CLASSES = {"idx": False, "idxdef": True}  # class -> whether it is the definition
@@ -72,12 +83,13 @@ class References:
 
     numbers: dict[str, int] = field(default_factory=dict)
     document: dict | None = None
+    supplement: list[str] = field(default_factory=list)  # those that the supplement cites
 
 
-def cited_keys(root: Path, tree: Tree) -> dict[str, str]:
-    """The bibliographic keys cited in the files of the edition -> the first file citing each."""
+def cited_keys(root: Path, files: list[dict]) -> dict[str, str]:
+    """The bibliographic keys cited in these files and their slides -> the first file citing each."""
     keys: dict[str, str] = {}
-    names = [f["file"] for f in tree.files] + [f["slides"] for f in tree.files if f.get("slides")]
+    names = [f["file"] for f in files] + [f["slides"] for f in files if f.get("slides")]
     for name in names:
         def visit(n, name=name):
             if n.get("t") == "Cite":
@@ -90,7 +102,7 @@ def cited_keys(root: Path, tree: Tree) -> dict[str, str]:
 
 def references(root: Path, tree: Tree, language: str) -> References:
     """Citeproc on every key cited; a key that content/references.bib does not have is an error."""
-    keys = cited_keys(root, tree)
+    keys = cited_keys(root, tree.files)
     if not keys:
         return References()
     bib = root / "content/references.bib"
@@ -115,7 +127,8 @@ def references(root: Path, tree: Tree, language: str) -> References:
                for k in sorted(set(keys) - set(order))]
     if unknown:
         raise AssemblyError("\n".join(unknown))
-    return References({k: i for i, k in enumerate(order, 1)}, document)
+    return References({k: i for i, k in enumerate(order, 1)}, document,
+                      sorted(cited_keys(root, [f for f in tree.files if f["kind"] == SUPPLEMENT])))
 
 
 # ---------------------------------------------------------------- index
@@ -165,10 +178,10 @@ def _marks_of(block, variant: str | None = None, answer: bool = False):
 
 def index_marks(root: Path, tree: Tree, decisions: dict) -> list[Mark]:
     """The marks of the course that the site shows (`decisions`: those of its view). The
-    tutorials have none: they are not in the index of the PDF either."""
+    supplement has an index of its own, in its PDF. The tutorials have none: they are not in the index of the PDF either."""
     out = []
     for f in tree.files:
-        if f["kind"] not in ("part", "section"):
+        if f["kind"] not in COURSE:
             continue
         rank, section = 0, f["label"]
         for block in read_ast(root / "content" / f["file"]):

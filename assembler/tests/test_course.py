@@ -66,6 +66,30 @@ class TestChapters(unittest.TestCase):
         # a part does not start the numbers of the chapters again
         self.assertEqual([tree.entries[f["label"]].number for f in tree.files], ["1", "I", "2"])
 
+    def test_a_supplement_is_numbered_apart_in_letters(self):
+        first, second = CHAPTERS["section"]
+        exercises = {"id": "sec:exercises", "file": "a/3-exercises.qmd", "status": "published"}
+        tree = build_tree(FIXTURE, {"section": [first, exercises], "supplement": [second]},
+                          "dev", NAMES["fr"], "chapter")
+        self.assertEqual([f["label"] for f in tree.files],
+                         ["sec:first", "sec:exercises", "sec:second"])
+        self.assertEqual([tree.entries[f["label"]].number for f in tree.files], ["1", "2", "A"])
+        inside = [e for e in tree.entries.values() if e.file == second["file"]]
+        self.assertEqual({e.page for e in inside}, {"complements.pdf"})
+        self.assertTrue(all(e.number.startswith("A") for e in inside if e.counter), inside)
+        article = build_tree(FIXTURE, {"section": [first], "supplement": [second]}, "dev",
+                             NAMES["fr"], "section")
+        self.assertEqual(article.entries["sec:second"].number, "A")
+        self.assertEqual([f["label"] for f in build_tree(  # a draft, as any other
+            FIXTURE, {"section": [first], "supplement": [second]}, "public", NAMES["fr"],
+            "chapter").files], ["sec:first"])
+
+    def test_a_supplement_has_neither_slides_nor_picture(self):
+        for key in ("slides", "picture", "short"):
+            entry = {"id": "sec:second", "file": "a/2-second.qmd", "status": "draft", key: "x"}
+            with self.subTest(key), self.assertRaisesRegex(AssemblyError, f"unknown key '{key}'"):
+                build_tree(FIXTURE, {"supplement": [entry]}, "dev", NAMES["fr"], "chapter")
+
     def test_a_part_has_no_picture(self):
         part = {"id": "part:one", "file": "a/0-part.qmd", "status": "published",
                 "picture": "fig:one"}

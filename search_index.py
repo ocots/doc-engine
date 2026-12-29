@@ -53,7 +53,10 @@ def entries(assembly: Path) -> list[dict]:
     template = numbering.get("lang", {}).get("strings", {}).get("search-alias", "")
     out = []
     bricks = numbering.get("bricks", {})
+    supplement = numbering.get("supplement", {}).get("page")
     for label, brick in bricks.items():
+        if brick["page"] == supplement:  # un PDF, sans page du site
+            continue
         if brick.get("place") == "collection":
             out.append(_collected(label, brick, bricks[brick["of"]], labels[brick["of"]],
                                   numbering["lang"]["strings"], files))
@@ -126,6 +129,8 @@ def supports(numbering: dict) -> dict[str, dict]:
     out = {}
     for f in numbering.get("files", []):
         kind = f.get("kind")
+        if kind == "supplement":
+            continue
         order = {"td": 1, "tp": 2, "exam": 3}.get(kind, 0)
         label = names.get(kind, kind.upper()) if order else strings.get("course", "Course")
         # le nom du chapitre (« Chapitre 1 ») est celui de son entrée ; une partie, un TD, un TP aussi

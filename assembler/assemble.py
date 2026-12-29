@@ -288,7 +288,7 @@ def main(argv=None) -> int:
         old_view.unlink()
     write_assembly(assembly, tree, views, decisions, warnings,
                    lean_links, lean.summary(lean_status) if lean_links else {}, status, lang,
-                   shared, contribute.discuss(meta, status))
+                   shared, contribute.discuss(meta, status), contribute.site_address(meta))
     assembly_rel = Path(os.path.relpath(assembly, root / "render")).as_posix()
     engine.install(root / "render")
     try:

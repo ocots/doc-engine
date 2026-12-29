@@ -79,6 +79,10 @@ $if(sections-alone)$
 % writes 1
 \counterwithin{equation}{section}
 $endif$
+$if(supplement)$
+% The supplement: its chapters are A, B, C (its sections, for files that are sections).
+\renewcommand{\the$if(sections-alone)$section$else$chapter$endif$}{\Alph{$if(sections-alone)$section$else$chapter$endif$}}
+$endif$
 $if(work-status)$
 % la version, écrite par l'assembleur (assembler/version.py) : sous la date, sur la page de titre
 \version{$work-status$}
@@ -105,7 +109,10 @@ $endif$
 \maketitle
 \tableofcontents
 \cleardoublepage
+$if(supplement)$
+$else$
 \InputIfFileExists{generated/notations.tex}{}{}
+$endif$
 \mainmatter
 $body$
 \end{document}

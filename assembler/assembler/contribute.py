@@ -104,6 +104,13 @@ def version_text(status, language: str) -> str:
     return w["after"].format(after=after) if after else w["development"]
 
 
+def site_address(meta: dict) -> str:
+    """The address of the site in the language of `meta`, "" without a published site."""
+    site = meta.get("site", "").rstrip("/")
+    return f"{site}/{meta['language']}" if site and meta["language"] != meta.get(
+        "original-language", meta["language"]) else site
+
+
 def discuss(meta: dict, status) -> dict | None:
     """What the button "Suggest or report" needs, None without a public repository.
 
@@ -121,8 +128,7 @@ def discuss(meta: dict, status) -> dict | None:
            "forms": {k: f"{github}/issues/new?template={file}"
                      for k, file in FORMS.get(original, FORMS["en"]).items()}}
     if meta.get("site"):
-        out["address"] = (meta["site"].rstrip("/") + "/"
-                          + ("" if language == original else f"{language}/"))
+        out["address"] = f"{site_address(meta)}/"
     return out
 
 

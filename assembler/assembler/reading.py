@@ -21,6 +21,7 @@ from .tree import (
     LEAN_NAME_RE,
     LEAN_NOTE,
     STATEMENTS,
+    SUPPLEMENT,
     AssemblyError,
     Brick,
     Tree,
@@ -75,6 +76,9 @@ class FileReader:
         if self.is_document:
             with self.numbering.apart():
                 self._read_blocks(blocks)
+        elif f["kind"] == SUPPLEMENT:
+            with self.numbering.supplement():
+                self._read_blocks(blocks)
         else:
             self._read_blocks(blocks)
         self.tree.loose_refs[self.file] = self.loose
@@ -85,7 +89,7 @@ class FileReader:
     def _set_page(self) -> None:
         f = self.f
         if f["kind"] != "tp":
-            f["page"] = page_of(f["label"])
+            f["page"] = page_of(f["label"], f["kind"])
             return
         languages = f["programming-languages"]
         stem = f["label"].replace(":", "-")
@@ -165,6 +169,9 @@ class FileReader:
             if b["t"] != "Div" or attr(b)[2].get(ACTIVITY) != name:
                 raise AssemblyError(f"{where}: placed between the blocks of a chapter, not "
                                     "inside one")
+            if self.f["kind"] == SUPPLEMENT:
+                raise AssemblyError(f"{where}: placed in a chapter that has a page on the site, "
+                                    "not in the supplement")
             if not b["c"][1]:
                 raise AssemblyError(f"{where}: a sentence must bring it")
             if name in self.tree.activities:
@@ -196,6 +203,9 @@ class FileReader:
                 f"{self.file}: {target} is not an exercise of the course"
                 + (" in this edition (its chapter is a draft)" if target in self.drafts()
                    else ""))
+        if e.page == page_of("", SUPPLEMENT):
+            raise AssemblyError(f"{self.file}: {target} is in the supplement: a tutorial "
+                                "includes the exercises of the course")
         if target in f["exercises"]:
             raise AssemblyError(f"{self.file}: {target} is included twice")
         f["exercises"][target] = len(f["exercises"]) + 1
