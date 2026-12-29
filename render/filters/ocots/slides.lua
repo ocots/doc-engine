@@ -4,7 +4,7 @@
 --
 -- The slides written on their own (a slides file of a chapter, tools/assembler/assembler/
 -- slides.py): # the chapter, ## a section, ### a slide; their bricks are included from the
--- course, ::: {include="label" proof="..."}, and keep their number; ::: opening, invite,
+-- course, ::: {include="label" proof="..." height="..."}, and keep their number; ::: opening, invite,
 -- flash, skills, idea and {simplifies="label"} are the recurring elements of the slides.
 
 local state = require("ocots.state")
@@ -22,7 +22,11 @@ local brick_of, qed_here = bricks.brick_of, bricks.qed_here
 local course_blocks = course.course_blocks
 local quiz_flash = quiz.quiz_flash
 
-local function brick_div(label, proof)
+-- The brick that an inclusion (::: {include="..."}) asks for, and its proof.
+local function included(div)
+  local label, proof = div.attributes["include"], div.attributes["proof"]
+  local height = (div.attributes["height"] or ""):match("^(%d+)%%$")
+  if height then state.figure_heights[label] = tonumber(height) end
   local file = state.entries[label] and state.entries[label].file
   if not file then error("ocots.lua: the slides include " .. label .. ", which has no file") end
   local brick, proof_div
@@ -81,7 +85,7 @@ local function asked(div, class, words)
     if b.t == "Div" and b.classes:includes("answer") then
       answer:extend(expand_slide(b.content))
     elseif b.t == "Div" and b.attributes["include"] then
-      local brick, proof = brick_div(b.attributes["include"], b.attributes["proof"])
+      local brick, proof = included(b)
       shown:insert(brick)
       if proof then answer:insert(proof) end
     else
@@ -104,7 +108,7 @@ expand_slide = function(blocks)
     if b.t ~= "Div" then
       out:insert(b)
     elseif b.attributes["include"] then
-      local brick, proof = brick_div(b.attributes["include"], b.attributes["proof"])
+      local brick, proof = included(b)
       out:insert(brick)
       if proof then out:insert(proof) end
     elseif b.attributes["simplifies"] then

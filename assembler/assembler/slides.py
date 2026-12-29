@@ -14,6 +14,8 @@ made from the chapter itself: one slide per brick the view slides shows.
     ::: {include="thm:..." proof="short"}   a brick of the course, with its number; for a
                                         statement, its proof: a variant of the proof, or
                                         "poly" (a link to it); none by default
+    ::: {include="fig:..." height="45%"}    a figure, at this part of the height of the slide,
+                                        on the web and in the PDF, never wider than the text
     ::: {simplifies="thm:..."}          a simpler statement, written here, said to be a
                                         special case of the statement of the course (SL1)
     ::: idea                            the idea of a proof (SL5)
@@ -33,6 +35,7 @@ A translation (suites.slides.en.qmd) includes the same bricks, in the same order
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from . import quiz
@@ -49,6 +52,8 @@ from .views import Decision
 
 CLASSES = {"opening", "invite", "flash", "quiz", "skills", "idea"}
 ANSWERED = {"invite", "flash", "quiz"}  # the blocks that may hold an ::: answer
+HEIGHT = re.compile(r"(\d+)%")  # of a figure on a slide: a whole percentage
+HEIGHTS = range(10, 91)  # the title and the caption need some room
 POLY = "poly"  # the proof of an included statement: a link to the poly
 
 
@@ -101,6 +106,8 @@ def read_slides(root: Path, tree: Tree) -> tuple[dict[str, dict[str, str | None]
                         elif proof != POLY and proof not in p.variants:
                             errors.append(f"{name}: {target}: no proof variant {proof} (has "
                                           f"{', '.join(p.variants)}, or {POLY})")
+                    if "height" in kv:
+                        errors.extend(_height_errors(name, target, kv["height"]))
                     if b_ is not None:
                         included[target] = proof
                     continue
@@ -128,6 +135,17 @@ def read_slides(root: Path, tree: Tree) -> tuple[dict[str, dict[str, str | None]
         out[name] = included
         f["slides-bricks"] = list(included)
     return out, errors
+
+
+def _height_errors(name: str, target: str, height: str) -> list[str]:
+    """What is wrong with the height that an inclusion gives, if anything."""
+    if not target.startswith("fig:"):
+        return [f"{name}: {target}: height is for a figure"]
+    m = HEIGHT.fullmatch(height)
+    if not m or int(m.group(1)) not in HEIGHTS:
+        return [f"{name}: {target}: height={height!r}: a whole percentage of the height of the "
+                f'slide is expected, from {HEIGHTS[0]}% to {HEIGHTS[-1]}%, as height="45%"']
+    return []
 
 
 def check_translation(root: Path, original: str, translation: str):
