@@ -28,7 +28,7 @@ from .vocabulary import hint
 KEYS = {"id", "file", "status", "short", "solutions", "picture"}
 KEYS_OF = {
     "section": KEYS | {"slides"},
-    "part": KEYS | {"slides", "section"},
+    "part": KEYS - {"picture"} | {"slides", "section"},  # its chapters have the cards
     "td": KEYS,
     "tp": KEYS | {"programming-languages"},
     "exam": KEYS - {"picture"} | {"year", "session"},  # it has no card
@@ -88,15 +88,13 @@ def _check_table(entries: list, kind: str, name: str, seen: dict[str, str]) -> N
 
 
 def files_of(root: Path, structure: dict, edition: str) -> list[dict]:
-    """The files of the edition, in order: grouped in parts ([[part]]) or at the top level
-    ([[section]]), then the tutorials, the practical works and the exams."""
+    """The files of the edition, in order: the chapters at the top level ([[section]]), then the
+    parts ([[part]]) with theirs, then the tutorials, the practical works and the exams. A
+    chapter outside the parts comes before them: in a PDF, a part goes on until the next one."""
     check_structure(structure)
     files = [_chapter(root, s, edition) for s in structure.get("section", [])
              if _in_edition(s, edition)]
     documents = _documents(structure, edition)
-    if files and structure.get("part"):
-        raise AssemblyError("content/structure.toml: sections at the top level and parts "
-                            "cannot be mixed")
     for part in structure.get("part", []):
         if _in_edition(part, edition):
             files.append(_chapter(root, part, edition, "part"))

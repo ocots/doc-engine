@@ -426,7 +426,8 @@ class _RenderWriter:
 
     def file_pages(self) -> None:
         """One page per part, per section and per document, and their groups in the menu."""
-        if not any(f["kind"] == "part" for f in self.tree.files):
+        self.in_group = not any(f["kind"] == "part" for f in self.tree.files)
+        if self.in_group:
             self.sidebar += [f"      - section: {_yaml_str(self.strings['course'])}",
                              "        contents:"]
         menus: dict[str, list[str]] = {kind: [] for kind in DOCUMENTS}
@@ -450,12 +451,14 @@ class _RenderWriter:
             self.sidebar += [f"      - section: {_yaml_str(f'{number}. {menu}')}",
                              f"        href: {stem}.qmd",
                              "        contents:"]
+            self.in_group = True
             return f"{self.names['part']} {number}. {f.get('title', '')}", ""
         text = f"{f.get('number', '')} {f.get('title', '')}".strip()
         if self.chapters:
             text = f"{self.names['chapter']} {text}"
         item = f"{f.get('number', '')} {menu}".strip()
-        self.sidebar += _menu_item(stem, item)
+        # a chapter before the parts stands alone in the menu, at the level of their titles
+        self.sidebar += _menu_item(stem, item, indent=10 if self.in_group else 6)
         return text, _elsewhere(f, self.pdf, self.strings, self.chapters, self.pdf_pages)
 
     def _document_entry(self, f: dict, menu: list[str]) -> tuple[str, str]:
@@ -559,9 +562,9 @@ class _RenderWriter:
 
     def home_page(self) -> None:
         """The home page: the status, the abstract, three buttons (start the course, the
-        lecture notes in PDF, the slides), the slides in PDF, then a card per chapter (or per
-        part), tutorial and practical work, in the order in which one works (home.py). In a
-        corner, the illustration of the course when it has one (metadata.toml:
+        lecture notes in PDF, the slides), the slides in PDF, then a card per chapter,
+        tutorial and practical work, in the order in which one works (home.py), those of a
+        part under its title. In a corner, the illustration of the course when it has one (metadata.toml:
         illustration)."""
         strings = self.strings
         first = "{.btn .btn-primary .ocots-button}"
@@ -580,8 +583,18 @@ class _RenderWriter:
         # by its file: two cards may show the same figure, whose cells are written once
         cells = shared_imports({ojs: (self.root / ojs).read_text().strip()
                                 for ojs in animated.values()})
-        cards = [self._home_card(f, objectives.get(f["label"], ""),
-                                 cells.pop(animated.get(f["label"]), "")) for f in shown]
+        blocks: list[str] = []  # the titles of the parts, and the grids of cards between them
+        cards: list[str] = []
+        for f in [*shown, None]:
+            if f is None or f["kind"] == "part":
+                if cards:
+                    blocks.append("::: {.grid .ocots-cards}\n" + "\n".join(cards) + ":::\n")
+                    cards = []
+                if f:
+                    blocks.append(self._home_part(f, objectives.get(f["label"], "")))
+            else:
+                cards.append(self._home_card(f, objectives.get(f["label"], ""),
+                                             cells.pop(animated.get(f["label"]), "")))
         illustration = _illustration(self.root, self.render, self.meta)
         status = f"::: {{.ocots-status}}\n{self.site_status}\n:::\n\n" if self.site_status else ""
         invitation = contribute.message(self.meta.get("repository", ""), self.language)
@@ -593,13 +606,20 @@ class _RenderWriter:
             f"{HTML_NOTE}\n\n{illustration}{status}"
             + (f"::: {{.ocots-abstract}}\n{self.abstract}\n:::\n\n" if self.abstract else "") +
             "::: {.ocots-actions}\n" + "\n".join(buttons) + "\n:::\n\n" + slides_pdf
-            + "::: {.grid .ocots-cards}\n" + "\n".join(cards) + ":::\n"
+            + "\n".join(blocks)
             + (f"\n::: {{.ocots-contribute}}\n{invitation}\n:::\n" if invitation else ""))
+
+    def _home_part(self, f: dict, objective: str) -> str:
+        """The title of a part above the cards of its chapters: a link to its page, and what it
+        is for."""
+        number = self.tree.entries[f["label"]].number
+        title = f"{self.names['part']} {number}. {f.get('title', '')}"
+        return (f"## [{title}]({_stem(f['page'])}.qmd) {{.unnumbered .ocots-cards-part .mt-5}}\n"
+                + (f"\n{objective}\n" if objective else ""))
 
     def _home_card(self, f: dict, objective: str, cells: str = "") -> str:
         kind = {"section": "chapter" if self.chapters else "section"}.get(f["kind"], f["kind"])
-        number = (self.tree.entries[f["label"]].number if kind == "part"
-                  else f.get("number", ""))
+        number = f.get("number", "")
         links = []
         if kind == "td":
             links = [f"[{text}]({href})"
@@ -702,8 +722,9 @@ def _stem(page: str) -> str:
 SEPARATOR = ['      - text: "---"']
 
 
-def _menu_item(stem: str, text: str, suffix: str = "qmd") -> list[str]:
-    return [f"          - href: {stem}.{suffix}", f"            text: {_yaml_str(text)}"]
+def _menu_item(stem: str, text: str, suffix: str = "qmd", indent: int = 10) -> list[str]:
+    margin = " " * indent
+    return [f"{margin}- href: {stem}.{suffix}", f"{margin}  text: {_yaml_str(text)}"]
 
 
 AUX_LABEL_PAGE = re.compile(r"^\\newlabel\{([^}]+)\}\{\{[^}]*\}\{([^}]*)\}")

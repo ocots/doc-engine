@@ -95,9 +95,9 @@ class TestOrder(Course):
         _, tree = self.course(tp1="Alone.")
         self.assertEqual(self.order(tree), ["a", "b", "tp1"])
 
-    def test_the_parts_have_the_cards(self):
+    def test_the_chapters_of_a_part_follow_it(self):
         _, tree = self.course(parts=True, td1='::: {exercise="exo:a"}\n:::')
-        self.assertEqual(self.order(tree), ["p", "td1"])
+        self.assertEqual(self.order(tree), ["p", "a", "td1", "b"])
 
 
 class TestObjectives(Course):

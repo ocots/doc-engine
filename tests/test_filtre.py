@@ -1318,6 +1318,32 @@ class TestAccueil(unittest.TestCase):
         self.assertIn("[[section]] 1-chap/chap.qmd: picture = 'fig:carte': fig:carte: no file "
                       "content/figures/carte.tex", r.stderr + r.stdout)
 
+    def test_the_cards_of_a_part_are_under_its_title(self):
+        def change(content):
+            (content / "avant.qmd").write_text("# Avant {#chap:avant}\n\nPour commencer.\n")
+            (content / "partie.qmd").write_text("# Le fond {#part:une}\n\nCe qu'elle fait.\n")
+            p = content / "structure.toml"
+            p.write_text('[[section]]\nid = "chap:avant"\nfile = "avant.qmd"\n'
+                         'status = "published"\n\n[[part]]\nid = "part:une"\nfile = "partie.qmd"\n'
+                         'status = "published"\n\n'
+                         + p.read_text().replace("[[section]]", "[[part.section]]"))
+        root = assemble("public", change)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        index = (root / "render/index.qmd").read_text()
+        grids = index.split("::: {.grid .ocots-cards}\n")
+        self.assertEqual(len(grids), 3)
+        self.assertIn("[Avant](chap-avant.qmd)", grids[1])
+        self.assertIn("\n## [Partie I. Le fond](part-une.qmd) {.unnumbered .ocots-cards-part .mt-5}\n\n"
+                      "Ce qu'elle fait.\n", grids[1])
+        self.assertIn("[Un chapitre](chap-un.qmd)", grids[2])
+        self.assertIn("[TD 1]{.ocots-kicker}", grids[2])
+        self.assertRegex(render(root, "index.qmd", "html"), r'<h2[^>]*class="[^"]*ocots-cards-part')
+        # the menu: the chapter at the level of the part, which holds its own
+        self.assertIn('    contents:\n      - href: chap-avant.qmd\n        text: "1 Avant"\n'
+                      '      - section: "I. Le fond"\n        href: part-une.qmd\n        contents:\n'
+                      '          - href: chap-un.qmd\n            text: "2 Un chapitre"\n',
+                      (root / "render/_quarto-generated.yml").read_text())
+
     def with_picture(self, name, written=True):
         def change(content):
             if written:
