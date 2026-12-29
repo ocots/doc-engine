@@ -6,6 +6,10 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ## Unreleased
 
+### Added
+
+- `./build pdf poly` builds only this PDF, or the ones named: `td-1-enonce`, `transparents` for the slides in both formats. The PDFs already built stay. Without a name, every PDF, as before. For ocourses/controle-optimal.dev#6. Tests: `tests/test_build.py`.
+
 ### Fixed
 
 - A reference after a cross-reference, `@thm:main [@book]`, is "Theorem 1.1.2 [3]": it stopped the build. Both in the same brackets, `[@book; @thm:main]`, are refused by `./build test` too, with the name of the file: only the PDF and the site stopped, on an error of Lua. For ocourses/controle-optimal.dev#6. Tests: `tests/test_filtre.py`.
