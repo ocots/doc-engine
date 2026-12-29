@@ -7,7 +7,7 @@ says what its page is for, in the words of the page itself, so that nothing is w
 - a tutorial has its objectives (::: {.objectives});
 - any other page, its opening paragraph, before its first section.
 
-Only the first sentence is kept, and a long one is cut at a word. When the paragraph announces a
+Only the first sentence is kept, and a long one is cut at a word (with a warning for a chapter). When the paragraph announces a
 list ("you can:"), the items of the list are part of the sentence. The picture of a chapter is
 its first figure, as the site draws it. structure.toml may give another to any of them (picture):
 an image, or a figure by its label, animated on the card when it has an interactive version.
@@ -17,11 +17,22 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 from . import quarto
 from .figures import figure_files
-from .tree import COURSE, DOCUMENTS, Tree, _pandoc_json, attr, brick_kind, read_ast, stringify
+from .tree import (
+    COURSE,
+    DOCUMENTS,
+    Tree,
+    Warning_,
+    _pandoc_json,
+    attr,
+    brick_kind,
+    read_ast,
+    stringify,
+)
 
 LIMIT = 240            # characters of an objective
 ENDS = (".", "!", "?", "…")
@@ -123,6 +134,21 @@ def _markdown(paragraphs: list[list]) -> list[str]:
     r = subprocess.run([*quarto.pandoc(), "-f", "json", "-t", "markdown", "--wrap=none"],
                        input=json.dumps(document), check=True, capture_output=True, text=True)
     return r.stdout.strip("\n").split("\n\n")
+
+
+def cut(root: Path, tree: Tree) -> list[str]:
+    """A warning for each chapter or part whose first sentence is too long for the home page,
+    which cuts it. The list of the objectives of a tutorial may be long."""
+    out = []
+    for f in tree.files:
+        if f["kind"] not in ("section", "part"):
+            continue
+        opening = _opening(read_ast(root / "content" / f["file"]))
+        length = len(stringify(first_sentence(opening, limit=sys.maxsize)))
+        if length > LIMIT:
+            out.append(Warning_(f"{f['file']}: the first sentence has {length} characters, and the "
+                                f"home page cuts it after {LIMIT}: make it shorter", f.get("page")))
+    return out
 
 
 def objectives(root: Path, files: list[dict]) -> dict[str, str]:

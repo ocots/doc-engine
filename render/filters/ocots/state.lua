@@ -23,6 +23,7 @@ return {
   -- the view and the page
   view = "",
   current_page = "",
+  french = false,              -- the language of the document (metadata lang)
   -- The same page as numbering.json names it: a practical work has one page per programming
   -- language, and its objects are recorded on the page of the first one.
   recorded_page = "",

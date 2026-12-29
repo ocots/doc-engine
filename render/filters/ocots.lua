@@ -78,7 +78,7 @@ local latexb, html, read_json = helpers.latexb, helpers.html, helpers.read_json
 local read_macros, macros_text = macros.read_macros, macros.macros_text
 local macros_block, macros_before_slides = macros.macros_block, macros.macros_before_slides
 local Cite, Span, index_anchors = inlines.Cite, inlines.Span, inlines.index_anchors
-local Math, guillemets = inlines.Math, inlines.guillemets
+local Math, guillemets, french_spaces = inlines.Math, inlines.guillemets, inlines.french_spaces
 local collect_explorers = explorer.collect_explorers
 local include_exercises = course.include_exercises
 local quiz_answers_blocks = quiz.quiz_answers_blocks
@@ -95,6 +95,7 @@ local function Pandoc(doc)
   local meta = doc.meta
   state.view = pandoc.utils.stringify(meta["ocots-view"] or "")
   if state.view == "" then return nil end
+  state.french = pandoc.utils.stringify(meta.lang or ""):match("^fr") ~= nil
   local dir = pandoc.utils.stringify(meta["ocots-assembly"])
   local references = nil  -- the blocks of the bibliography (references.json)
   local numbering = read_json(dir .. "/numbering.json")
@@ -114,7 +115,7 @@ local function Pandoc(doc)
     end
   end
   if numbering.lang then
-    for k, v in pairs(numbering.lang.strings) do S[k] = v end
+    for k, v in pairs(numbering.lang.strings) do S[k] = helpers.french_text(v) end
     state.part_name = numbering.lang.names.part
   end
   local choices = read_json(dir .. "/view-" .. state.view .. ".json")
@@ -208,6 +209,8 @@ local function Pandoc(doc)
     state.notebook_macros = read_macros(pandoc.utils.stringify(meta["ocots-macros"]))
   end
   doc = doc:walk({ Cite = Cite, Span = Span, Math = Math })
+  -- before the boxes and the titles, some of which become raw HTML
+  if is_html and state.french then doc = doc:walk({ Inlines = french_spaces }) end
   -- the poly is decided before this walk: the spans use it for the index
   state.poly_chapters = state.in_poly and ((meta["top-level-division"] ~= nil
                   and pandoc.utils.stringify(meta["top-level-division"]) == "chapter")

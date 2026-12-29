@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import console  # noqa: E402
-from assembler import activities, contribute, engine, lean  # noqa: E402
+from assembler import activities, contribute, engine, home, lean  # noqa: E402
 from assembler import status as work_status  # noqa: E402
 from assembler.contribute import Means  # noqa: E402
 from assembler.figures import figure_files, unused_files  # noqa: E402
@@ -226,6 +226,7 @@ def main(argv=None) -> int:
         from assembler.conventions import check as conventions
         warnings += conventions(tree)
         warnings += activities.not_placed(games, tree)
+        warnings += home.cut(root, tree)
     if meta["language"] == meta["original-language"]:
         warnings += untranslated(tree, meta, root)
     if args.edition == "dev":  # the public edition may leave out the figures of drafts

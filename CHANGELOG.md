@@ -4,6 +4,16 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- `./build test` warns when the first sentence of a chapter or a part is longer than the 240 characters that its card shows on the home page: it was cut without a word. For ocourses/controle-optimal.dev#9. Test: `assembler/tests/test_home.py`.
+
+### Fixed
+
+- **Visible change**: in French, on the site and the web slides, the spaces before « : ; ? ! » and inside « … » do not break, next to a formula too. Such a mark could be alone at the start of a line; the PDFs were right. For ocourses/controle-optimal.dev#9. Test: `tests/test_filtre.py`.
+
 ## v0.32.0 — 2026-12-29
 
 ### Changed
