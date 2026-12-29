@@ -883,6 +883,56 @@ class TestSettings(unittest.TestCase):
         self.assertIn("julia --project=. a.jl", self.ran)
 
 
+class TestChosenPdfs(unittest.TestCase):
+    PDFS = [{"name": n} for n in ("poly", "complements", "td-1-enonce", "transparents-16x9",
+                                  "transparents-4x3")]
+
+    def names(self, *asked):
+        return [d["name"] for d in build.chosen_pdfs(list(asked), self.PDFS)]
+
+    def test_without_a_name_every_pdf(self):
+        self.assertEqual(self.names(), [d["name"] for d in self.PDFS])
+
+    def test_the_documents_asked_for(self):
+        self.assertEqual(self.names("poly"), ["poly"])
+        self.assertEqual(self.names("td-1-enonce", "poly"), ["poly", "td-1-enonce"])
+        self.assertEqual(self.names("transparents-4x3"), ["transparents-4x3"])
+
+    def test_the_slides_in_both_formats(self):
+        self.assertEqual(self.names("transparents"), ["transparents-16x9", "transparents-4x3"])
+
+    def test_an_unknown_document(self):
+        with self.assertRaisesRegex(host.BuildError, "no PDF 'td-2'; there are: poly, compl"):
+            self.names("poly", "td-2")
+
+    def test_only_the_document_asked_for_is_rendered(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            ran = []
+
+            def run(cmd, **_):
+                ran.append(cmd[2])
+                name = cmd[2].removesuffix(".qmd")
+                (root / "render" / build.SCRATCH).mkdir(parents=True, exist_ok=True)
+                (root / "render" / build.SCRATCH / f"{name}.pdf").write_text("new")
+                (root / "render" / f"{name}.aux").write_text("")
+            (root / "assembly").mkdir()
+            (root / "pdf").mkdir()
+            (root / "pdf/complements.pdf").write_text("old")
+            docs = [d | {"files": []} for d in self.PDFS]
+            with (mock.patch.object(host, "RENDER", root / "render"),
+                  mock.patch.object(host, "pdf_dir", lambda _: root / "pdf"),
+                  mock.patch.object(host, "documents", lambda *_: docs),
+                  mock.patch.object(host, "build_languages", lambda *_: [None]),
+                  mock.patch.object(host, "run", run),
+                  mock.patch.object(host, "run_detail", lambda *_: None),
+                  mock.patch.object(build, "assemble", lambda *_: root / "assembly"),
+                  contextlib.redirect_stdout(io.StringIO())):
+                self.assertEqual(build.build_pdf(names=["poly"]), root / "pdf/poly.pdf")
+            self.assertEqual(ran, ["poly.qmd"])
+            self.assertEqual((root / "pdf/complements.pdf").read_text(), "old")
+
+
 class TestSourceOf(unittest.TestCase):
     LINES = ["/-- Un énoncé. -/", "theorem a (n : Nat) :", "    n = n := by", "  rfl", ""]
 

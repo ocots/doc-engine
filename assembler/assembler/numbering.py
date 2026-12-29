@@ -12,7 +12,7 @@ from contextlib import contextmanager
 
 from .tree import DOCUMENTS, PREFIXES, AssemblyError, Entry, equation_labels
 
-COUNTERS = ("part", "section", "subsection", "theorem", "assumption", "remark", "example",
+COUNTERS = ("part", "section", "subsection", "subsubsection", "theorem", "assumption", "remark", "example",
             "equation", "figure", "exercise", *DOCUMENTS)
 
 
@@ -31,21 +31,23 @@ class Numbering:
     def __init__(self, names: dict, division: str):
         self.names = names
         self.division = division
-        # the LaTeX counters of the two levels of headers of a file
-        self.top, self.sub = (("chapter", "section") if division == "chapter"
-                              else ("section", "subsection"))
+        # the LaTeX counters of the three levels of headers of a file
+        self.top, self.sub, self.subsub = (
+            ("chapter", "section", "subsection") if division == "chapter"
+            else ("section", "subsection", "subsubsection"))
         self.c = dict.fromkeys(COUNTERS, 0)
         self.others = dict.fromkeys(COUNTERS, 0)  # those of the supplement (supplement())
         self.letters = False  # in the supplement: its chapters are A, B, C
         self.entries: dict[str, Entry] = {}
 
     def add(self, f: dict, label: str, kind: str, name: str = "", number: str = "",
-            counter: str | None = None, value: int | None = None) -> None:
+            counter: str | None = None, value: int | None = None,
+            title: str | None = None) -> None:
         if label in self.entries:
             raise AssemblyError(f"{f['file']}: label defined twice: {label} (first in "
                                 f"{self.entries[label].file})")
         self.entries[label] = Entry(label, kind, name, number, counter, value,
-                                    f["page"], f["file"])
+                                    f["page"], f["file"], title)
 
     def reset(self, *counters: str) -> None:
         self.c.update(dict.fromkeys(counters, 0))
@@ -55,7 +57,7 @@ class Numbering:
         """A document of its own is numbered apart: the counters of the course come back after
         it, except those that count the documents."""
         saved = dict(self.c)
-        self.reset("section", "subsection", "theorem", "assumption", "remark", "example",
+        self.reset("section", "subsection", "subsubsection", "theorem", "assumption", "remark", "example",
                    "equation", "exercise")
         yield
         self.c = saved | {k: self.c[k] for k in DOCUMENTS}
@@ -91,7 +93,8 @@ class Numbering:
     def chapter(self, f: dict, label: str) -> None:
         """The title of a file of the course: a chapter, or a section of an article."""
         self.c["section"] += 1
-        self.reset("subsection", "theorem", "remark", "example", "equation", "exercise")
+        self.reset("subsection", "subsubsection", "theorem", "remark", "example", "equation",
+                   "exercise")
         if self.division == "chapter":  # the figures of a book: per chapter
             self.reset("figure")
         f["number"] = self._file()
@@ -101,10 +104,20 @@ class Numbering:
     def section(self, f: dict, label: str) -> None:
         """A header ## of a file of the course."""
         self.c["subsection"] += 1
+        self.reset("subsubsection")
         if self.division == "chapter":  # as the template: Théorème 1.2.3 in a book
             self.reset("theorem", "remark", "example", "exercise")
         self.add(f, label, "section", self.names["section"], self._section(), self.sub,
                  self.c["subsection"])
+
+    def subsection(self, f: dict, label: str, title: str) -> None:
+        """A header ### of a file of the course: counted, and known by its label when it has one.
+        The PDF prints its number; the site does not, so a reference there says its title."""
+        self.c["subsubsection"] += 1
+        if ":" in label:  # not the identifier that pandoc makes from the title
+            self.add(f, label, "subsection", self.names["section"],
+                     f"{self._section()}.{self.c['subsubsection']}", self.subsub,
+                     self.c["subsubsection"], title)
 
     def _file(self) -> str:
         """The number of the file: 2, or B in the supplement."""

@@ -97,6 +97,8 @@ TRANSLATIONS = {"fr": {
     "no practical work with a pyproject.toml": "aucun TP avec un pyproject.toml",
     "Python: creating the environment {name} ({packages})":
         "Python : création de l'environnement {name} ({packages})",
+    "another build is running in this folder{which}: waiting for its end":
+        "une autre construction est en cours dans ce dossier{which} : j'attends sa fin",
     # data, clean, prune
     "Julia is off in build.toml ([steps] julia)": "Julia est désactivé dans build.toml ([steps] julia)",
     "no experiments (code/experiments)": "aucune expérience (code/experiments)",

@@ -45,8 +45,29 @@ local function citation(cite)
   return out
 end
 
+-- A subsection where its number is not shown (the site): Section « Its title », the formulas
+-- of the title included.
+local function named_by_title(r)
+  local out = pandoc.List({ pandoc.Str(r.name .. "\u{a0}") })
+  local before, after = S.quoted:match("^(.-){title}(.*)$")
+  out:insert(pandoc.Str(before))
+  out:extend(pandoc.utils.blocks_to_inlines(pandoc.read(r.title, "markdown-smart").blocks))
+  out:insert(pandoc.Str(after))
+  return out
+end
+
 -- Cross-references: @thm:adjoint (pandoc Cite) -> "Theorem 1.4", link or \ref.
-local function Cite(cite)
+local Cite
+Cite = function(cite)
+  -- pandoc reads "@thm:adjoint [@book]" as one citation, whose first item is in the text
+  local first = cite.citations[1]
+  if #cite.citations > 1 and first.mode == "AuthorInText" and state.entries[first.id]
+     and state.citations[cite.citations[2].id] then
+    local out = Cite(pandoc.Cite({}, { first }))
+    out:insert(pandoc.Space())
+    out:extend(Cite(pandoc.Cite({}, { table.unpack(cite.citations, 2) })))
+    return out
+  end
   local bibliographic = 0
   for _, c in ipairs(cite.citations) do
     if state.citations[c.id] then
@@ -97,7 +118,8 @@ local function Cite(cite)
       out:insert(pandoc.Span(ref_text(r), { class = "ocots-ref-omitted",
                                             title = S.omitted }))
     else
-      out:insert(pandoc.Link(ref_text(r), ref_href(c.id, r), "", { class = "ocots-ref" }))
+      local text = r.kind == "subsection" and is_html and named_by_title(r) or ref_text(r)
+      out:insert(pandoc.Link(text, ref_href(c.id, r), "", { class = "ocots-ref" }))
     end
   end
   return out
