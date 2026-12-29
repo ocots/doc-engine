@@ -7,6 +7,7 @@ details of one; the text is HELP below.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -23,6 +24,7 @@ import console
 import environments
 import host
 import lean_library
+import lock
 import report
 import reproducible
 import search_index
@@ -89,6 +91,15 @@ RESOURCES = "resources"
 
 # Where Quarto writes the PDFs and notebooks, before ./build copies them into out/.
 SCRATCH = "_build"
+
+
+# The commands that write in render/ or out/: one at a time in a checkout (lock.py). ./build serve
+# holds the lock during each of its builds, not between them.
+BUILDS = {"pdf", "tp", "site", "review", "slides", "all", "test", "lean", "clean"}
+
+
+def one_build(command: str) -> contextlib.AbstractContextManager[None]:
+    return lock.one_build(host.INTERNAL / "build.lock", command)
 
 
 # ---------------------------------------------------------------- steps
@@ -260,11 +271,29 @@ def part(title: str, language: str | None) -> None:
     host.REPORT.part(title, host.language_code(language) if several else None)
 
 
-def build_pdf(drafts: bool = False, language: str | None = None) -> Path:
+def chosen_pdfs(names: list[str], pdfs: list[dict]) -> list[dict]:
+    """The documents asked for by their NAMES, all of them without names; `transparents` is the
+    slides in both formats."""
+    if not names:
+        return pdfs
+    built = [doc["name"] for doc in pdfs]
+    wanted = set()
+    for name in names:
+        found = {n for n in built if n == name
+                 or name == "transparents" and n.startswith("transparents-")}
+        if not found:
+            raise BuildError(f"no PDF {name!r}; there are: {', '.join(built)}")
+        wanted |= found
+    return [doc for doc in pdfs if doc["name"] in wanted]
+
+
+def build_pdf(drafts: bool = False, language: str | None = None,
+              names: list[str] | None = None) -> Path:
     """Every PDF of the edition: the poly, and the statement (and solutions) of each tutorial.
 
     In the public edition (the students'), the solutions of a tutorial are built only when
     published (content/structure.toml). The drafts edition writes <name>-drafts.pdf.
+    With NAMES, only these documents; the PDFs already built stay.
     """
     edition = "dev" if drafts else "public"
     part("PDF, teachers' edition" if drafts else "PDF", language)
@@ -273,7 +302,8 @@ def build_pdf(drafts: bool = False, language: str | None = None) -> Path:
     out.mkdir(parents=True, exist_ok=True)
     docs = host.documents(edition, language)
     first = None
-    pdfs = [doc for doc in docs if doc.get("format") != "ipynb"]  # the notebooks: ./build tp
+    # the notebooks: ./build tp
+    pdfs = chosen_pdfs(names or [], [doc for doc in docs if doc.get("format") != "ipynb"])
     for i, doc in enumerate(pdfs):
         t = time.time()
         name = doc["name"]
@@ -568,8 +598,12 @@ def build_sites(review: bool, language: str | None = None, full: bool = False,
 
 def serve(review: bool, port: int, open_browser: bool, language: str | None = None) -> None:
     """Serve a site, built in every language or in one (--lang), and rebuild it on every change."""
-    server.serve("review" if review else "site", Site(review).home,
-                 lambda: build_sites(review, language), port, open_browser)
+    which = "review" if review else "site"
+
+    def rebuild() -> None:
+        with one_build(f"serve {which}"):
+            build_sites(review, language)
+    server.serve(which, Site(review).home, rebuild, port, open_browser)
 
 
 def open_file(path: Path) -> None:
@@ -702,7 +736,10 @@ same kind already running, on the same port: they do not pile up."""),
 ./build open transparents     the slides in PDF (beamer), 16:9; transparents-4x3: 4:3
 --drafts: the teachers' edition (<name>-drafts.pdf); --lang en: a translation."""),
     ("Build", "pdf", "every PDF, students' edition: the poly, the tutorials, the slides",
-     """Every PDF of the public edition, the students' one (published sections only):
+     """./build pdf              every PDF
+./build pdf poly         only this one, or these: td-1-enonce, transparents (16:9 and 4:3)…
+
+Every PDF of the public edition, the students' one (published sections only):
 out/<language>/pdf/poly.pdf, and for each tutorial out/<language>/pdf/td-N-enonce.pdf,
 with td-N-corrige.pdf when its solutions are published (content/structure.toml), and the
 slides of the chapters that have their own (beamer), in both formats from the same sources:
@@ -810,6 +847,55 @@ def results(what: str, only: str | None) -> list[tuple[str, str]]:
             "slides": [("Slides", "./build open slides")]}[what]
 
 
+def run_command(args: argparse.Namespace) -> None:
+    """What the command line asks for."""
+    if args.command == "pdf":
+        for language in host.build_languages(args.lang):
+            pdf = build_pdf(args.drafts, language, args.names)
+        host.REPORT.done(results("pdf", args.lang))
+        if args.open:
+            open_file(pdf)
+    elif args.command == "tp":
+        for language in host.build_languages(args.lang):
+            build_tp(args.drafts, language)
+        host.REPORT.done(results("tp", args.lang))
+    elif args.command in ("site", "review"):
+        build_sites(args.command == "review", args.lang, full=args.full)
+        host.REPORT.done(results(args.command, args.lang))
+    elif args.command == "slides":
+        build_sites(False, args.lang, only=["slides.qmd"])
+        host.REPORT.done(results("slides", args.lang))
+        if args.open:
+            open_document("slides", False, args.lang)
+    elif args.command == "all":
+        for language in host.build_languages(args.lang):
+            build_pdf(language=language)
+            build_tp(language=language, assembled=True)
+        build_sites(False, args.lang)
+        build_sites(True, args.lang)
+        host.REPORT.done([row for what in ("pdf", "tp", "site", "review")
+                     for row in results(what, args.lang)])
+    elif args.command == "serve":
+        serve(args.which == "review", args.port, args.open, args.lang)
+    elif args.command == "stop":
+        if not server.stop():
+            say(tr("no ./build serve running in this checkout"))
+    elif args.command == "open":
+        open_document(args.name, args.drafts, args.lang)
+    elif args.command == "lean":
+        lean_library.lean_status(force=True)
+    elif args.command == "lock":
+        environments.lock_python(args.upgrade)
+    elif args.command == "test":
+        test()
+    elif args.command == "data":
+        data()
+    elif args.command == "clean":
+        clean()
+    elif args.command == "prune":
+        prune(args.days, args.dry_run)
+
+
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else list(argv)
     verbose = "--verbose" in argv  # anywhere, as --no-color
@@ -833,9 +919,11 @@ def main(argv=None) -> int:
                                  help="poly (default), td-1-enonce, td-1-corrige…, transparents (16:9), "
                                       "transparents-4x3, slides")
     parsers["open"].add_argument("--drafts", action="store_true", help="the teachers' edition")
+    parsers["pdf"].add_argument("names", nargs="*", metavar="name",
+                                help="only these PDFs: poly, td-1-enonce, transparents… (default: all)")
     parsers["pdf"].add_argument("--drafts", action="store_true",
                                 help="the teachers' edition: drafts and every solution")
-    parsers["pdf"].add_argument("--open", action="store_true", help="open the poly when built")
+    parsers["pdf"].add_argument("--open", action="store_true", help="open the first one when built")
     parsers["tp"].add_argument("--drafts", action="store_true", help="also the notebooks with solutions")
     for name in ("site", "review"):
         parsers[name].add_argument("--full", action="store_true", help="render every page")
@@ -867,51 +955,9 @@ def main(argv=None) -> int:
             host.REPORT.drift(host.ROOT)
             if host.build_settings().personal_data:
                 host.REPORT.hook(host.ROOT)
-        if args.command == "pdf":
-            for language in host.build_languages(args.lang):
-                pdf = build_pdf(args.drafts, language)
-            host.REPORT.done(results("pdf", args.lang))
-            if args.open:
-                open_file(pdf)
-        elif args.command == "tp":
-            for language in host.build_languages(args.lang):
-                build_tp(args.drafts, language)
-            host.REPORT.done(results("tp", args.lang))
-        elif args.command in ("site", "review"):
-            build_sites(args.command == "review", args.lang, full=args.full)
-            host.REPORT.done(results(args.command, args.lang))
-        elif args.command == "slides":
-            build_sites(False, args.lang, only=["slides.qmd"])
-            host.REPORT.done(results("slides", args.lang))
-            if args.open:
-                open_document("slides", False, args.lang)
-        elif args.command == "all":
-            for language in host.build_languages(args.lang):
-                build_pdf(language=language)
-                build_tp(language=language, assembled=True)
-            build_sites(False, args.lang)
-            build_sites(True, args.lang)
-            host.REPORT.done([row for what in ("pdf", "tp", "site", "review")
-                         for row in results(what, args.lang)])
-        elif args.command == "serve":
-            serve(args.which == "review", args.port, args.open, args.lang)
-        elif args.command == "stop":
-            if not server.stop():
-                say(tr("no ./build serve running in this checkout"))
-        elif args.command == "open":
-            open_document(args.name, args.drafts, args.lang)
-        elif args.command == "lean":
-            lean_library.lean_status(force=True)
-        elif args.command == "lock":
-            environments.lock_python(args.upgrade)
-        elif args.command == "test":
-            test()
-        elif args.command == "data":
-            data()
-        elif args.command == "clean":
-            clean()
-        elif args.command == "prune":
-            prune(args.days, args.dry_run)
+        building = one_build(args.command) if args.command in BUILDS else contextlib.nullcontext()
+        with building:
+            run_command(args)
     except BuildError as e:
         host.REPORT.give_warnings()
         console.error(f"{e}")

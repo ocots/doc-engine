@@ -896,10 +896,61 @@ class TestRessources(unittest.TestCase):
             (content / "references.bib").write_text("@book{a, title = {A}, year = {2000}}\n")
             path = content / "1-chap/chap.qmd"
             path.write_text(path.read_text() + "\nVoir [@a; @thm:principal].\n")
+        r, root = assemble_run("public", change)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("1-chap/chap.qmd: a reference and a cross-reference in the same brackets: "
+                      "@a; @thm:principal", r.stderr)
+
+    def test_a_reference_after_a_cross_reference(self):
+        # regression: pandoc makes one citation of both, and the build stopped
+        def change(content):
+            (content / "references.bib").write_text(
+                "@book{a, title = {A}, year = {2000}}\n@book{b, title = {B}, year = {2001}}\n")
+            path = content / "1-chap/chap.qmd"
+            path.write_text(path.read_text() + "\nPar le @thm:principal [@a, chap. 2; @b], et fin.\n")
         root = assemble("public", change)
         self.addCleanup(shutil.rmtree, root, ignore_errors=True)
-        with self.assertRaisesRegex(RuntimeError, "a reference and a cross-reference"):
-            render(root, "chap-un.qmd", "html")
+        page = render(root, "chap-un.qmd", "html")
+        self.assertRegex(page, r'Théorème\s1\.1\.2</a>\s\[<a[^>]*>1</a>,\schap\.\s2;\s<a[^>]*>2</a>\],\set\sfin')
+        self.assertRegex(render(root, "poly.qmd", "latex"),
+                         r"\\ref\*\{thm:principal\}\}\s\{\[\}\\citeproc\{ref-a\}\{1\}")
+
+
+class TestSubsections(unittest.TestCase):
+    """A reference to a title of level 3."""
+
+    @classmethod
+    def setUpClass(cls):
+        def change(content):
+            path = content / "1-chap/chap.qmd"
+            path.write_text(path.read_text()
+                            + "\n### Une première\n\nUn texte.\n"
+                            + "\n### À part {.unnumbered}\n\nUn texte.\n"
+                            + "\n### Le prix de $x^2$ {#sec:prix}\n\nUn texte, voir la @sec:prix.\n")
+            slides = content / "1-chap/chap.slides.qmd"
+            slides.write_text(slides.read_text() + "\n### Un renvoi\n\nVoir la @sec:prix.\n")
+        cls.root = assemble("public", change)
+        cls.addClassCleanup(shutil.rmtree, cls.root, ignore_errors=True)
+
+    def test_the_pdf_gives_its_number(self):
+        entry = json.loads((assembly_dir(self.root) / "numbering.json").read_text())["entries"]["sec:prix"]
+        self.assertEqual(entry["number"], "1.1.2")  # the title without a label counts
+        tex = render(self.root, "poly.qmd", "latex")
+        self.assertIn("\\hyperref[sec:prix]{Section~\\ref*{sec:prix}}", tex)
+        self.assertIn("\\setcounter{subsection}{1}", tex)
+
+    def test_the_site_gives_its_title(self):
+        page = render(self.root, "chap-un.qmd", "html").replace("\n", " ")
+        self.assertRegex(page, r'<a href="#sec:prix"[^>]*>Section\u00a0«\u00a0Le prix de '
+                               r'<span class="math inline">[^»]*</span>\u00a0»</a>')
+        self.assertNotIn("1.1.2</span> Le prix", page)
+
+    def test_the_slides(self):
+        self.assertRegex(render(self.root, "slides.qmd", "revealjs").replace("\n", " "),
+                         r'<a href="chap-un.html#sec:prix"[^>]*>Section\u00a0«\u00a0Le prix de ')
+        self.assertIn("Voir la Section 1.1.2",
+                      render(self.root, "transparents-16x9.qmd", "latex").replace("\u00a0", " "))
 
 
 class TestTransparents(unittest.TestCase):
@@ -1802,6 +1853,32 @@ class TestBeamer(unittest.TestCase):
         template = (Path(__file__).parents[2] / "tools/render/templates/slides.latex").read_text()
         self.assertIn("\\setlength{\\parskip}{0.4em}", template)
         self.assertIn("append style={top=0mm}", template)
+
+    @unittest.skipUnless(shutil.which("pdflatex"), "pdflatex is not installed")
+    def test_a_computation_before_a_drawing_does_not_move_it(self):
+        # regression: each end of line of the loop was a space, and the figure left the slide
+        template = (Path(__file__).parents[2] / "tools/render/templates/slides.latex").read_text()
+        command = re.search(r"\\usepackage\{varwidth\}.*?\\fi\}\n", template, re.DOTALL).group(0)
+        draw = "\\begin{tikzpicture}\\draw (0,0) rectangle (4,2);\\end{tikzpicture}\n"
+        # wider than the slide, then a width that the figure reads: neither changes
+        wide = draw.replace("(4,2)", "(30,1)")
+        relative = draw.replace("(4,2)", "(\\linewidth,1)")
+        loop = "\\foreach \\i in {1,...,40} {\n  \\pgfmathsetmacro{\\x}{\\i}\n}\n"
+        text = "".join(f"\\ocotsslidefigure{{0.4}}{{{f}}}\\typeout{{WIDTH \\the\\wd\\ocotsfigurebox}}\n"
+                       for f in (draw, loop + draw, wide, relative))
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "t.tex").write_text(
+                "\\documentclass{article}\\usepackage{tikz}\n" + command
+                + "\\begin{document}\n" + text + "\\end{document}\n")
+            r = subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "t.tex"],
+                               cwd=tmp, capture_output=True, text=True, check=False)
+        self.assertEqual(r.returncode, 0, r.stdout[-1000:])
+        plain, computed, wide, relative = (
+            float(w) for w in re.findall(r"^WIDTH (.*)pt$", r.stdout, re.MULTILINE))
+        self.assertEqual(computed, plain)
+        height, line = 0.4 * 550, 345  # those of the class article, in points
+        self.assertAlmostEqual(wide / height, 30, delta=0.5)
+        self.assertAlmostEqual(relative / height, line / 28.45, delta=0.2)
 
     def test_a_defined_word_stands_out(self):
         self.assertIn("Un \\keyword{objet} est", self.tex)

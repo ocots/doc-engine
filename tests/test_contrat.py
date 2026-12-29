@@ -122,6 +122,8 @@ Une phrase avant l'exercice.""")
     write("content/figures/essai.ojs", 'FileAttachment("essai.csv")\n')
     write("data/essai.csv", "x,y\n0,0\n")
     write("code/experiments/essai.jl", "# écrit data/essai.csv\n")
+    change("content/1-chap/chap.qmd", "Une phrase avant l'exercice.",
+           "### Une sous-section {#sec:sous}\n\nUne phrase avant l'exercice.")
     # une activité ; la page et la vignette existent, le chapitre la place
     change("content/metadata.toml", 'pdf = "poly"', 'pdf = "poly"\nsite = "https://exemple.org/cours"\n'
            'repository = "o/c"')
