@@ -57,7 +57,17 @@ local function named_by_title(r)
 end
 
 -- Cross-references: @thm:adjoint (pandoc Cite) -> "Theorem 1.4", link or \ref.
-local function Cite(cite)
+local Cite
+Cite = function(cite)
+  -- pandoc reads "@thm:adjoint [@book]" as one citation, whose first item is in the text
+  local first = cite.citations[1]
+  if #cite.citations > 1 and first.mode == "AuthorInText" and state.entries[first.id]
+     and state.citations[cite.citations[2].id] then
+    local out = Cite(pandoc.Cite({}, { first }))
+    out:insert(pandoc.Space())
+    out:extend(Cite(pandoc.Cite({}, { table.unpack(cite.citations, 2) })))
+    return out
+  end
   local bibliographic = 0
   for _, c in ipairs(cite.citations) do
     if state.citations[c.id] then

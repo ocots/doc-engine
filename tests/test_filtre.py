@@ -896,10 +896,25 @@ class TestRessources(unittest.TestCase):
             (content / "references.bib").write_text("@book{a, title = {A}, year = {2000}}\n")
             path = content / "1-chap/chap.qmd"
             path.write_text(path.read_text() + "\nVoir [@a; @thm:principal].\n")
+        r, root = assemble_run("public", change)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("1-chap/chap.qmd: a reference and a cross-reference in the same brackets: "
+                      "@a; @thm:principal", r.stderr)
+
+    def test_a_reference_after_a_cross_reference(self):
+        # regression: pandoc makes one citation of both, and the build stopped
+        def change(content):
+            (content / "references.bib").write_text(
+                "@book{a, title = {A}, year = {2000}}\n@book{b, title = {B}, year = {2001}}\n")
+            path = content / "1-chap/chap.qmd"
+            path.write_text(path.read_text() + "\nPar le @thm:principal [@a, chap. 2; @b], et fin.\n")
         root = assemble("public", change)
         self.addCleanup(shutil.rmtree, root, ignore_errors=True)
-        with self.assertRaisesRegex(RuntimeError, "a reference and a cross-reference"):
-            render(root, "chap-un.qmd", "html")
+        page = render(root, "chap-un.qmd", "html")
+        self.assertRegex(page, r'Théorème\s1\.1\.2</a>\s\[<a[^>]*>1</a>,\schap\.\s2;\s<a[^>]*>2</a>\],\set\sfin')
+        self.assertRegex(render(root, "poly.qmd", "latex"),
+                         r"\\ref\*\{thm:principal\}\}\s\{\[\}\\citeproc\{ref-a\}\{1\}")
 
 
 class TestSubsections(unittest.TestCase):
