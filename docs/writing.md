@@ -409,10 +409,12 @@ An increasing sequence of numbers in $[0, 1]$ converges.
 :::
 ```
 
+A figure has a size that suits most slides. `height` changes it for one of them: `::: {include="fig:inverse" height="45%"}` gives the drawing 45 % of the height of the slide, on the web and in the PDF, from 10 % to 90 %. It is never wider than the text. An interactive figure keeps its own size on the web: `height` is then for the PDF only.
+
 | Block | What it is |
 |---|---|
 | `::: opening` | what the chapter brings, before its first section |
-| `::: {include="..."}` | a block of the chapter; for a statement, `proof=` adds a variant of its proof, or `poly` for a link to it |
+| `::: {include="..."}` | a block of the chapter; for a statement, `proof=` adds a variant of its proof, or `poly` for a link to it; for a figure, `height="45%"` sets its height |
 | `::: {simplifies="..."}` | a simpler statement, said to be a special case of the one of the course |
 | `::: idea` | the idea of a proof |
 | `::: flash` | a quick question; its answer comes after a pause |

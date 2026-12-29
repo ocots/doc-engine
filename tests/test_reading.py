@@ -31,7 +31,7 @@ ELSEWHERE = {
     # the slides
     "ocots-activities", "ocots-bonus", "ocots-invite-prompt", "ocots-opening", "ocots-proof-poly",
     "ocots-site-link", "ocots-skills", "ocots-skills-slide", "ocots-slide-activities",
-    "ocots-slide-brick", "ocots-slide-crumb", "ocots-slide-section", "ocots-special-case",
+    "ocots-figure-sized", "ocots-slide-brick", "ocots-slide-crumb", "ocots-slide-section", "ocots-special-case",
     # the review build (Reading keeps every class in ocots-rv)
     "ocots-rv", "ocots-rv-bar", "ocots-rv-col", "ocots-rv-grid", "ocots-rv-omitted",
     "ocots-rv-page", "ocots-rv-variant", "ocots-rv-view",

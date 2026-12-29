@@ -1562,6 +1562,35 @@ class TestBeamer(unittest.TestCase):
         self.addCleanup(shutil.rmtree, root, ignore_errors=True)
         self.assertIn("\\ocotsslidefigure{0.4}{", render(root, "transparents-16x9.qmd", "latex"))
 
+    def test_the_height_that_an_inclusion_gives_to_a_figure(self):
+        def change(content):
+            slides = content / "1-chap/chap.slides.qmd"
+            slides.write_text(slides.read_text().replace('include="fig:essai"',
+                                                         'include="fig:essai" height="45%"'))
+
+        root = assemble("public", change)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        self.assertIn("\\ocotsslidefigure{0.45}{", render(root, "transparents-16x9.qmd", "latex"))
+        # the contract with design-tokens (quarto/ocots-slides.scss)
+        sized = 'class="ocots-figure ocots-figure-sized" style="--figure-height: 45"'
+        self.assertIn(sized, render(root, "slides.qmd", "revealjs").replace("\n", " "))
+        # the page of the chapter does not change, nor a slide that asks for nothing
+        self.assertNotIn("ocots-figure-sized", render(root, "chap-un.qmd", "html"))
+        self.assertNotIn("ocots-figure-sized",
+                         render(Cours.root("public"), "slides.qmd", "revealjs"))
+
+    def test_the_height_of_an_interactive_figure_is_for_the_pdf(self):
+        def change(content):
+            avec_fabrication(content)
+            slides = content / "1-chap/chap.slides.qmd"
+            slides.write_text(slides.read_text().replace('include="fig:essai"',
+                                                         'include="fig:essai" height="45%"'))
+
+        root = assemble("public", change)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        self.assertIn("\\ocotsslidefigure{0.45}{", render(root, "transparents-16x9.qmd", "latex"))
+        self.assertNotIn("ocots-figure-sized", render(root, "slides.qmd", "revealjs"))
+
     def test_what_is_before_the_chapter_makes_no_slide(self):
         # a comment made an empty slide on the web, a block of LaTeX a white page in the PDF
         def change(content):

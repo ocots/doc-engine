@@ -78,14 +78,18 @@ local function figure_name(v) return S[v] or v end
 local function render_figure(div, label, shown)
   local e = state.entries[label]
   local fig = state.bricks[label].figure
+  -- the part of the height of the slide that its inclusion asks for, in percent
+  local height = state.view == "slides" and state.figure_heights[label] or nil
   local caption = div.content[1] and div.content[1].content or {}
   if is_latex then
     local name = fig.tex:match("([^/]+)%.tex$")
     -- on a slide, the part of the height that leaves room for its caption, and for the text when
-    -- there is some (\\ocotsslidefigure, slides.latex)
+    -- there is some (\\ocotsslidefigure, slides.latex), unless its inclusion gives the height
     local input = "\\ocotsfigure{" .. name .. "}"
-    if state.view == "slides" then 
-      input = "\\ocotsslidefigure{" .. (state.figures_alone[label] and "0.6" or "0.4") .. "}{" .. input .. "}"
+    if state.view == "slides" then
+      local part = height and string.format("%.2f", height / 100)
+                   or (state.figures_alone[label] and "0.6" or "0.4")
+      input = "\\ocotsslidefigure{" .. part .. "}{" .. input .. "}"
     end
     return { impose(e), latexb("\\begin{figure}[ht!]\n\\centering\n" .. input ..
       "\n\\caption{" .. inlines_to_latex(caption) .. "}\n\\label{" .. label .. "}\n\\end{figure}") }
@@ -121,6 +125,10 @@ local function render_figure(div, label, shown)
                                   caption))
   local out = concat(body, { pandoc.Div({ cap }, { class = "ocots-caption" }) },
                      state.view == "slides" and {} or making_of(fig, shows_interactive))
+  if height and not shows_interactive then  -- read by ocots-style, ocots-slides.scss
+    return pandoc.Div(out, { id = label, class = "ocots-figure ocots-figure-sized",
+                             style = "--figure-height: " .. height })
+  end
   return pandoc.Div(out, { id = label, class = "ocots-figure" })
 end
 
