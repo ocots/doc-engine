@@ -7,6 +7,7 @@ details of one; the text is HELP below.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -23,6 +24,7 @@ import console
 import environments
 import host
 import lean_library
+import lock
 import report
 import reproducible
 import search_index
@@ -89,6 +91,15 @@ RESOURCES = "resources"
 
 # Where Quarto writes the PDFs and notebooks, before ./build copies them into out/.
 SCRATCH = "_build"
+
+
+# The commands that write in render/ or out/: one at a time in a checkout (lock.py). ./build serve
+# holds the lock during each of its builds, not between them.
+BUILDS = {"pdf", "tp", "site", "review", "slides", "all", "test", "lean", "clean"}
+
+
+def one_build(command: str) -> contextlib.AbstractContextManager[None]:
+    return lock.one_build(host.INTERNAL / "build.lock", command)
 
 
 # ---------------------------------------------------------------- steps
@@ -568,8 +579,12 @@ def build_sites(review: bool, language: str | None = None, full: bool = False,
 
 def serve(review: bool, port: int, open_browser: bool, language: str | None = None) -> None:
     """Serve a site, built in every language or in one (--lang), and rebuild it on every change."""
-    server.serve("review" if review else "site", Site(review).home,
-                 lambda: build_sites(review, language), port, open_browser)
+    which = "review" if review else "site"
+
+    def rebuild() -> None:
+        with one_build(f"serve {which}"):
+            build_sites(review, language)
+    server.serve(which, Site(review).home, rebuild, port, open_browser)
 
 
 def open_file(path: Path) -> None:
@@ -805,6 +820,55 @@ def results(what: str, only: str | None) -> list[tuple[str, str]]:
             "slides": [("Slides", "./build open slides")]}[what]
 
 
+def run_command(args: argparse.Namespace) -> None:
+    """What the command line asks for."""
+    if args.command == "pdf":
+        for language in host.build_languages(args.lang):
+            pdf = build_pdf(args.drafts, language)
+        host.REPORT.done(results("pdf", args.lang))
+        if args.open:
+            open_file(pdf)
+    elif args.command == "tp":
+        for language in host.build_languages(args.lang):
+            build_tp(args.drafts, language)
+        host.REPORT.done(results("tp", args.lang))
+    elif args.command in ("site", "review"):
+        build_sites(args.command == "review", args.lang, full=args.full)
+        host.REPORT.done(results(args.command, args.lang))
+    elif args.command == "slides":
+        build_sites(False, args.lang, only=["slides.qmd"])
+        host.REPORT.done(results("slides", args.lang))
+        if args.open:
+            open_document("slides", False, args.lang)
+    elif args.command == "all":
+        for language in host.build_languages(args.lang):
+            build_pdf(language=language)
+            build_tp(language=language, assembled=True)
+        build_sites(False, args.lang)
+        build_sites(True, args.lang)
+        host.REPORT.done([row for what in ("pdf", "tp", "site", "review")
+                     for row in results(what, args.lang)])
+    elif args.command == "serve":
+        serve(args.which == "review", args.port, args.open, args.lang)
+    elif args.command == "stop":
+        if not server.stop():
+            say(tr("no ./build serve running in this checkout"))
+    elif args.command == "open":
+        open_document(args.name, args.drafts, args.lang)
+    elif args.command == "lean":
+        lean_library.lean_status(force=True)
+    elif args.command == "lock":
+        environments.lock_python(args.upgrade)
+    elif args.command == "test":
+        test()
+    elif args.command == "data":
+        data()
+    elif args.command == "clean":
+        clean()
+    elif args.command == "prune":
+        prune(args.days, args.dry_run)
+
+
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else list(argv)
     verbose = "--verbose" in argv  # anywhere, as --no-color
@@ -862,51 +926,9 @@ def main(argv=None) -> int:
             host.REPORT.drift(host.ROOT)
             if host.build_settings().personal_data:
                 host.REPORT.hook(host.ROOT)
-        if args.command == "pdf":
-            for language in host.build_languages(args.lang):
-                pdf = build_pdf(args.drafts, language)
-            host.REPORT.done(results("pdf", args.lang))
-            if args.open:
-                open_file(pdf)
-        elif args.command == "tp":
-            for language in host.build_languages(args.lang):
-                build_tp(args.drafts, language)
-            host.REPORT.done(results("tp", args.lang))
-        elif args.command in ("site", "review"):
-            build_sites(args.command == "review", args.lang, full=args.full)
-            host.REPORT.done(results(args.command, args.lang))
-        elif args.command == "slides":
-            build_sites(False, args.lang, only=["slides.qmd"])
-            host.REPORT.done(results("slides", args.lang))
-            if args.open:
-                open_document("slides", False, args.lang)
-        elif args.command == "all":
-            for language in host.build_languages(args.lang):
-                build_pdf(language=language)
-                build_tp(language=language, assembled=True)
-            build_sites(False, args.lang)
-            build_sites(True, args.lang)
-            host.REPORT.done([row for what in ("pdf", "tp", "site", "review")
-                         for row in results(what, args.lang)])
-        elif args.command == "serve":
-            serve(args.which == "review", args.port, args.open, args.lang)
-        elif args.command == "stop":
-            if not server.stop():
-                say(tr("no ./build serve running in this checkout"))
-        elif args.command == "open":
-            open_document(args.name, args.drafts, args.lang)
-        elif args.command == "lean":
-            lean_library.lean_status(force=True)
-        elif args.command == "lock":
-            environments.lock_python(args.upgrade)
-        elif args.command == "test":
-            test()
-        elif args.command == "data":
-            data()
-        elif args.command == "clean":
-            clean()
-        elif args.command == "prune":
-            prune(args.days, args.dry_run)
+        building = one_build(args.command) if args.command in BUILDS else contextlib.nullcontext()
+        with building:
+            run_command(args)
     except BuildError as e:
         host.REPORT.give_warnings()
         console.error(f"{e}")

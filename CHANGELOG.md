@@ -4,6 +4,12 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- Two builds at the same time in one folder (`./build pdf` and `./build site`) no longer stop on a missing file: the second one says which command is running, and waits for its end. `./build serve` waits too, and holds the lock during its builds only. For ocourses/controle-optimal.dev#6. Tests: `tests/test_lock.py`.
+
 ## v0.30.0 — 2026-12-29
 
 ### Added
