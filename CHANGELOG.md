@@ -11,6 +11,10 @@ One section per version, the most recent first. The section "Unreleased" collect
 - The size of a figure on a slide: `::: {include="fig:..." height="45%"}`, a part of the height of the slide, on the web and in the PDF. Without it, nothing changes. The web slides need the version of design-tokens that has `.ocots-figure-sized`. For ocourses/controle-optimal.dev#6. Tests: `assembler/tests/test_slides.py`, `tests/test_filtre.py`.
 - `picture` of `content/structure.toml` also for a chapter or a part, and also a figure by its label: `picture = "fig:..."`, animated on the card when it has an interactive version (`.ojs`). Without `picture`, nothing changes. An animated card needs the version of design-tokens that has `.ocots-card-animation`. For ocourses/controle-optimal.dev#6. Tests: `assembler/tests/test_home.py`, `tests/test_filtre.py`.
 
+### Changed
+
+- The example uses design-tokens v0.31.0 instead of v0.30.0.
+
 ### Fixed
 
 - **Visible change**: an arrow `->` of a TikZ figure has the same tip on the site as in the PDFs, a full triangle (`render/templates/tikz-figures.tex`). The site had the default tip of TikZ, open and curved. For ocourses/controle-optimal.dev#6. Test: `tests/test_filtre.py`.
