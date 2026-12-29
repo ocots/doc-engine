@@ -4,6 +4,12 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- **Visible change**: an arrow `->` of a TikZ figure has the same tip on the site as in the PDFs, a full triangle (`render/templates/tikz-figures.tex`). The site had the default tip of TikZ, open and curved. For ocourses/controle-optimal.dev#6. Test: `tests/test_filtre.py`.
+
 ## v0.28.0 — 2026-12-28
 
 ### Changed

@@ -3,6 +3,8 @@
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
 \usetikzlibrary{arrows,arrows.meta,backgrounds,babel,calc,decorations.markings,patterns,shapes}
+% The tip of an arrow ->: the full triangle that latex-template sets in the PDFs, for the site too.
+\tikzset{>={Latex[length=3mm,width=2mm]}}
 % The figure of figures/<name>.tex. In French, babel makes these characters active: in a macro that
 % the figure defines before its tikzpicture, \addplot and TikZ would not recognise them.
 \newcommand{\ocotsfigure}[1]{\begingroup
