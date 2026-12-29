@@ -324,7 +324,7 @@ No: $((-1)^n)$ is bounded and does not converge.
 :::
 ```
 
-An activity is a page written by hand, `render/activites/<name>.html`, with its thumbnail `<name>.svg`. `content/activities.toml` declares it, and the chapter places it with the sentence that brings it.
+An activity is a page written by hand, `render/activites/<name>.html`, with its thumbnail `<name>.svg`. `content/activities.toml` declares it, and the chapter places it, where it helps the reader, with the sentence that brings it: the site shows its card there, and also on the page "Activities". The build warns of an activity that no chapter places.
 
 <!-- file: activities.toml -->
 ```toml

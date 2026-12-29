@@ -8,6 +8,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ### Added
 
+- A warning for an activity that no chapter places: it is on the page "Activities" only, and a reader of the text does not meet it. For ocourses/controle-optimal.dev#6. Test: `assembler/tests/test_activities.py`.
 - A supplement, a second PDF for longer proofs and reminders: `[[supplement]]` in `content/structure.toml`, a table per chapter. Its chapters are numbered A, B, C, and `./build pdf` writes `complements.pdf`. The home page has a button for it and the menu an item; it has no page on the site. The course and the supplement refer to each other with `@label`: "Lemma A.1.2 of the Supplement", with a link to that place. `numbering.json` has the field `supplement`, and the kind `supplement` in `files`. A course without one does not change. For ocourses/controle-optimal.dev#6. Tests: `assembler/tests/test_course.py`, `tests/test_filtre.py`, `tests/test_contrat.py`.
 
 ### Changed
