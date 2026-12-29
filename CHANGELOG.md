@@ -4,7 +4,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
-## Unreleased
+## v0.31.0 — 2026-12-29
 
 ### Added
 
@@ -13,6 +13,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ### Changed
 
+- The example uses design-tokens v0.33.0 instead of v0.32.0.
 - A course may compute the data of a figure with a script without a package: `./build data` runs the scripts of `code/experiments/` without a `Project.toml` when there is none, and `./build test` runs the tests of `code/` only when it has one. The check of personal data accepts `data/<name>.csv`, and its copy on the site, when `code/experiments/<name>.jl` exists and the file has only numbers under its header; its content is still read. For ocourses/controle-optimal.dev#6. Tests: `tests/test_build.py`, `tests/test_donnees_personnelles.py`.
 
 ### Fixed
