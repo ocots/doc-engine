@@ -632,13 +632,14 @@ def test() -> None:
     check_quarto()
     if on.personal_data:
         host.run([sys.executable, "tools/donnees_personnelles.py"], quiet=False)
-    if on.julia:
+    tested = on.julia and (host.ROOT / "code/Project.toml").exists()  # code/ is a package
+    if tested:
         host.run(["julia", "--project=.", "-e", "using Pkg; Pkg.test()"], cwd=host.ROOT / "code")
     for language in host.build_languages()[:-1]:  # the skeleton of every translation
         assemble("dev", language)
     assemble("dev")  # the links of the statements and the axioms of the Lean library
     done = [tr("style"), tr("every language assembled"), *([tr("personal data")] if on.personal_data else []),
-            *(["Julia"] if on.julia else []), *(["Lean"] if on.lean else [])]
+            *(["Julia"] if tested else []), *(["Lean"] if on.lean else [])]
     host.REPORT.give_warnings()
     say_ok("\n✓ " + tr("All checks passed: {names}", names=", ".join(done)))
 
@@ -652,11 +653,14 @@ def data() -> None:
     if not exp.exists():
         say(tr("no experiments (code/experiments)"))
         return
-    host.run(["julia", "--project=.", "-e", "using Pkg; Pkg.instantiate()"], cwd=exp)
+    julia = ["julia"]
+    if (exp / "Project.toml").exists():  # without it, the scripts use no package
+        julia.append("--project=.")
+        host.run([*julia, "-e", "using Pkg; Pkg.instantiate()"], cwd=exp)
     for script in sorted(exp.glob("*.jl")):
         if script.name != "common.jl":
             step(tr("experiment: {name}", name=script.name))
-            host.run(["julia", "--project=.", script.name], cwd=exp, quiet=False)
+            host.run([*julia, script.name], cwd=exp, quiet=False)
 
 
 GENERATED = ["render/_quarto-generated.yml", "render/index.qmd", "render/poly.qmd", "render/slides.qmd", "render/style.qmd",
@@ -747,7 +751,8 @@ it. The versions already locked stay; --upgrade moves them to the latest allowed
 pages. The compiled Lean packages are not touched: see prune."""),
     ("Maintain", "data", "rerun the experiments of code/experiments (minutes)",
      """Rerun every script of code/experiments, which write data/ (CSV and their sidecar
-TOML). A build never runs them: the data are versioned. Takes a few minutes."""),
+TOML). A build never runs them: the data are versioned. Takes a few minutes.
+Scripts that use a package need code/experiments/Project.toml; the others need nothing."""),
     ("Maintain", "prune", "free the disk: remove the shared Lean packages and Python environments not used for a while",
      """The compiled Lean packages (Mathlib, 7 GB) are shared by every checkout and worktree
 that asks for the same versions, in ~/.cache/ocots/lean (OCOTS_LEAN_STORE changes it); the

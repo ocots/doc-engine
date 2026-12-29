@@ -857,6 +857,8 @@ class TestSettings(unittest.TestCase):
         self.assertIn("donnees_personnelles.py", commands())
         self.assertNotIn("Pkg.test", commands())
         self.assertNotIn("donnees_personnelles.py", commands(personal="false"))
+        self.assertNotIn("Pkg.test", commands(julia="true"))  # code/ is not a package
+        (self.root / "code/Project.toml").write_text("")
         self.assertIn("Pkg.test", commands(julia="true"))
 
     def test_lean_is_off_even_with_its_folder(self):
@@ -880,7 +882,12 @@ class TestSettings(unittest.TestCase):
         self.assertEqual(self.ran, [])
         self.write(julia="true")
         build.data()
-        self.assertIn("julia --project=. a.jl", self.ran)
+        self.assertEqual(self.ran, ["julia a.jl"])  # no package to install
+        self.ran.clear()
+        (self.root / "code/experiments/Project.toml").write_text("")
+        build.data()
+        self.assertIn("Pkg.instantiate()", self.ran[0])
+        self.assertEqual(self.ran[1], "julia --project=. a.jl")
 
 
 class TestSourceOf(unittest.TestCase):
