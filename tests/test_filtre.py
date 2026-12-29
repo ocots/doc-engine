@@ -1425,6 +1425,12 @@ class TestGabaritsPdf(unittest.TestCase):
                                cwd=d, capture_output=True, check=False)
             self.assertEqual(r.returncode, 0, r.stdout.decode("latin-1")[-1500:])
 
+    def test_one_arrow_tip_for_the_site_and_the_pdfs(self):
+        # the site had the default tip of TikZ: tikz2svg.sh does not load latex-template
+        preamble = (Path(__file__).parents[2]
+                    / "tools/render/templates/tikz-figures.tex").read_text()
+        self.assertIn("\\tikzset{>={Latex[length=3mm,width=2mm]}}", preamble)
+
     def test_a_table_without_a_caption(self):
         # Pandoc writes \\def\\LTcaptype{none} before it: "LaTeX Error: No counter 'none' defined"
         for template in (Path(__file__).parents[2] / "tools/render/templates").glob("*.latex"):
