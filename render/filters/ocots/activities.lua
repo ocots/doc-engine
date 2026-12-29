@@ -50,7 +50,7 @@ local function after_title(title, mark)
   return title:match("[%.!%?]$") and "" or mark
 end
 
--- « À faire sur le site : Atelier ε–N, exemple.org/a/epsilon » ; on paper the address follows the
+-- « Sur le site : Atelier ε–N, exemple.org/a/epsilon » ; on paper the address follows the
 -- title, without its scheme, on a slide the title is the link.
 local function activity_note(list, printed)
   local out = pandoc.List({ pandoc.Str(S["activity-note"]), pandoc.Space() })
