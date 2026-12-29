@@ -10,6 +10,11 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 - The size of a figure on a slide: `::: {include="fig:..." height="45%"}`, a part of the height of the slide, on the web and in the PDF. Without it, nothing changes. The web slides need the version of design-tokens that has `.ocots-figure-sized`. For ocourses/controle-optimal.dev#6. Tests: `assembler/tests/test_slides.py`, `tests/test_filtre.py`.
 
+### Fixed
+
+- **Visible change**: an arrow `->` of a TikZ figure has the same tip on the site as in the PDFs, a full triangle (`render/templates/tikz-figures.tex`). The site had the default tip of TikZ, open and curved. For ocourses/controle-optimal.dev#6. Test: `tests/test_filtre.py`.
+- **Visible change**: in the PDF of the slides, a narrow table has the width of its text. It took the whole width as soon as a line of its source was longer than 72 characters. A table without a header has no rule above and below it. The poly and the web slides do not change. For ocourses/controle-optimal.dev#6. Test: `tests/test_filtre.py`.
+
 ## v0.28.0 — 2026-12-28
 
 ### Changed
