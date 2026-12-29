@@ -205,6 +205,7 @@ def read_ast(path: Path) -> list:
         blocks = json.loads(_pandoc_json(text))["blocks"]
         walk(blocks, check_prefix)
         walk(blocks, check_words)
+        walk(blocks, check_citations)
         check_dollars(blocks, text)
     return blocks
 
@@ -227,6 +228,22 @@ def check_words(node: dict) -> None:
                             "without accents, digits, '-' and '_'")
     if wrong := vocabulary.misspelt(classes, kvs):
         raise AssemblyError(f"{ident}: {wrong}" if ident else wrong)
+
+
+def check_citations(node: dict) -> None:
+    """Refuse a reference and a cross-reference in the same brackets: "[1, Theorem 2]" says
+    nothing. Pandoc also reads "@thm:x [@book]" as one citation, whose first item is in the
+    text: that one is fine, "Theorem 2 [1]"."""
+    if node.get("t") != "Cite":
+        return
+    items = node["c"][0]
+    if (items[0]["citationMode"]["t"] == "AuthorInText" and ":" in items[0]["citationId"]):
+        items = items[1:]
+    if len({":" in i["citationId"] for i in items}) > 1:
+        raise AssemblyError(
+            "a reference and a cross-reference in the same brackets: "
+            + "; ".join("@" + i["citationId"] for i in node["c"][0])
+            + ". Write the cross-reference outside them: @thm:x [@book]")
 
 
 def check_dollars(blocks: list, text: str) -> None:
