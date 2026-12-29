@@ -13,6 +13,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ### Fixed
 
+- Slides in PDF: a figure that computes its data in a loop before its `tikzpicture` is in its place. The end of each line of the loop was a space, which pushed the figure to the right, out of the slide, without a message. For ocourses/controle-optimal.dev#6. Test: `tests/test_filtre.py`.
 - Two builds at the same time in one folder (`./build pdf` and `./build site`) no longer stop on a missing file: the second one says which command is running, and waits for its end. `./build serve` waits too, and holds the lock during its builds only. For ocourses/controle-optimal.dev#6. Tests: `tests/test_lock.py`.
 - A reference after a cross-reference, `@thm:main [@book]`, is "Theorem 1.1.2 [3]": it stopped the build. Both in the same brackets, `[@book; @thm:main]`, are refused by `./build test` too, with the name of the file: only the PDF and the site stopped, on an error of Lua. For ocourses/controle-optimal.dev#6. Tests: `tests/test_filtre.py`.
 
