@@ -9,8 +9,8 @@ the words of the page itself, so that nothing is written twice:
 
 Only the first sentence is kept, and a long one is cut at a word. When the paragraph announces a
 list ("you can:"), the items of the list are part of the sentence. The picture of a chapter is
-its first figure, as the site draws it; a tutorial or a practical work has the one that
-structure.toml gives it (picture), or none.
+its first figure, as the site draws it. structure.toml may give another to any of them (picture):
+an image, or a figure by its label, animated on the card when it has an interactive version.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ import subprocess
 from pathlib import Path
 
 from . import quarto
+from .figures import figure_files
 from .tree import DOCUMENTS, Tree, _pandoc_json, attr, brick_kind, read_ast, stringify
 
 LIMIT = 240            # characters of an objective
@@ -175,12 +176,24 @@ def in_order(tree: Tree) -> list[dict]:
 
 
 def picture(f: dict, tree: Tree) -> str:
-    """The picture of a card, a path from render/, or "": the first figure of a chapter, as the
-    site draws it; the image that a tutorial or a practical work declares, once copied there
-    (outputs.py)."""
+    """The picture of a card, a path from render/, or "": the one that structure.toml declares,
+    a figure as the site draws it or an image once copied there (outputs.py); otherwise the first
+    figure of a chapter."""
+    declared = f.get("picture", "")
+    if declared.startswith("fig:"):
+        return f"generated/{declared.removeprefix('fig:')}.svg"
+    if declared:
+        return f"generated/card-{f['label'].replace(':', '-')}{Path(declared).suffix}"
     if f["kind"] in DOCUMENTS:
-        if not f.get("picture"):
-            return ""
-        return f"generated/card-{f['label'].replace(':', '-')}{Path(f['picture']).suffix}"
+        return ""
     figure = next((b.figure for b in tree.bricks if b.file == f["file"] and b.figure), None)
     return f"generated/{Path(figure['tex']).stem}.svg" if figure else ""
+
+
+def animations(root: Path, files: list[dict]) -> dict[str, str]:
+    """The label of each file whose picture is a figure with an interactive version -> that
+    version, a file of the repository."""
+    declared = {f["label"]: f["picture"] for f in files
+                if f.get("picture", "").startswith("fig:")}
+    found = {label: figure_files(root, figure).get("ojs") for label, figure in declared.items()}
+    return {label: ojs for label, ojs in found.items() if ojs}

@@ -576,7 +576,12 @@ class _RenderWriter:
             + "]{.ocots-also}\n\n" if self.slides_files else "")
         shown = home.in_order(self.tree)
         objectives = home.objectives(self.root, shown)
-        cards = [self._home_card(f, objectives.get(f["label"], "")) for f in shown]
+        animated = home.animations(self.root, shown)
+        # by its file: two cards may show the same figure, whose cells are written once
+        cells = shared_imports({ojs: (self.root / ojs).read_text().strip()
+                                for ojs in animated.values()})
+        cards = [self._home_card(f, objectives.get(f["label"], ""),
+                                 cells.pop(animated.get(f["label"]), "")) for f in shown]
         illustration = _illustration(self.root, self.render, self.meta)
         status = f"::: {{.ocots-status}}\n{self.site_status}\n:::\n\n" if self.site_status else ""
         invitation = contribute.message(self.meta.get("repository", ""), self.language)
@@ -591,7 +596,7 @@ class _RenderWriter:
             + "::: {.grid .ocots-cards}\n" + "\n".join(cards) + ":::\n"
             + (f"\n::: {{.ocots-contribute}}\n{invitation}\n:::\n" if invitation else ""))
 
-    def _home_card(self, f: dict, objective: str) -> str:
+    def _home_card(self, f: dict, objective: str, cells: str = "") -> str:
         kind = {"section": "chapter" if self.chapters else "section"}.get(f["kind"], f["kind"])
         number = (self.tree.entries[f["label"]].number if kind == "part"
                   else f.get("number", ""))
@@ -603,11 +608,12 @@ class _RenderWriter:
             links = [f"[{x.capitalize()}]({_stem(f['programming-pages'][x])}.qmd)"
                      for x in f["programming-languages"]]
         picture = home.picture(f, self.tree)
-        if f.get("picture"):  # a file of content/; the figure of a chapter is drawn by build.py
+        if f.get("picture") and not f["picture"].startswith("fig:"):
+            # a file of content/; a figure is drawn by build.py
             _copy_image(self.root / "content" / f["picture"], self.render / picture)
         return _card(f"{self.names[kind]} {number}", f.get("title", ""),
                      f"{_stem(f['page'])}.qmd", links, objective, picture,
-                     practice=kind in ("td", "tp"))
+                     practice=kind in ("td", "tp"), cells=cells)
 
     def slides_page(self) -> None:
         """The slides on the site: every file, one slide per brick shown
@@ -772,12 +778,17 @@ def _td_elsewhere(f: dict, documents: list[dict], strings: dict) -> str:
 
 
 def _card(kicker: str, title: str, href: str, links: list[str] = (), objective: str = "",
-          picture: str = "", practice: bool = False) -> str:
+          picture: str = "", practice: bool = False, cells: str = "") -> str:
     """A card of the home page, across the whole width: its picture, what it is (« Chapitre 1 »),
     its title, a link to its page, what it is for, and the links to its documents. A tutorial
-    and a practical work (`practice`) are drawn as what goes with the chapter above. Bootstrap's
+    and a practical work (`practice`) are drawn as what goes with the chapter above. `cells` is
+    the Observable JS of an animated picture: it takes the place of the picture once it is drawn
+    (ocots-style, .ocots-card-animation), which stays without JavaScript. Bootstrap's
     card in Quarto's grid, the classes ocots-* for the style (ocots-style)."""
     image = (f'![]({picture}){{.ocots-card-picture .nolightbox alt=""}}\n\n' if picture else "")
+    if cells:
+        image = (f"::::: {{.ocots-card-animation}}\n{image}```{{ojs}}\n//| echo: false\n{cells}\n```\n"
+                 ":::::\n\n")
     text = f"\n\n[{objective}]{{.ocots-card-objective}}" if objective else ""
     more = f"\n\n[{' · '.join(links)}]{{.ocots-card-links}}" if links else ""
     return (f":::: {{.g-col-12 .card .ocots-card{' .ocots-card-practice' if practice else ''}}}\n"
