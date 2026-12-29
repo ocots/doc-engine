@@ -710,7 +710,7 @@ def clean() -> None:
         shutil.rmtree(d, ignore_errors=True)
     for pattern in GENERATED:
         for f in host.ROOT.glob(pattern):
-            if f.is_file():
+            if f.is_file() and f.suffix != ".scss":  # a style sheet is a source
                 f.unlink()
     step(tr("out/, the built sites and the generated pages removed"))
 
