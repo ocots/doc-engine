@@ -4,7 +4,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
-## Unreleased
+## v0.30.0 — 2026-12-29
 
 ### Added
 
@@ -13,6 +13,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ### Changed
 
+- The example uses design-tokens v0.32.0 instead of v0.31.0.
 - **Visible change**: with parts (`[[part]]`), the home page has a card per chapter, under the title of its part, instead of a card per part. The title leads to the page of the part, and the first sentence of its file is below it. A part has no `picture` any more. A course without parts does not change. For ocourses/controle-optimal.dev#6. Tests: `assembler/tests/test_home.py`, `tests/test_filtre.py`.
 - Chapters outside the parts (`[[section]]`) and parts (`[[part]]`) go together in `content/structure.toml`, for instance an introduction: these chapters come before the parts. It was refused. For ocourses/controle-optimal.dev#6. Tests: `assembler/tests/test_course.py`, `tests/test_filtre.py`.
 
