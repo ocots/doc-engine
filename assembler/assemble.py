@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import console  # noqa: E402
-from assembler import activities, contribute, engine, home, lean  # noqa: E402
+from assembler import activities, contents, contribute, engine, home, lean  # noqa: E402
 from assembler import checks  # noqa: E402
 from assembler import status as work_status  # noqa: E402
 from assembler.contribute import Means  # noqa: E402
@@ -291,6 +291,8 @@ def main(argv=None) -> int:
         shared.index = course_resources.index_markdown(shared.marks, lang["strings"]["symbols"])
         shared.notations = course_resources.notations_markdown(
             entries, lang["strings"]["notations-intro"]) if entries else ""
+        shared.contents = contents.contents_markdown(
+            root, tree, lang["names"], meta.get("division", "section") == "chapter")
         shared.activity_list = activities.numbering(games, tree, meta)
         shared.activities = activities.markdown(
             games, tree, lang["names"], lang["strings"], meta.get("division", "section"))

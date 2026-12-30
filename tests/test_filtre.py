@@ -534,6 +534,8 @@ class TestMenu(unittest.TestCase):
       - text: "---"
       - section: "Ressources"
         contents:
+          - href: sommaire.qmd
+            text: "Table des matières"
           - href: poly.pdf
             text: "Polycopié (PDF)"
           - href: slides.qmd
@@ -1746,6 +1748,9 @@ class TestGabaritsPdf(unittest.TestCase):
             # an equation has the number of its file, as the site: 2.1, not 1
             self.assertEqual("\\counterwithin{equation}{section}" in tex,
                              division == "section", division)
+            # a book: its table of contents stops at the sections, not its bookmarks
+            for line in ("\\setcounter{tocdepth}{1}", "\\hypersetup{bookmarksdepth=2}"):
+                self.assertEqual(line in tex, division == "chapter", division)
         front = (Cours.root("public") / "render/poly.qmd").read_text().split("---")[1]
         self.assertIn("top-level-division: chapter", front)
         self.assertNotIn("sections-alone", front)
