@@ -4,6 +4,12 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- The build no longer warns that an entry of the index is never defined when a theorem, a proposition, a lemma or a corollary has it: a result is stated, not defined. Test: `assembler/tests/test_index_check.py`.
+
 ## v0.34.0 — 2026-12-30
 
 ### Added
