@@ -538,11 +538,12 @@ class _RenderWriter:
         self._menu_group("menu-about", about)
 
     def _resource_pages(self, resources: list[str], reference: list[str]) -> None:
-        """The activities, the notations, the bibliography and the index of the course
+        """The table of contents, the activities, the notations, the bibliography and the index of the course
         (resources.py), in the order of the PDF; a course without one of them has no page
         for it."""
         shared = self.resources
         for name, key, text in (
+                ("sommaire", "contents", shared.contents),
                 ("activites", "activities", shared.activities),
                 ("notations", "notations", shared.notations),
                 ("bibliographie", "references",
@@ -552,12 +553,16 @@ class _RenderWriter:
             if not text:
                 continue
             front = {}
-            if key == "index":  # its entries are in the search one by one (search_index.py)
+            # the entries of the index are in the search one by one (search_index.py), and the
+            # titles of the table of contents by the pages that have them
+            if key in ("index", "contents"):
                 front["search"] = False
             if key == "activities":  # the table of contents lists them, unfolded
                 front["toc-expand"] = True
-            self._shared_page(name, key, resources if key == "activities" else reference,
-                              text + "\n", front)
+            menu = {"contents": [], "activities": resources}.get(key, reference)
+            self._shared_page(name, key, menu, text + "\n", front)
+            if key == "contents":  # the first of its group, before the PDFs
+                resources[:0] = menu
 
     def _shared_page(self, name: str, key: str, menu: list[str], text: str,
                      front: dict | None = None, head: str = "") -> None:

@@ -1,12 +1,19 @@
-# Notations, bibliography and index
+# Table of contents, notations, bibliography and index
 
-The PDF and the site give the same three resources, from the same sources. On the site each one has its page, in the group "Reference" of the menu; an empty one has no page. How to write them is in [`writing.md`](writing.md): [the citations and the index](writing.md#a-chapter), [the notations](writing.md#notations-and-macros). This guide says what the reader gets.
+The PDF and the site give the same four resources, from the same sources. On the site each one has its page, in the group "Reference" of the menu, or "Resources" for the table of contents; an empty one has no page. How to write them is in [`writing.md`](writing.md): [the citations and the index](writing.md#a-chapter), [the notations](writing.md#notations-and-macros). This guide says what the reader gets.
 
 | Resource | Source | In the PDF | Page of the site |
 |---|---|---|---|
+| Table of contents | the headers of the parts and chapters | at the start | `sommaire.html` |
 | Notations | `content/notations.toml` | after the table of contents | `notations.html` |
 | Bibliography | `content/references.bib` | before the index | `bibliographie.html` |
 | Index | the marks `.idxdef` and `.idx` of the chapters | at the end | `index-notions.html` |
+
+## The table of contents
+
+- **On the site**, it lists the parts, the chapters and their sections, with the numbers of the PDF. The headers `###` are folded under their section, without a number, as in the chapters.
+- **The supplement, the tutorials and the practical works** are not in it: they are documents of their own.
+- **It is not in the search**: its titles are found in the pages that have them.
 
 ## The bibliography
 

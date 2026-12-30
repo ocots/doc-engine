@@ -534,6 +534,8 @@ class TestMenu(unittest.TestCase):
       - text: "---"
       - section: "Ressources"
         contents:
+          - href: sommaire.qmd
+            text: "Table des matières"
           - href: poly.pdf
             text: "Polycopié (PDF)"
           - href: slides.qmd

@@ -4,6 +4,12 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- **Visible change**: the site has a page "Table of contents" (`sommaire.html`), the first of the group "Resources" of the menu: the parts, the chapters and their sections, with the numbers of the PDF, each one a link; the subsections are folded under their section. Test: `tests/test_contents.py`.
+
 ## v0.34.1 — 2026-12-30
 
 ### Fixed
