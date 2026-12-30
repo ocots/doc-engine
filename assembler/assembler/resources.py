@@ -162,18 +162,18 @@ def parse_entry(entry: str) -> tuple[tuple[str, str], ...]:
     return tuple((k.strip(), t.strip()) for k, t in levels)
 
 
-def _marks_of(block, variant: str | None = None, answer: bool = False):
+def marks_of(block, variant: str | None = None, answer: bool = False):
     """The index spans of a block in document order: (span, variant, in an answer)."""
     if isinstance(block, list):
         for x in block:
-            yield from _marks_of(x, variant, answer)
+            yield from marks_of(x, variant, answer)
     elif isinstance(block, dict):
         if block.get("t") == "Div":
             variant = attr(block)[2].get("variant", variant)
             answer = answer or is_answer(block)
         elif block.get("t") == "Span" and INDEX_CLASSES.keys() & set(block["c"][0][1]):
             yield block, variant, answer
-        yield from _marks_of(block.get("c"), variant, answer)
+        yield from marks_of(block.get("c"), variant, answer)
 
 
 def index_marks(root: Path, tree: Tree, decisions: dict) -> list[Mark]:
@@ -189,7 +189,7 @@ def index_marks(root: Path, tree: Tree, decisions: dict) -> list[Mark]:
             if header and header.kind != "subsection":  # the site does not show its number
                 section = header.label
             _, label = brick_kind(block)
-            for span, variant, answer in _marks_of(block):
+            for span, variant, answer in marks_of(block):
                 rank += 1
                 ident, classes, kvs = span["c"][0]
                 d = decisions.get(f"solution:{label}" if answer else label)

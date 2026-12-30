@@ -226,6 +226,8 @@ def main(argv=None) -> int:
         from assembler.conventions import check as conventions
         warnings += conventions(tree)
         warnings += activities.not_placed(games, tree)
+        from assembler.index_check import check as index_entries
+        warnings += index_entries(root, tree)
         warnings += home.cut(root, tree)
     if meta["language"] == meta["original-language"]:
         warnings += untranslated(tree, meta, root)
