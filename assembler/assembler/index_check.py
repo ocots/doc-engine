@@ -89,15 +89,15 @@ def check(root: Path, tree: Tree) -> list[str]:
             groups[_same(m.entry)].append(m)
     warnings: list[str] = []
 
-    def warn(text: str, page: str | None) -> None:
-        warnings.append(Warning_(f"index — {text}", page))
+    def warn(text: str, page: str | None, label: str) -> None:
+        warnings.append(Warning_(f"index — {text}", page, label=label))
 
     for group in groups.values():
         forms = {m.raw: m for m in group}
         if len(forms) > 1:
             names = " and ".join(f"“{m.entry}” ({m.place})" for m in forms.values())
             warn(f"{names} are almost the same entry: write them the same way, with the same "
-                 "sort key", list(forms.values())[1].page)
+                 "sort key", list(forms.values())[1].page, list(forms.values())[1].place)
         for supplement in (False, True):
             own = [m for m in group if m.supplement == supplement]
             defined = [m for m in own if m.definition]
@@ -105,16 +105,16 @@ def check(root: Path, tree: Tree) -> list[str]:
             elsewhere = supplement and any(m.definition or m.stated for m in group)
             if own and not (defined or stated or elsewhere):
                 warn(f"“{own[0].entry}” is used ({', '.join(_places(own))}) and never defined: "
-                     "mark its definition with .idxdef", own[0].page)
+                     "mark its definition with .idxdef", own[0].page, own[0].place)
             if len(_places(defined)) > 1:
                 places = _places(defined)
                 warn(f"“{defined[0].entry}” is defined at {len(places)} places "
                      f"({', '.join(places)}): for two notions, say which one, as in "
                      f"entry=\"{_source(defined[0].raw)}!<which one>\"; for the same one, keep .idxdef at "
-                     "one place and .idx elsewhere", defined[1].page)
+                     "one place and .idx elsewhere", defined[1].page, defined[1].place)
     if any(m for f in files if f["kind"] != SUPPLEMENT for m in marks[f["file"]]):
         for f in files:
             if f["kind"] == "section" and not marks[f["file"]]:
                 warn(f"{f['label']} has no mark: no word of this chapter is in the index",
-                     f.get("page"))
+                     f.get("page"), f["label"])
     return warnings

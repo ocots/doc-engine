@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import console  # noqa: E402
 from assembler import activities, contribute, engine, home, lean  # noqa: E402
+from assembler import checks  # noqa: E402
 from assembler import status as work_status  # noqa: E402
 from assembler.contribute import Means  # noqa: E402
 from assembler.figures import figure_files, unused_files  # noqa: E402
@@ -144,9 +145,11 @@ def untranslated(tree, meta: dict, root: Path = ROOT) -> list[str]:
     return out
 
 
-def write_messages(path: Path, warnings: list[str], summary: str = "") -> None:
-    """What ./build says of this assembly: the warnings, and the summary once it is done."""
-    path.write_text(json.dumps({"summary": summary, "warnings": [
+def write_messages(path: Path, warnings: list[str], results: checks.Results,
+                   summary: str = "") -> None:
+    """What ./build says of this assembly: the warnings, and the summary once it is done; and
+    what each check found, for out/internal/checks.json."""
+    path.write_text(json.dumps({"summary": summary, "checks": results.checks, "warnings": [
         {"text": str(w), **({"untranslated": w.untranslated, "file": w.file}
                             if getattr(w, "untranslated", None) else {})}
         for w in warnings]}, ensure_ascii=False))
@@ -175,6 +178,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     root = args.root.resolve()
     args.lean = args.lean or root / "out/internal/lean/status.json"
+    results = checks.Results()
 
     try:
         structure = read_toml(root, "structure.toml")
@@ -195,13 +199,25 @@ def main(argv=None) -> int:
             root, meta.get("pdf", "poly"), {f["kind"] for f in tree.files})}
     except (AssemblyError, ValueError) as e:
         console.error(f"{e}")
+        if args.messages:
+            results.ran("sources", errors=[str(e)])
+            write_messages(args.messages, [], results)
         return 1
+    results.ran("sources")
 
-    errors = check_references(tree)
-    errors += activities.placed(root, tree)
-    if args.edition == "dev":  # the public edition may leave out the statement of a draft
-        errors += activities.unknown(games, tree)
+    errors: list[str] = []
     warnings: list[str] = []
+
+    def found(check: str, warns: list[str] = (), errs: list[str] = ()) -> None:
+        """What a check found, in the order in which it is said."""
+        results.ran(check, warns, errs)
+        warnings.extend(warns)
+        errors.extend(errs)
+
+    found("references", errs=check_references(tree))
+    found("activities", errs=activities.placed(root, tree))
+    if args.edition == "dev":  # the public edition may leave out the statement of a draft
+        found("activities", errs=activities.unknown(games, tree))
     # The status of the build: the stage of a research work (oresearchlab conventions, STA),
     # when it declares the conventions it follows; otherwise the version and the year of a
     # course (assembler/version.py).
@@ -210,37 +226,48 @@ def main(argv=None) -> int:
     else:
         from assembler import version as course_version
         status, errs, warns = course_version.load(root, meta)
-    errors += errs
-    warnings += warns
+    found("version", warns, errs)
     # the pins of the shared pieces, for the about page of the site and the notice of
     # the poly (assembler/about.py, issue #68)
     from assembler import about as about_mod
     about, warns = about_mod.load(root, meta)
-    warnings += warns
+    found("pins", warns)
     lean_status = lean.load_status(args.lean)
     lean_links, errs = lean.link(tree.bricks, lean_status)
     about.means = Means(lean=bool(lean_links), models=any(b.of for b in tree.bricks),
                         code=any(f["kind"] == "tp" for f in tree.files))
-    errors += errs + (lean.check_library(lean_status) if lean_status else [])
+    if lean_status or errs:
+        found("lean-links", errs=errs + (lean.check_library(lean_status) if lean_status else []))
+    else:
+        results.skipped("lean-links", "no Lean library")
     if args.edition == "dev":  # the rules of the writing conventions, for the review build
-        from assembler.conventions import check as conventions
-        warnings += conventions(tree)
-        warnings += activities.not_placed(games, tree)
+        from assembler import conventions
+        said = conventions.check(tree)
+        for name in ("boxes-in-a-row", "remarks-in-a-row"):
+            rule = checks.CHECKS[name]
+            results.ran(name, [w for w in said if w.startswith(f"{rule} ")])
+            results.ignored(name, conventions.exemptions(tree, rule))
+        warnings += said  # in the order of the text
+        found("activities", activities.not_placed(games, tree))
         from assembler.index_check import check as index_entries
-        warnings += index_entries(root, tree)
-        warnings += home.cut(root, tree)
+        found("index", index_entries(root, tree))
+        found("home-cards", home.cut(root, tree))
     if meta["language"] == meta["original-language"]:
-        warnings += untranslated(tree, meta, root)
+        if meta["translations"]:
+            found("translations", untranslated(tree, meta, root))
+        else:
+            results.skipped("translations", "no translation in content/metadata.toml")
     if args.edition == "dev":  # the public edition may leave out the figures of drafts
         cards = [figure_files(root, f["picture"]) for f in tree.files
                  if f.get("picture", "").startswith("fig:")]
-        warnings += unused_files(root, [b.figure for b in tree.bricks if b.figure] + cards)
-        warnings += lean.unlinked_modules(tree.bricks, lean_status)
+        found("unused-files",
+              unused_files(root, [b.figure for b in tree.bricks if b.figure] + cards))
+        if lean_status:
+            found("lean-links", lean.unlinked_modules(tree.bricks, lean_status))
     decisions = {}
     for name, view in views.items():
         decisions[name], errs, warns = decide_all(view, tree)
-        errors += errs
-        warnings += warns
+        found("views", warns, errs)
     # the chapters with slides of their own: the bricks they include (assembler/slides.py)
     from assembler import slides as chapter_slides
     try:
@@ -250,15 +277,16 @@ def main(argv=None) -> int:
         included, errs = chapter_slides.read_slides(root, tree)
     except AssemblyError as e:
         included, errs = {}, [str(e)]
-    errors += errs
+    found("slides", errs=errs)
     if "slides" in decisions:
         chapter_slides.decide(decisions["slides"], tree, included)
     shared = course_resources.Resources()
     if not errors:  # the bibliography and the index read a tree without errors
         try:
             shared.references = course_resources.references(root, tree, meta["language"])
+            results.ran("bibliography")
         except AssemblyError as e:
-            errors.append(str(e))
+            found("bibliography", errs=[str(e)])
         shared.marks = course_resources.index_marks(root, tree, decisions.get("site", {}))
         shared.index = course_resources.index_markdown(shared.marks, lang["strings"]["symbols"])
         shared.notations = course_resources.notations_markdown(
@@ -271,7 +299,7 @@ def main(argv=None) -> int:
                                                   meta.get("repository", ""),
                                                   meta["language"], meta["original-language"])
     if args.messages:
-        write_messages(args.messages, warnings)
+        write_messages(args.messages, warnings, results)
     else:
         for w in warnings:
             console.warning(f"{w}")
@@ -302,14 +330,18 @@ def main(argv=None) -> int:
                      resources=shared)
     except AssemblyError as e:  # a file that a page needs: a logo, an illustration
         console.error(f"{e}")
+        if args.messages:
+            results.ran("pages", errors=[str(e)])
+            write_messages(args.messages, warnings, results)
         return 1
+    results.ran("pages")
     n = sum(1 for b in tree.bricks)
     msg = (f"assembled {args.edition}: {len(tree.files)} files, {n} bricks, "
            f"{len(tree.entries)} labels, {len(views)} views, {len(warnings)} warnings"
            + (f"; {status.label.lower()}{' ' + status.version if status.version else ''}"
               if status else ""))
     if args.messages:
-        write_messages(args.messages, warnings, msg)
+        write_messages(args.messages, warnings, results, msg)
     else:
         console.ok(msg)
     return 0
