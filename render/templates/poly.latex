@@ -9,6 +9,13 @@
 \input{reproducible.tex}
 % The table of contents: the whole title is a link, not only the page number.
 \hypersetup{linktoc=all}
+$if(sections-alone)$
+$else$
+% The chapters and their sections; the table at the start of each chapter has the subsections
+% too, and so do the bookmarks of the PDF.
+\setcounter{tocdepth}{1}
+\hypersetup{bookmarksdepth=2}
+$endif$
 \input{tikz-figures.tex}
 \input{macros.tex}
 % The mark of a statement formalised in Lean (the option lean of the view), alone or as a
