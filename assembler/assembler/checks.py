@@ -94,7 +94,7 @@ class Results:
     def stopped(self, message: str | None, last: bool) -> None:
         """The build stopped in the assembly of a language, the LAST one or not: a check that
         did not run in every language is not one that ran. MESSAGE is the failure, when no
-        check gave it; None for an interruption."""
+        check gave it; None for an interruption or a crash."""
         if message and not any(entry["status"] == FAILED for entry in self.checks.values()):
             self.ran("sources", errors=[message])
         for name in TEXT:

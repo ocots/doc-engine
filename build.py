@@ -609,6 +609,8 @@ def serve(review: bool, port: int, open_browser: bool, language: str | None = No
     which = "review" if review else "site"
 
     def rebuild() -> None:
+        global RESULTS
+        RESULTS = checks.Results()  # nobody reads them here: they must not pile up
         with one_build(f"serve {which}"):
             build_sites(review, language)
     server.serve(which, Site(review).home, rebuild, port, open_browser)
@@ -770,7 +772,7 @@ def run_checks() -> None:
         except BuildError as e:
             RESULTS.stopped(without_paths(str(e)), last=i == len(languages))
             raise
-        except KeyboardInterrupt:
+        except BaseException:  # an interruption, a crash: the text was not checked to its end
             RESULTS.stopped(None, last=False)
             raise
     done = [tr("style"), tr("every language assembled"), *([tr("personal data")] if on.personal_data else []),
