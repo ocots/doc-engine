@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from .tree import AssemblyError
+from .tree import AssemblyError, Warning_
 
 CSV = re.compile(r"\{([A-Za-z0-9_.-]+\.csv)\}")
 
@@ -63,5 +63,5 @@ def unused_files(root: Path, figures: list[dict]) -> list[str]:
     found = [p.relative_to(root).as_posix() for pattern in
              ("content/figures/*.tex", "content/figures/*.ojs", "data/*.csv",
               "code/experiments/*.jl") for p in sorted(root.glob(pattern))]
-    return [f"{f} is used by no figure" for f in found
+    return [Warning_(f"{f} is used by no figure", file=f) for f in found
             if f not in used and not f.endswith("/common.jl")]

@@ -197,12 +197,13 @@ def decide_all(view: View, tree: Tree) -> tuple[dict[str, Decision], list[str], 
         for v in shown:
             for ref in sorted(b.refs[v] & hidden):
                 warnings.append(Warning_(f"{view.name}: {b.label} ({v}) refers to {ref}, "
-                                         f"omitted in this view", b.page))
+                                         f"omitted in this view", b.page,
+                                         file=f"content/{b.file}", label=b.label))
     page_of_file = {f["file"]: f.get("page") for f in tree.files}
     for file, refs in tree.loose_refs.items():
         for ref in sorted(refs & hidden):
             warnings.append(Warning_(f"{view.name}: {file} refers to {ref}, omitted in this view",
-                                     page_of_file.get(file)))
+                                     page_of_file.get(file), file=f"content/{file}"))
     return decisions, errors, warnings
 
 
@@ -212,6 +213,9 @@ def check_references(tree: Tree) -> list[str]:
     known = set(tree.entries)
     collection = {b.label for b in tree.bricks if b.place == "collection"}
 
+    def at(b: Brick, text: str) -> str:
+        return Warning_(text, b.page, file=f"content/{b.file}", label=b.label)
+
     def unknown(where: str, ref: str) -> str:
         return (f"{where}: {ref} is in the collection: it has no number to refer to "
                 '(place="prose" gives it one)' if ref in collection
@@ -219,12 +223,12 @@ def check_references(tree: Tree) -> list[str]:
     for b in tree.bricks:
         for v, refs in b.refs.items():
             for ref in sorted(refs - known):
-                errors.append(unknown(f"{b.file}: {b.label} ({v})", ref))
+                errors.append(at(b, unknown(f"{b.file}: {b.label} ({v})", ref)))
         if b.kind == "proof" and b.target not in known:
-            errors.append(f"{b.file}: {b.label}: proof of an unknown statement")
+            errors.append(at(b, f"{b.file}: {b.label}: proof of an unknown statement"))
         if b.kind == "solution" and not (b.target in known and b.target.startswith("exo:")):
-            errors.append(f"{b.file}: {b.label}: solution of an unknown exercise")
+            errors.append(at(b, f"{b.file}: {b.label}: solution of an unknown exercise"))
     for file, refs in tree.loose_refs.items():
         for ref in sorted(refs - known):
-            errors.append(unknown(file, ref))
+            errors.append(Warning_(unknown(file, ref), file=f"content/{file}"))
     return errors

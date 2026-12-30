@@ -29,6 +29,9 @@ content is read as the others'.
 
 A check does not prove that there is no personal data: it stops the common cases. The rule
 is still the one of AGENTS.md: in doubt, do not commit.
+
+The number of files refused is also written in the file that OCOTS_REFUSED names, for
+./build test: it goes in out/internal/checks.json without their paths, which may hold a name.
 """
 
 from __future__ import annotations
@@ -229,6 +232,8 @@ def check(argv: list[str]) -> int:
                 console.error(f"  {f}", prefix=False)
             if len(faults) > 5:
                 console.error(f"  … and {len(faults) - 5} more", prefix=False)
+    if os.environ.get("OCOTS_REFUSED"):
+        Path(os.environ["OCOTS_REFUSED"]).write_text(str(refused))
     if refused:
         print(file=sys.stderr)
         console.error(f"personal data: {refused} file(s) refused. Do not commit them; if there is "

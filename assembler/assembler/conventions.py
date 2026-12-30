@@ -60,7 +60,8 @@ def check(tree: Tree) -> list[str]:
             if previous is not None and not exception and "P2" not in ignored:
                 warnings.append(Warning_(f"P2 — {previous.label} then {b.label}: two boxes "
                                          "without text between them (conventions, P2)",
-                                         page.get(file)))
+                                         page.get(file), file=f"content/{file}",
+                                         label=b.label))
             previous = b
             if b.kind == "remark":
                 remarks.append(b.label)
@@ -71,9 +72,16 @@ def check(tree: Tree) -> list[str]:
     return warnings
 
 
+def exemptions(tree: Tree, rule: str) -> list[dict]:
+    """The exemptions of a rule that the author wrote, with their reasons (checks.py)."""
+    return [{"file": f"content/{file}", "reason": value.partition(" ")[2].strip(" —–-")}
+            for file, flow in tree.flow.items() for kind, value in flow
+            if kind == "ignore" and value.split()[0] == rule]
+
+
 def _remarks(remarks, ignored, file, page, warnings):
     if len(remarks) > 3 and "P5" not in ignored:
         warnings.append(Warning_(f"P5 — {len(remarks)} remarks in a row ({remarks[0]} to "
                                  f"{remarks[-1]}): the content has left the thread "
                                  "(conventions, P5)",
-                                 page.get(file)))
+                                 page.get(file), file=f"content/{file}", label=remarks[0]))

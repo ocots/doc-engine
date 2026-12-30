@@ -828,6 +828,7 @@ class TestSettings(unittest.TestCase):
         self.ran = []
         for module, name, value in (
                 (host, "ROOT", self.root),
+                (host, "INTERNAL", self.root / "out/internal"),
                 (lean_library, "LEAN", self.root / "lean"),
                 (host, "run", lambda cmd, **kw: self.ran.append(" ".join(cmd))),
                 (build, "assemble", lambda *a, **kw: None),
@@ -860,6 +861,32 @@ class TestSettings(unittest.TestCase):
         self.assertNotIn("Pkg.test", commands(julia="true"))  # code/ is not a package
         (self.root / "code/Project.toml").write_text("")
         self.assertIn("Pkg.test", commands(julia="true"))
+
+    def test_a_crash_leaves_no_check_of_the_text_as_done(self):
+        # the first language is read, the engine crashes in the second one
+        self.write()
+        def assemble(edition, language=None):
+            if language is None:
+                raise RuntimeError("crash")
+            build.RESULTS.add(language, {"index": {"status": "ran", "findings": [], "ignored": []}})
+        with mock.patch.object(build, "assemble", assemble), \
+                mock.patch.object(host, "build_languages", lambda: ["en", None]), \
+                self.assertRaisesRegex(RuntimeError, "crash"):
+            build.test()
+        written = json.loads((self.root / "out/internal/checks.json").read_text())
+        status = {c["name"]: c["status"] for c in written["checks"]}
+        self.assertEqual((status["personal-data"], status["index"]), ("ran", "skipped"))
+
+    def test_serve_forgets_the_results_of_the_build_before(self):
+        def serve(which, home, rebuild, port, open_browser):
+            rebuild()
+            rebuild()
+        def build_sites(review, language):
+            build.RESULTS.ran("index", ["a warning"])
+        with mock.patch.object(build.server, "serve", serve), \
+                mock.patch.object(build, "build_sites", build_sites):
+            build.serve(True, 8000, False)
+        self.assertEqual(len(build.RESULTS.checks["index"]["findings"]), 1)
 
     def test_lean_is_off_even_with_its_folder(self):
         self.write()

@@ -1,0 +1,162 @@
+{
+ "format": 1,
+ "engine": "v0.35.0",
+ "commit": "0000000000000000000000000000000000000000",
+ "modified": false,
+ "checks": [
+  {
+   "name": "lean-library",
+   "rule": null,
+   "status": "skipped",
+   "reason": "off in build.toml",
+   "findings": []
+  },
+  {
+   "name": "quarto-files",
+   "rule": null,
+   "status": "ran",
+   "findings": []
+  },
+  {
+   "name": "personal-data",
+   "rule": null,
+   "status": "ran",
+   "findings": []
+  },
+  {
+   "name": "julia-tests",
+   "rule": null,
+   "status": "skipped",
+   "reason": "off in build.toml",
+   "findings": []
+  },
+  {
+   "name": "style",
+   "rule": null,
+   "status": "ran",
+   "findings": []
+  },
+  {
+   "name": "sources",
+   "rule": null,
+   "status": "ran",
+   "findings": []
+  },
+  {
+   "name": "references",
+   "rule": "C5",
+   "status": "failed",
+   "findings": [
+    {
+     "level": "error",
+     "language": "fr",
+     "label": "rem:perdue",
+     "file": "content/1-chap/chap.qmd",
+     "message": "1-chap/chap.qmd: rem:perdue (full): unknown reference thm:absent"
+    }
+   ]
+  },
+  {
+   "name": "activities",
+   "rule": null,
+   "status": "ran",
+   "findings": []
+  },
+  {
+   "name": "version",
+   "rule": null,
+   "status": "ran",
+   "findings": []
+  },
+  {
+   "name": "pins",
+   "rule": null,
+   "status": "ran",
+   "findings": []
+  },
+  {
+   "name": "lean-links",
+   "rule": null,
+   "status": "skipped",
+   "reason": "no Lean library",
+   "findings": []
+  },
+  {
+   "name": "boxes-in-a-row",
+   "rule": "P2",
+   "status": "ran",
+   "findings": [
+    {
+     "level": "warning",
+     "language": "fr",
+     "label": "prop:q",
+     "file": "content/1-chap/chap.qmd",
+     "message": "P2 — def:p then prop:q: two boxes without text between them (conventions, P2)"
+    }
+   ]
+  },
+  {
+   "name": "remarks-in-a-row",
+   "rule": "P5",
+   "status": "ran",
+   "findings": [],
+   "ignored": [
+    {
+     "file": "content/1-chap/chap.qmd",
+     "reason": "quatre remarques indépendantes"
+    }
+   ]
+  },
+  {
+   "name": "index",
+   "rule": null,
+   "status": "ran",
+   "findings": []
+  },
+  {
+   "name": "home-cards",
+   "rule": null,
+   "status": "ran",
+   "findings": []
+  },
+  {
+   "name": "translations",
+   "rule": null,
+   "status": "skipped",
+   "reason": "no translation in content/metadata.toml",
+   "findings": []
+  },
+  {
+   "name": "unused-files",
+   "rule": "ILL4",
+   "status": "ran",
+   "findings": []
+  },
+  {
+   "name": "views",
+   "rule": null,
+   "status": "ran",
+   "findings": []
+  },
+  {
+   "name": "slides",
+   "rule": null,
+   "status": "ran",
+   "findings": []
+  },
+  {
+   "name": "bibliography",
+   "rule": null,
+   "status": "skipped",
+   "reason": "an earlier check stopped the build",
+   "findings": []
+  },
+  {
+   "name": "pages",
+   "rule": null,
+   "status": "skipped",
+   "reason": "an earlier check stopped the build",
+   "findings": []
+  }
+ ]
+}

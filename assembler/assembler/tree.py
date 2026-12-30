@@ -100,17 +100,19 @@ class AssemblyError(Exception):
 
 
 class Warning_(str):
-    """A warning, with the page it concerns (None: the whole publication)."""
+    """A message on the content, a warning most often, with the page it concerns (None: the
+    whole publication) and its place, for out/internal/checks.json (checks.py)."""
 
     page: str | None
     # a file without its translation: the language and the file, for ./build to group them
     untranslated: str | None
-    file: str | None
+    file: str | None   # from the root of the repository
+    label: str | None
 
     def __new__(cls, text: str, page: str | None = None, untranslated: str | None = None,
-                file: str | None = None):
+                file: str | None = None, label: str | None = None):
         w = str.__new__(cls, text)
-        w.page, w.untranslated, w.file = page, untranslated, file
+        w.page, w.untranslated, w.file, w.label = page, untranslated, file, label
         return w
 
 
