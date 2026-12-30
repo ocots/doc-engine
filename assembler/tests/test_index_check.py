@@ -44,6 +44,17 @@ class TestNeverDefined(unittest.TestCase):
     def test_a_word_defined_in_another_chapter(self):
         self.assertEqual(warnings("A [norm]{.idx}.", "A [norm]{.idxdef}."), [])
 
+    def test_a_result_is_stated_not_defined(self):
+        use = 'It is [constant]{.idx entry="Conservation"}.'
+        for label in ("thm:a", "prop:a", "lem:a", "cor:a"):
+            with self.subTest(label):
+                self.assertEqual(warnings(f"::: {{#{label}}}\n{use}\n:::\n\nText: {use}"), [])
+        for box in ("#exa:a", "#rem:a"):  # they state no result
+            with self.subTest(box):
+                self.assertEqual(len(warnings(f"::: {{{box}}}\n{use}\n:::")), 1)
+        proof = f'::: {{#thm:t}}\nT.\n:::\n\n::: {{proof-of="thm:t"}}\n{use}\n:::'
+        self.assertEqual(len(warnings(proof)), 1)
+
     def test_a_subentry_is_an_entry_of_its_own(self):
         found = warnings('A [set]{.idxdef entry="Set"}, an [open one]{.idx entry="Set!open"}.')
         self.assertEqual(len(found), 1)

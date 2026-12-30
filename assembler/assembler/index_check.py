@@ -5,7 +5,7 @@ The marks are [text]{.idxdef} where a word is defined and [text]{.idx} where it 
 
   - two entries that differ only by case, accents, a plural or a sort key: the reader finds the
     word twice;
-  - an entry used and never defined;
+  - an entry used and never defined, unless a theorem or the like has it: a result is stated;
   - an entry defined at several places;
   - a chapter without any mark, in a document that has an index.
 
@@ -25,6 +25,7 @@ from pathlib import Path
 from .resources import INDEX_CLASSES, marks_of, parse_entry
 from .tree import COURSE, SUPPLEMENT, Tree, Warning_, attr, brick_kind, read_ast, stringify
 
+RESULTS = {"theorem", "proposition", "lemma", "corollary"}
 PLURAL = re.compile(r"(?<=\w{3})[sx]\b")
 
 
@@ -38,6 +39,7 @@ class Found:
     place: str  # the label of the block, or else of the section
     page: str | None
     supplement: bool
+    stated: bool  # in the statement of a result
 
 
 def _marks(root: Path, f: dict) -> list[Found]:
@@ -45,7 +47,7 @@ def _marks(root: Path, f: dict) -> list[Found]:
     for block in read_ast(root / "content" / f["file"]):
         if block["t"] == "Header" and ":" in attr(block)[0]:  # Pandoc makes up the others
             section = attr(block)[0]
-        _, label = brick_kind(block)
+        kind, label = brick_kind(block)
         for span, _, _ in marks_of(block):
             _, classes, kvs = span["c"][0]
             text = stringify(span["c"][1])
@@ -53,7 +55,7 @@ def _marks(root: Path, f: dict) -> list[Found]:
             levels = parse_entry(entry) if entry else ((text, text),)
             out.append(Found(", ".join(t for _, t in levels), levels,
                              any(INDEX_CLASSES.get(c) for c in classes), label or section,
-                             f.get("page"), f["kind"] == SUPPLEMENT))
+                             f.get("page"), f["kind"] == SUPPLEMENT, kind in RESULTS))
     return out
 
 
@@ -99,7 +101,9 @@ def check(root: Path, tree: Tree) -> list[str]:
         for supplement in (False, True):
             own = [m for m in group if m.supplement == supplement]
             defined = [m for m in own if m.definition]
-            if own and not defined and not (supplement and any(m.definition for m in group)):
+            stated = any(m.stated for m in own)
+            elsewhere = supplement and any(m.definition or m.stated for m in group)
+            if own and not (defined or stated or elsewhere):
                 warn(f"“{own[0].entry}” is used ({', '.join(_places(own))}) and never defined: "
                      "mark its definition with .idxdef", own[0].page)
             if len(_places(defined)) > 1:
