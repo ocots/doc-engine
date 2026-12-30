@@ -17,6 +17,7 @@ import subprocess
 import sys
 import time
 import tomllib
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -30,6 +31,7 @@ import reproducible
 import search_index
 import server
 import site_resources
+from assembler import about, checks
 from host import BuildError, say, say_ok, step, tr
 
 # Inputs of every page of a site (besides its own page and the content it includes).
@@ -102,6 +104,10 @@ def one_build(command: str) -> contextlib.AbstractContextManager[None]:
     return lock.one_build(host.INTERNAL / "build.lock", command)
 
 
+# What the checks of this command found (checks.py): ./build test writes it.
+RESULTS = checks.Results()
+
+
 # ---------------------------------------------------------------- steps
 
 STYLE = host.RENDER / "ocots-style"
@@ -171,7 +177,8 @@ def assemble(edition: str, language: str | None = None, output: str = SCRATCH,
     global _themed
     check_needed()
     if not _themed:  # once per command: the style does not depend on the edition
-        theme()
+        with checking("style"):
+            theme()
         _themed = True
     lean_library.lean_status()
     assembly = host.assembly_dir(edition, language)
@@ -187,6 +194,7 @@ def assemble(edition: str, language: str | None = None, output: str = SCRATCH,
     if messages.exists():
         said = json.loads(messages.read_text())
         host.REPORT.warn(said["warnings"])
+        RESULTS.add(host.language_code(language), said.get("checks", {}))
         if said["summary"]:
             host.REPORT.detail(said["summary"])
     if r.returncode != 0:
@@ -287,6 +295,16 @@ def chosen_pdfs(names: list[str], pdfs: list[dict]) -> list[dict]:
     return [doc for doc in pdfs if doc["name"] in wanted]
 
 
+def part_warnings(log: Path) -> list[str]:
+    """The parts whose text is longer than their page: latex-template says so in the log."""
+    if not log.exists():
+        return []
+    parts = re.findall(r"Le texte de la partie (\w+) depasse sa page",
+                       log.read_text(errors="replace"))
+    return [f"the text of part {p} is longer than its page: make it shorter"
+            for p in dict.fromkeys(parts)]
+
+
 def build_pdf(drafts: bool = False, language: str | None = None,
               names: list[str] | None = None) -> Path:
     """Every PDF of the edition: the poly, and the statement (and solutions) of each tutorial.
@@ -311,6 +329,8 @@ def build_pdf(drafts: bool = False, language: str | None = None,
         with console.progress(target.name, len(pdfs)) as update:
             update(target.name, i)
             host.run(["quarto", "render", f"{name}.qmd", "--to", "pdf"], cwd=host.RENDER)
+        for text in part_warnings(host.RENDER / f"{name}.log"):
+            console.warning(f"{target.name}: {text}")
         rendered = host.RENDER / SCRATCH / f"{name}.pdf"
         shutil.copyfile(rendered, target)
         rendered.unlink()  # the sites get the PDFs of their own edition (build_site)
@@ -601,6 +621,8 @@ def serve(review: bool, port: int, open_browser: bool, language: str | None = No
     which = "review" if review else "site"
 
     def rebuild() -> None:
+        global RESULTS
+        RESULTS = checks.Results()  # nobody reads them here: they must not pile up
         with one_build(f"serve {which}"):
             build_sites(review, language)
     server.serve(which, Site(review).home, rebuild, port, open_browser)
@@ -657,26 +679,118 @@ def check_quarto() -> None:
         raise BuildError(f"render/_quarto.yml or _slides.yml does not load {', '.join(missing)}")
 
 
+@contextlib.contextmanager
+def checking(name: str) -> Iterator[None]:
+    """A check that ./build runs itself: it ran, or it failed with the message that stops the
+    build."""
+    try:
+        yield
+    except BuildError as e:
+        RESULTS.ran(name, errors=[without_paths(str(e))])
+        raise
+    RESULTS.ran(name)
+
+
+def without_paths(message: str) -> str:
+    """A message without the folders of this machine: checks.json is copied into reports."""
+    return message.replace(sys.executable, "python3").replace(f"{host.ROOT}/", "")
+
+
+def check_personal_data() -> None:
+    """The check of personal data; what it refuses is counted, never named (checks.json)."""
+    count = host.INTERNAL / "refused"
+    count.parent.mkdir(parents=True, exist_ok=True)
+    count.unlink(missing_ok=True)
+    try:
+        host.run([sys.executable, "tools/donnees_personnelles.py"], quiet=False,
+                 env={"OCOTS_REFUSED": str(count)})
+    except BuildError:
+        n = count.read_text() if count.exists() else None
+        RESULTS.ran("personal-data", errors=[
+            f"{n} file(s) refused: ./build test names them" if n else "nothing could be checked"])
+        raise
+    finally:
+        count.unlink(missing_ok=True)
+    RESULTS.ran("personal-data")
+
+
+def git_state() -> dict:
+    """The commit of the repository, and whether files changed since; null outside git."""
+    def git(*args: str) -> str | None:
+        try:
+            r = subprocess.run(["git", *args], cwd=host.ROOT, capture_output=True, text=True,
+                               check=False)
+        except OSError:
+            return None
+        return r.stdout.strip() if r.returncode == 0 else None
+    commit, changes = git("rev-parse", "HEAD"), git("status", "--porcelain")
+    return {"commit": commit, "modified": None if changes is None else bool(changes)}
+
+
+def write_checks(state: dict) -> None:
+    """out/internal/checks.json: what each check found, for a program (docs/checks.md)."""
+    path = checks_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    engine = about.pin(host.ROOT, "tools")
+    path.write_text(json.dumps({"format": checks.FORMAT, "engine": engine and engine.display,
+                                **state, "checks": RESULTS.as_json()},
+                               indent=1, ensure_ascii=False) + "\n")
+
+
+def checks_file() -> Path:
+    return host.INTERNAL / "checks.json"
+
+
 def test() -> None:
     """Check the repository. The tests of the engine and of the style are run by their own CI."""
+    global RESULTS
+    RESULTS = checks.Results()
+    checks_file().unlink(missing_ok=True)
+    state = git_state()  # before the checks: the text that they read
+    try:
+        run_checks()
+    finally:
+        write_checks(state)
+
+
+def run_checks() -> None:
     on = host.build_settings()
     host.REPORT.part("Checks")
     # its fingerprint covers every source: nothing to do again when it is the same
-    lean_library.lean_status()
-    check_quarto()
+    if on.lean:
+        with checking("lean-library"):
+            lean_library.lean_status()
+    else:
+        RESULTS.skipped("lean-library", "off in build.toml")
+    with checking("quarto-files"):
+        check_quarto()
     if on.personal_data:
-        host.run([sys.executable, "tools/donnees_personnelles.py"], quiet=False)
+        check_personal_data()
+    else:
+        RESULTS.skipped("personal-data", "off in build.toml")
     tested = on.julia and (host.ROOT / "code/Project.toml").exists()  # code/ is a package
     if tested:
-        host.run(["julia", "--project=.", "-e", "using Pkg; Pkg.test()"], cwd=host.ROOT / "code")
-    for language in host.build_languages()[:-1]:  # the skeleton of every translation
-        assemble("dev", language)
-    assemble("dev")  # the links of the statements and the axioms of the Lean library
+        with checking("julia-tests"):
+            host.run(["julia", "--project=.", "-e", "using Pkg; Pkg.test()"], cwd=host.ROOT / "code")
+    else:
+        RESULTS.skipped("julia-tests", "no package in code/" if on.julia else "off in build.toml")
+    # the skeleton of every translation, then the links of the statements and the axioms of the
+    # Lean library
+    languages = [*host.build_languages()[:-1], None]
+    for i, language in enumerate(languages, 1):
+        RESULTS.last = {}
+        try:
+            assemble("dev", *([language] if language else []))
+        except BuildError as e:
+            RESULTS.stopped(without_paths(str(e)), last=i == len(languages))
+            raise
+        except BaseException:  # an interruption, a crash: the text was not checked to its end
+            RESULTS.stopped(None, last=False)
+            raise
     done = [tr("style"), tr("every language assembled"), *([tr("personal data")] if on.personal_data else []),
             *(["Julia"] if tested else []), *(["Lean"] if on.lean else [])]
     host.REPORT.give_warnings()
     say_ok("\n✓ " + tr("All checks passed: {names}", names=", ".join(done)))
-
 
 
 def data() -> None:
@@ -773,7 +887,8 @@ reviewed. The usual check before a pull request, with ./build test."""),
      """The checks of this repository: its style sheets and Quarto files, its personal data, the
 assembly of every language; and, when build.toml turns them on, the computations (Julia, code/)
 and the Lean library (no sorry, standard axioms only). The tests of the engine and of the style
-are run by the CI of their own repositories."""),
+are run by the CI of their own repositories.
+What each check found is also in out/internal/checks.json, for a program (docs/checks.md)."""),
     ("Check", "lean", "check the Lean proofs -> out/internal/lean/status.json",
      """lake build, then the status of every declaration of the Lean library (module,
 lines, axioms) -> out/internal/lean/status.json. Every build does it when lean/ changed;
@@ -951,6 +1066,8 @@ def main(argv=None) -> int:
 
     try:
         host.REPORT = report.Report(document_language(), verbose)
+        if args.command == "test":  # an older one would be read if a setting stops the build
+            checks_file().unlink(missing_ok=True)
         if args.command in ("pdf", "tp", "site", "review", "slides", "all", "serve", "test"):
             host.REPORT.drift(host.ROOT)
             if host.build_settings().personal_data:

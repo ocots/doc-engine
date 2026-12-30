@@ -36,6 +36,25 @@ from assembler.lang import words  # noqa: E402  (chemin posé par search_index)
 ROOT = Path(__file__).resolve().parents[2]
 
 
+class TestPartWarnings(unittest.TestCase):
+    """What latex-template writes in the log when the text of a part is longer than its page."""
+
+    def warnings(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "poly.log"
+            log.write_text(text)
+            return build.part_warnings(log)
+
+    def test_a_long_part_once(self):
+        line = "Package ocots Warning: Le texte de la partie II depasse sa page on input line 9.\n"
+        self.assertEqual(self.warnings(line + "other\n" + line),
+                         ["the text of part II is longer than its page: make it shorter"])
+
+    def test_nothing_to_say(self):
+        self.assertEqual(self.warnings("Package ocots Warning: autre chose.\n"), [])
+        self.assertEqual(build.part_warnings(Path("absent.log")), [])
+
+
 class TestNeededFiles(unittest.TestCase):
     # regression: without macros.tex, the PDF stopped in LaTeX, on packages to install
     def test_a_missing_file_is_named(self):
@@ -828,6 +847,7 @@ class TestSettings(unittest.TestCase):
         self.ran = []
         for module, name, value in (
                 (host, "ROOT", self.root),
+                (host, "INTERNAL", self.root / "out/internal"),
                 (lean_library, "LEAN", self.root / "lean"),
                 (host, "run", lambda cmd, **kw: self.ran.append(" ".join(cmd))),
                 (build, "assemble", lambda *a, **kw: None),
@@ -860,6 +880,32 @@ class TestSettings(unittest.TestCase):
         self.assertNotIn("Pkg.test", commands(julia="true"))  # code/ is not a package
         (self.root / "code/Project.toml").write_text("")
         self.assertIn("Pkg.test", commands(julia="true"))
+
+    def test_a_crash_leaves_no_check_of_the_text_as_done(self):
+        # the first language is read, the engine crashes in the second one
+        self.write()
+        def assemble(edition, language=None):
+            if language is None:
+                raise RuntimeError("crash")
+            build.RESULTS.add(language, {"index": {"status": "ran", "findings": [], "ignored": []}})
+        with mock.patch.object(build, "assemble", assemble), \
+                mock.patch.object(host, "build_languages", lambda: ["en", None]), \
+                self.assertRaisesRegex(RuntimeError, "crash"):
+            build.test()
+        written = json.loads((self.root / "out/internal/checks.json").read_text())
+        status = {c["name"]: c["status"] for c in written["checks"]}
+        self.assertEqual((status["personal-data"], status["index"]), ("ran", "skipped"))
+
+    def test_serve_forgets_the_results_of_the_build_before(self):
+        def serve(which, home, rebuild, port, open_browser):
+            rebuild()
+            rebuild()
+        def build_sites(review, language):
+            build.RESULTS.ran("index", ["a warning"])
+        with mock.patch.object(build.server, "serve", serve), \
+                mock.patch.object(build, "build_sites", build_sites):
+            build.serve(True, 8000, False)
+        self.assertEqual(len(build.RESULTS.checks["index"]["findings"]), 1)
 
     def test_lean_is_off_even_with_its_folder(self):
         self.write()

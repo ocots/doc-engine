@@ -147,7 +147,8 @@ def cut(root: Path, tree: Tree) -> list[str]:
         length = len(stringify(first_sentence(opening, limit=sys.maxsize)))
         if length > LIMIT:
             out.append(Warning_(f"{f['file']}: the first sentence has {length} characters, and the "
-                                f"home page cuts it after {LIMIT}: make it shorter", f.get("page")))
+                                f"home page cuts it after {LIMIT}: make it shorter", f.get("page"),
+                                file=f"content/{f['file']}"))
     return out
 
 

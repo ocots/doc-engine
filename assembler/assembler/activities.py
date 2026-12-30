@@ -36,6 +36,7 @@ import tomllib
 from pathlib import Path
 
 from .contribute import site_address
+from .tree import Warning_
 from .vocabulary import hint
 
 TYPES = ("manipulate", "play", "quiz")
@@ -112,15 +113,16 @@ def placed(root: Path, tree) -> list[str]:
     path = root / "content/activities.toml"
     rows = tomllib.loads(path.read_text()).get("activity", []) if path.exists() else []
     names = {row["name"] for row in rows}
-    return [f"{file}: activity {name}: not in content/activities.toml"
+    return [Warning_(f"{file}: activity {name}: not in content/activities.toml",
+                     file=f"content/{file}")
             for name, file in tree.activities.items() if name not in names]
 
 
 def not_placed(activities: list[dict], tree) -> list[str]:
     """A warning for each activity that no chapter places: a reader of the text does not meet it."""
-    return [f"content/activities.toml: activity {a['name']}: placed in no chapter, only on the page "
+    return [Warning_(f"content/activities.toml: activity {a['name']}: placed in no chapter, only on the page "
             f"\"Activities\"; in the text where it helps: ::: {{activity=\"{a['name']}\"}}, with a "
-            "sentence" for a in activities if a["name"] not in tree.activities]
+            "sentence", file="content/activities.toml") for a in activities if a["name"] not in tree.activities]
 
 
 def numbering(activities: list[dict], tree, meta: dict) -> list[dict]:
@@ -166,7 +168,8 @@ def redirects(activities: list[dict], render: Path) -> bool:
 
 def unknown(activities: list[dict], tree) -> list[str]:
     """The activities about a statement that the course does not have."""
-    return [f"content/activities.toml: activity {a['name']}: unknown label {a['about']}"
+    return [Warning_(f"content/activities.toml: activity {a['name']}: unknown label {a['about']}",
+                     file="content/activities.toml")
             for a in activities if a["about"] not in tree.entries]
 
 
