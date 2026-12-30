@@ -23,6 +23,8 @@ import json
 import re
 import shutil
 from dataclasses import asdict
+from functools import cached_property
+from itertools import takewhile
 from pathlib import Path
 
 from . import contribute, home
@@ -512,9 +514,12 @@ class _RenderWriter:
             if f.get("untranslated"):
                 head = self.untranslated + ("\n\n" + head if head else "")
             self.pages.append(f"{_stem(page)}.qmd")
+            tail = _interactive(self.root, self.tree, [f["file"]])
+            if f["kind"] == "part":  # its text, then a card per chapter, as on the home page
+                tail += self._card_blocks(self._cards_of(f))
             _page(self.render / f"{_stem(page)}.qmd",
                   {"pagetitle": text, "ocots-view": "site", "ocots-page": page}, [source],
-                  _interactive(self.root, self.tree, [f["file"]]), yaml=page_yaml, head=head)
+                  tail, yaml=page_yaml, head=head)
 
     def shared_pages(self) -> None:
         """The pages of the whole course, and their three groups in the menu."""
@@ -607,24 +612,6 @@ class _RenderWriter:
         slides_pdf = (f"[{strings['slides-in-pdf']} " + " · ".join(
             f"[{fmt.replace('x', ':')}](transparents-{fmt}.pdf)" for fmt, _ in SLIDES_FORMATS)
             + "]{.ocots-also}\n\n" if self.slides_files else "")
-        shown = home.in_order(self.tree)
-        objectives = home.objectives(self.root, shown)
-        animated = home.animations(self.root, shown)
-        # by its file: two cards may show the same figure, whose cells are written once
-        cells = shared_imports({ojs: (self.root / ojs).read_text().strip()
-                                for ojs in animated.values()})
-        blocks: list[str] = []  # the titles of the parts, and the grids of cards between them
-        cards: list[str] = []
-        for f in [*shown, None]:
-            if f is None or f["kind"] == "part":
-                if cards:
-                    blocks.append("::: {.grid .ocots-cards}\n" + "\n".join(cards) + ":::\n")
-                    cards = []
-                if f:
-                    blocks.append(self._home_part(f, objectives.get(f["label"], "")))
-            else:
-                cards.append(self._home_card(f, objectives.get(f["label"], ""),
-                                             cells.pop(animated.get(f["label"]), "")))
         illustration = _illustration(self.root, self.render, self.meta)
         status = f"::: {{.ocots-status}}\n{self.site_status}\n:::\n\n" if self.site_status else ""
         invitation = contribute.message(self.meta.get("repository", ""), self.language)
@@ -636,8 +623,43 @@ class _RenderWriter:
             f"{HTML_NOTE}\n\n{illustration}{status}"
             + (f"::: {{.ocots-abstract}}\n{self.abstract}\n:::\n\n" if self.abstract else "") +
             "::: {.ocots-actions}\n" + "\n".join(buttons) + "\n:::\n\n" + slides_pdf
-            + "\n".join(blocks)
+            + self._card_blocks(self._shown)
             + (f"\n::: {{.ocots-contribute}}\n{invitation}\n:::\n" if invitation else ""))
+
+    @cached_property
+    def _shown(self) -> list[dict]:
+        """What the home page shows, in its order: the parts and the files that have a card."""
+        return home.in_order(self.tree)
+
+    @cached_property
+    def _objectives(self) -> dict[str, str]:
+        return home.objectives(self.root, self._shown)
+
+    def _cards_of(self, part: dict) -> list[dict]:
+        """The files that have a card under this part on the home page."""
+        after = self._shown[self._shown.index(part) + 1:]
+        return list(takewhile(lambda f: f["kind"] != "part", after))
+
+    def _card_blocks(self, shown: list[dict]) -> str:
+        """The cards of these files, for one page: the titles of the parts, and the grids of
+        cards between them."""
+        animated = home.animations(self.root, shown)
+        # by its file: two cards may show the same figure, whose cells are written once
+        cells = shared_imports({ojs: (self.root / ojs).read_text().strip()
+                                for ojs in animated.values()})
+        blocks: list[str] = []
+        cards: list[str] = []
+        for f in [*shown, None]:
+            if f is None or f["kind"] == "part":
+                if cards:
+                    blocks.append("::: {.grid .ocots-cards}\n" + "\n".join(cards) + ":::\n")
+                    cards = []
+                if f:
+                    blocks.append(self._home_part(f, self._objectives.get(f["label"], "")))
+            else:
+                cards.append(self._home_card(f, self._objectives.get(f["label"], ""),
+                                             cells.pop(animated.get(f["label"]), "")))
+        return "\n".join(blocks)
 
     def _home_part(self, f: dict, objective: str) -> str:
         """The title of a part above the cards of its chapters: a link to its page, and what it

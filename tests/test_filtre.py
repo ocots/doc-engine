@@ -1543,6 +1543,12 @@ class TestAccueil(unittest.TestCase):
         grids = index.split("::: {.grid .ocots-cards}\n")
         self.assertEqual(len(grids), 3)
         self.assertIn("[Avant](chap-avant.qmd)", grids[1])
+        # the page of the part: its text, then the cards of its own chapters only
+        page = (root / "render/part-une.qmd").read_text()
+        text, cards = page.split("::: {.grid .ocots-cards}\n")
+        self.assertIn("partie.qmd", text)
+        self.assertEqual(cards.strip(), grids[2].strip())
+        self.assertNotIn("Avant", page)
         self.assertIn("\n## [Partie I. Le fond](part-une.qmd) {.unnumbered .ocots-cards-part .mt-5}\n\n"
                       "Ce qu'elle fait.\n", grids[1])
         self.assertIn("[Un chapitre](chap-un.qmd)", grids[2])

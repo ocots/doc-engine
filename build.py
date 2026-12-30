@@ -295,6 +295,16 @@ def chosen_pdfs(names: list[str], pdfs: list[dict]) -> list[dict]:
     return [doc for doc in pdfs if doc["name"] in wanted]
 
 
+def part_warnings(log: Path) -> list[str]:
+    """The parts whose text is longer than their page: latex-template says so in the log."""
+    if not log.exists():
+        return []
+    parts = re.findall(r"Le texte de la partie (\w+) depasse sa page",
+                       log.read_text(errors="replace"))
+    return [f"the text of part {p} is longer than its page: make it shorter"
+            for p in dict.fromkeys(parts)]
+
+
 def build_pdf(drafts: bool = False, language: str | None = None,
               names: list[str] | None = None) -> Path:
     """Every PDF of the edition: the poly, and the statement (and solutions) of each tutorial.
@@ -319,6 +329,8 @@ def build_pdf(drafts: bool = False, language: str | None = None,
         with console.progress(target.name, len(pdfs)) as update:
             update(target.name, i)
             host.run(["quarto", "render", f"{name}.qmd", "--to", "pdf"], cwd=host.RENDER)
+        for text in part_warnings(host.RENDER / f"{name}.log"):
+            console.warning(f"{target.name}: {text}")
         rendered = host.RENDER / SCRATCH / f"{name}.pdf"
         shutil.copyfile(rendered, target)
         rendered.unlink()  # the sites get the PDFs of their own edition (build_site)

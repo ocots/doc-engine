@@ -8,6 +8,8 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ### Added
 
+- **Visible change**: on the site, the page of a part has, under its text, the cards of its chapters, as on the home page. Test: `tests/test_filtre.py`.
+- The build of a PDF warns when the text of a part is longer than its page, which latex-template now shares with the title of the part. Test: `tests/test_build.py`.
 - `./build test` writes `out/internal/checks.json`: each check, whether it ran, failed or was skipped and why, and what it found, with the rule of the conventions, the label and the file. An exemption (`ocots-lint: ignore`) is there with its reason. What the terminal shows does not change. Format: `docs/checks.md`. For #133. Tests: `tests/test_checks.py`, `assembler/tests/test_checks.py`.
 
 ## v0.34.1 — 2026-12-30
