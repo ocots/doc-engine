@@ -4,6 +4,12 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- The build warns about the entries of the index that are probably mistakes: used and never defined, defined at several places, almost the same as another one (case, accents, plural, sort key); and about a chapter without any mark, in a document that has an index. The author decides: nothing stops. For #135. Tests: `assembler/tests/test_index_check.py`.
+
 ## v0.33.1 — 2026-12-29
 
 ### Fixed
