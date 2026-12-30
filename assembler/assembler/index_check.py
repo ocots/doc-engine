@@ -97,8 +97,9 @@ def check(root: Path, tree: Tree) -> list[str]:
             if len(_places(defined)) > 1:
                 places = _places(defined)
                 warn(f"“{defined[0].entry}” is defined at {len(places)} places "
-                     f"({', '.join(places)}): keep .idxdef at one, .idx elsewhere",
-                     defined[1].page)
+                     f"({', '.join(places)}): for two notions, say which one, as in "
+                     f"entry=\"{defined[0].entry}!<which one>\"; for the same one, keep .idxdef at "
+                     "one place and .idx elsewhere", defined[1].page)
     if any(m for f in files if f["kind"] != SUPPLEMENT for m in marks[f["file"]]):
         for f in files:
             if f["kind"] == "section" and not marks[f["file"]]:

@@ -56,6 +56,12 @@ class TestDefinedTwice(unittest.TestCase):
         found = warnings(box, "## S {#sec:s}\n\nA [norm]{.idxdef}.")
         self.assertEqual(len(found), 1)
         self.assertIn("“norm” is defined at 2 places (def:a, sec:s)", found[0])
+        # two notions with the same name: the entry says which one
+        self.assertIn('entry="norm!<which one>"', found[0])
+
+    def test_two_notions_with_the_same_name(self):
+        self.assertEqual(warnings('A [norm]{.idxdef entry="Norm"}, then a [norm]{.idxdef '
+                                  'entry="Norm!of a matrix"}.'), [])
 
     def test_a_definition_and_uses(self):
         self.assertEqual(warnings("A [norm]{.idxdef}, a [norm]{.idx}."), [])
