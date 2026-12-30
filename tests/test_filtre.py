@@ -991,7 +991,7 @@ class TestBibliographyEntries(unittest.TestCase):
 
     def test_the_pdf_keeps_one_line(self):
         self.assertRegex(self.tex, r"A\. Alpha, .*With DOI.*, \\emph\{Revue\} 3, 1999, "
-                         r"doi:\\href\{https://doi\.org/10\.1000/xyz\}\{10\.1000/xyz\}\.")
+                         r"DOI~\\href\{https://doi\.org/10\.1000/xyz\}\{10\.1000/xyz\}\.")
         self.assertNotIn("CSLBlock", self.tex)
         self.assertNotIn("CSLIndent", self.tex.split("\\begin{CSLReferences}")[1])
 

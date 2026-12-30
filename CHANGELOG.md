@@ -13,7 +13,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 ### Changed
 
 - **Visible change**: on the site, an entry of the bibliography has three lines: the title, the authors, where it was published. The PDF keeps one line. New classes: `ocots-bib-title`, `ocots-bib-authors`, `ocots-bib-details`. Tests: `tests/test_filtre.py`.
-- **Visible change**: a DOI is written `doi:10.1137/0301006` instead of its full address, on the site and in the PDF; the link is the same. Test: `assembler/tests/test_resources.py`.
+- **Visible change**: a DOI is written `DOI 10.1137/0301006` instead of its full address, on the site and in the PDF; the link is the same. Test: `assembler/tests/test_resources.py`.
 
 ### Fixed
 

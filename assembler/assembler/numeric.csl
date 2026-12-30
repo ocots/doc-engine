@@ -65,7 +65,8 @@
   </macro>
   <macro name="access">
     <choose>
-      <if variable="DOI"><text variable="DOI" prefix="doi:"/></if>
+      <!-- no colon: LaTeX, in French, would put a space before it -->
+      <if variable="DOI"><text variable="DOI" prefix="DOI&#160;"/></if>
       <else><text variable="URL"/></else>
     </choose>
   </macro>

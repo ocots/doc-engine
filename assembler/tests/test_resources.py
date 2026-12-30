@@ -191,7 +191,7 @@ class TestBibliographie(Course):
             "doi = {10.1000/xyz}, url = {https://example.org}}")
         self.write("# Un {#chap:un}\n\nVoir [@k].\n")
         text = self.text(references(self.root, self.tree(), "en"))
-        self.assertIn("{'t': 'Str', 'c': 'doi:'}, {'t': 'Link'", text)
+        self.assertIn(r"{'t': 'Str', 'c': 'DOI\xa0'}, {'t': 'Link'", text)
         self.assertIn("[{'t': 'Str', 'c': '10.1000/xyz'}], ['https://doi.org/10.1000/xyz', '']", text)
         self.assertNotIn("example.org", text)
 

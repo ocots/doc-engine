@@ -20,7 +20,7 @@ The PDF and the site give the same four resources, from the same sources. On the
 - **A reference has one number** in the whole document, on the site and in the PDF. The assembler computes it once, with citeproc, over all the references cited, sorted by author (`assembler/assembler/numeric.csl`).
 - **A key that is not in `references.bib`** stops the build. A reference that is never cited is not in the bibliography.
 - **An entry on the site** has three lines: the title, the authors, then where it was published. With a DOI (`doi = {10.1137/0301006}`, without `https://doi.org/`) or, failing that, a `url`, the title leads there, and the DOI is a link at the end. The PDF has the same entry on one line, authors first, with the same link at the end.
-- **The volume of a book** comes with its series: without `series`, the reader sees only "vol. 87".
+- **The volume of a book** comes with its series: without `series`, the reader sees only "vol. 87". A series with the word "and" has double braces, `series = {{Advances in Design and Control}}`: BibTeX reads "and" as the separator of a list, and the word was translated.
 - **Several references, or a place in one**: `[@abbott2015; @rudin1976]`, `[@abbott2015, chap. 2]`.
 - **The PDF of a tutorial** has no bibliography: it writes "[1] of the lecture notes".
 - **A title in English** has double braces, `title = {{Understanding Analysis}}`. Without them, the English version of the document changes its capital letters.
