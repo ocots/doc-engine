@@ -4,6 +4,12 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- `./build test` writes `out/internal/checks.json`: each check, whether it ran, failed or was skipped and why, and what it found, with the rule of the conventions, the label and the file. An exemption (`ocots-lint: ignore`) is there with its reason. What the terminal shows does not change. Format: `docs/checks.md`. For #133. Tests: `tests/test_checks.py`, `assembler/tests/test_checks.py`.
+
 ## v0.34.1 — 2026-12-30
 
 ### Fixed

@@ -120,6 +120,7 @@ The message that invites the readers to contribute is generated as soon as `cont
 | `docs/programming-languages.md` | the practical works in Julia and Python: the pages, the archives, the environments |
 | `docs/lean.md` | Lean: the toolchain, the store shared by the clones, what the PDF shows |
 | `docs/numbering.md` | the format of `numbering.json`, read by the filter, the search and the checks |
+| `docs/checks.md` | the format of `checks.json`, what each check of `./build test` found, read by the audits |
 | `example/`, `kinds/` | what a new repository starts with: a short chapter, its settings, its CI, its hook. `example/` has what every document shares; `kinds/course/` and `kinds/document/` what differs (the metadata, `AGENTS.md`, a tutorial for a course), to copy over it |
 | `bin/new`, `bin/test` | start a repository; run the tests of the engine. Both copy the example with `bin/starting_point.py` |
 | `tests/`, `assembler/tests/` | the tests, with a small course |
