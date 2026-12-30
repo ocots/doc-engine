@@ -72,6 +72,7 @@ local slides = require("ocots.slides")
 local beamer = require("ocots.beamer")
 local tables = require("ocots.tables")
 local activities = require("ocots.activities")
+local bibliography = require("ocots.bibliography")
 
 local is_latex, is_html, is_ipynb = state.is_latex, state.is_html, state.is_ipynb
 local latexb, html, read_json = helpers.latexb, helpers.html, helpers.read_json
@@ -113,6 +114,7 @@ local function Pandoc(doc)
       end
       references[1].content = references[1].content:filter(function(b) return cited[b.identifier] end)
     end
+    references = bibliography.layout(references, is_html)
   end
   if numbering.lang then
     for k, v in pairs(numbering.lang.strings) do S[k] = helpers.french_text(v) end
