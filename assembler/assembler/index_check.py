@@ -66,6 +66,14 @@ def _same(entry: str) -> str:
     return "$".join(parts)
 
 
+def _source(levels: tuple[tuple[str, str], ...]) -> str:
+    """The entry as the author writes it: key@text, ! before a subentry."""
+    def quoted(text: str) -> str:
+        return re.sub(r'([!@|"])', r'"\1', text)
+    return "!".join(quoted(text) if key == text else f"{quoted(key)}@{quoted(text)}"
+                    for key, text in levels)
+
+
 def _places(marks: list[Found]) -> list[str]:
     return list(dict.fromkeys(m.place for m in marks))
 
@@ -98,7 +106,7 @@ def check(root: Path, tree: Tree) -> list[str]:
                 places = _places(defined)
                 warn(f"“{defined[0].entry}” is defined at {len(places)} places "
                      f"({', '.join(places)}): for two notions, say which one, as in "
-                     f"entry=\"{defined[0].entry}!<which one>\"; for the same one, keep .idxdef at "
+                     f"entry=\"{_source(defined[0].raw)}!<which one>\"; for the same one, keep .idxdef at "
                      "one place and .idx elsewhere", defined[1].page)
     if any(m for f in files if f["kind"] != SUPPLEMENT for m in marks[f["file"]]):
         for f in files:

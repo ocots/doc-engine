@@ -59,6 +59,15 @@ class TestDefinedTwice(unittest.TestCase):
         # two notions with the same name: the entry says which one
         self.assertIn('entry="norm!<which one>"', found[0])
 
+    def test_the_entry_advised_can_be_copied(self):
+        # a subentry and a sort key are written as in the source, not as in the index
+        for entry in ("Set!open", "Etat@État!final"):
+            with self.subTest(entry):
+                mark = f'A [x]{{.idxdef entry="{entry}"}}.'
+                found = warnings(mark, mark)
+                self.assertEqual(len(found), 1)
+                self.assertIn(f'entry="{entry}!<which one>"', found[0])
+
     def test_two_notions_with_the_same_name(self):
         self.assertEqual(warnings('A [norm]{.idxdef entry="Norm"}, then a [norm]{.idxdef '
                                   'entry="Norm!of a matrix"}.'), [])
