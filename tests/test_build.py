@@ -36,6 +36,25 @@ from assembler.lang import words  # noqa: E402  (chemin posé par search_index)
 ROOT = Path(__file__).resolve().parents[2]
 
 
+class TestPartWarnings(unittest.TestCase):
+    """What latex-template writes in the log when the text of a part is longer than its page."""
+
+    def warnings(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "poly.log"
+            log.write_text(text)
+            return build.part_warnings(log)
+
+    def test_a_long_part_once(self):
+        line = "Package ocots Warning: Le texte de la partie II depasse sa page on input line 9.\n"
+        self.assertEqual(self.warnings(line + "other\n" + line),
+                         ["the text of part II is longer than its page: make it shorter"])
+
+    def test_nothing_to_say(self):
+        self.assertEqual(self.warnings("Package ocots Warning: autre chose.\n"), [])
+        self.assertEqual(build.part_warnings(Path("absent.log")), [])
+
+
 class TestNeededFiles(unittest.TestCase):
     # regression: without macros.tex, the PDF stopped in LaTeX, on packages to install
     def test_a_missing_file_is_named(self):

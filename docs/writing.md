@@ -100,7 +100,7 @@ A chapter, a tutorial or a practical work may have `picture = "..."`, shown on i
 
 It is a decoration: a screen reader skips the image, and the dark theme changes its colours as those of the figures. Without `picture`, the card of a chapter shows its first figure, fixed, and the others show none.
 
-A file may also have `short = "..."`, a shorter title for the menu of the site. The chapters may be grouped in parts: `[[part]]`, with its own file, then its `[[part.section]]`. A chapter that belongs to no part, such as an introduction, stays a `[[section]]` and comes before the parts, wherever it is in the file. The chapters are numbered through the whole document. On the home page, the cards of the chapters of a part are under its title, with the first sentence of its file.
+A file may also have `short = "..."`, a shorter title for the menu of the site. The chapters may be grouped in parts: `[[part]]`, with its own file, then its `[[part.section]]`. A chapter that belongs to no part, such as an introduction, stays a `[[section]]` and comes before the parts, wherever it is in the file. The chapters are numbered through the whole document. On the home page, the cards of the chapters of a part are under its title, with the first sentence of its file; the page of the part has its text, then the same cards. In the PDF, the text of a part is under its title, on the same page: keep it short, the build warns when it is longer than the page.
 
 ```
 [[section]]
