@@ -1601,10 +1601,13 @@ class TestAccueil(unittest.TestCase):
         self.assertIn("[Un chapitre](chap-un.qmd)", grids[2])
         self.assertIn("[TD 1]{.ocots-kicker}", grids[2])
         self.assertRegex(render(root, "index.qmd", "html"), r'<h2[^>]*class="[^"]*ocots-cards-part')
-        # the menu: the chapter at the level of the part, which holds its own
-        self.assertIn('    contents:\n      - href: chap-avant.qmd\n        text: "1 Avant"\n'
-                      '      - section: "I. Le fond"\n        href: part-une.qmd\n        contents:\n'
-                      '          - href: chap-un.qmd\n            text: "2 Un chapitre"\n',
+        # the menu: in the group of the course, the chapter at the level of the part, which
+        # holds its own
+        self.assertIn('    contents:\n      - section: "Cours"\n        contents:\n'
+                      '          - href: chap-avant.qmd\n            text: "1 Avant"\n'
+                      '          - section: "I. Le fond"\n            href: part-une.qmd\n'
+                      '            contents:\n'
+                      '              - href: chap-un.qmd\n                text: "2 Un chapitre"\n',
                       (root / "render/_quarto-generated.yml").read_text())
 
     def with_picture(self, name, written=True):

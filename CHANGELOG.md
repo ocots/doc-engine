@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Changed
+
+- **Visible change**: on the site of a course with parts, the menu has a group "Course" that holds the chapters before the parts, then the parts and their chapters; the parts were groups of the first level. Test: `tests/test_filtre.py`.
+
+---
+
 ## v0.36.0 — 2026-12-31
 
 ### Added
