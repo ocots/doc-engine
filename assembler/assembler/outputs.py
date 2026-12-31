@@ -493,8 +493,12 @@ class _RenderWriter:
     def _document_entry(self, f: dict, menu: list[str]) -> tuple[str, str]:
         """A tutorial, a practical work or an exam: the same."""
         kind = f["kind"]
-        # the group « Examens » already says what its items are
+        # the group « Examens » already says what its items are; a tutorial or a practical
+        # work shows its short title when the structure gives one, else its full title
         item = f["number"] if kind == "exam" else f"{self.names[kind]} {f['number']}"
+        title = f.get("short") or f.get("title", "")
+        if kind != "exam" and title:
+            item = f"{item} - {title}"
         menu += _menu_item(_stem(f["page"]), item)
         return (f"{self.names[kind]} {f['number']}. {f.get('title', '')}",
                 "" if kind == "tp" else _td_elsewhere(f, self.documents, self.strings))
