@@ -951,6 +951,51 @@ class TestRessources(unittest.TestCase):
                          r"\\ref\*\{thm:principal\}\}\s\{\[\}\\citeproc\{ref-a\}\{1\}")
 
 
+class TestBibliographyEntries(unittest.TestCase):
+    """The layout of an entry: three lines on the site, one in the PDF."""
+
+    @classmethod
+    def setUpClass(cls):
+        def change(content):
+            (content / "references.bib").write_text(
+                "@article{doi, author = {Alpha, Ann}, title = {{With DOI}}, journal = {Revue}, "
+                "volume = {3}, year = {1999}, doi = {10.1000/xyz}}\n"
+                "@book{plain, author = {Beta, Bob}, title = {{Without address}}, year = {2000}}\n"
+                "@book{url, title = {{No author}}, year = {2001}, url = {https://example.org/x}}\n")
+            path = content / "1-chap/chap.qmd"
+            path.write_text(path.read_text() + "\nVoir [@doi; @plain; @url].\n")
+        cls.root = assemble("public", change)
+        cls.addClassCleanup(shutil.rmtree, cls.root, ignore_errors=True)
+        cls.html = " ".join(render(cls.root, "bibliographie.qmd", "html").split())
+        cls.tex = " ".join(render(cls.root, "poly.qmd", "latex").split())
+
+    def entry(self, key: str) -> str:
+        return self.html.split(f'id="ref-{key}"')[1].split('id="ref-')[0]
+
+    def test_the_title_comes_first_and_leads_to_the_doi(self):
+        entry = self.entry("doi")
+        order = [entry.index(f'class="ocots-bib-{x}"') for x in ("title", "authors", "details")]
+        self.assertEqual(order, sorted(order))
+        self.assertRegex(entry, r'ocots-bib-title"><a href="https://doi\.org/10\.1000/xyz"[^>]*>.*With DOI')
+        self.assertEqual(entry.count('href="https://doi.org/10.1000/xyz"'), 2)
+
+    def test_the_title_leads_to_the_url_without_a_doi(self):
+        entry = self.entry("url")  # and without an author, no empty line
+        self.assertRegex(entry, r'ocots-bib-title"><a href="https://example\.org/x"')
+        self.assertNotIn("ocots-bib-authors", entry)
+
+    def test_without_an_address_no_link(self):
+        entry = self.entry("plain")
+        self.assertIn("Without address", entry)
+        self.assertNotIn("<a ", entry)
+
+    def test_the_pdf_keeps_one_line(self):
+        self.assertRegex(self.tex, r"A\. Alpha, .*With DOI.*, \\emph\{Revue\} 3, 1999, "
+                         r"DOI~\\href\{https://doi\.org/10\.1000/xyz\}\{10\.1000/xyz\}\.")
+        self.assertNotIn("CSLBlock", self.tex)
+        self.assertNotIn("CSLIndent", self.tex.split("\\begin{CSLReferences}")[1])
+
+
 class TestSubsections(unittest.TestCase):
     """A reference to a title of level 3."""
 

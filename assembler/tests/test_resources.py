@@ -15,7 +15,7 @@ from assembler.resources import (
     parse_entry,
     references,
 )
-from assembler.tree import AssemblyError, build_tree
+from assembler.tree import AssemblyError, build_tree, stringify
 from assembler.views import Decision
 
 CHAPTER = """# Chapitre {#chap:un}
@@ -169,6 +169,31 @@ class TestBibliographie(Course):
     def test_la_langue_du_cours(self):
         self.assertIn("2e", self.text(references(self.root, self.tree(), "fr")))
         self.assertIn("2nd", self.text(references(self.root, self.tree(), "en")))
+
+    def entry(self, fields: str) -> str:
+        """The text of the only entry of a bibliography."""
+        (self.root / "content/references.bib").write_text(fields)
+        self.write("# Un {#chap:un}\n\nVoir [@k].\n")
+        entries = references(self.root, self.tree(), "en").document["blocks"][0]["c"][1]
+        return stringify(entries[0]["c"][1][0]["c"])
+
+    def test_the_volume_of_a_journal_and_of_a_series(self):
+        text = self.entry("@article{k, author = {A, B}, title = {T}, journal = {Nature}, "
+                          "volume = {323}, number = {6088}, pages = {533--536}, year = {1986}}")
+        self.assertIn("Nature 323 (6088), 1986", text)
+        text = self.entry("@book{k, author = {A, B}, title = {T}, series = {Universitext}, "
+                          "volume = {5}, publisher = {Springer}, year = {2006}}")
+        self.assertIn("Universitext, vol. 5, Springer, 2006", text)
+
+    def test_a_doi_is_short_and_goes_before_the_url(self):
+        (self.root / "content/references.bib").write_text(
+            "@book{k, author = {A, B}, title = {T}, year = {2006}, "
+            "doi = {10.1000/xyz}, url = {https://example.org}}")
+        self.write("# Un {#chap:un}\n\nVoir [@k].\n")
+        text = self.text(references(self.root, self.tree(), "en"))
+        self.assertIn(r"{'t': 'Str', 'c': 'DOI\xa0'}, {'t': 'Link'", text)
+        self.assertIn("[{'t': 'Str', 'c': '10.1000/xyz'}], ['https://doi.org/10.1000/xyz', '']", text)
+        self.assertNotIn("example.org", text)
 
     def test_une_cle_inconnue_est_refusee_avec_son_fichier(self):
         self.write("# Un {#chap:un}\n\nVoir [@absent].\n")
