@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- **Visible change**: a heading may have `short="..."`; the outline "Sur cette page" of the site shows this title, the page and the PDF keep the full one. New script `render/assets/toc-short.html`, which a course loads in `render/_quarto.yml` (`engine/assets/toc-short.html`; `./build` says when it is missing). Tests: `tests/test_toc_short.py`.
+
+---
+
 ## v0.37.0 — 2026-12-31
 
 ### Changed
