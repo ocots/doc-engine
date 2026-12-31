@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Changed
+
+- **Visible change**: on the site, the menu group "Reference" comes before "Resources", and the table of contents heads "Reference" instead of "Resources", which keeps the PDFs, the slides and the activities. Tests: `tests/test_filtre.py`.
+
+---
+
 ## v0.40.0 — 2026-12-31
 
 ### Changed

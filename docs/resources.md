@@ -1,6 +1,6 @@
 # Table of contents, notations, bibliography and index
 
-The PDF and the site give the same four resources, from the same sources. On the site each one has its page, in the group "Reference" of the menu, or "Resources" for the table of contents; an empty one has no page. How to write them is in [`writing.md`](writing.md): [the citations and the index](writing.md#a-chapter), [the notations](writing.md#notations-and-macros). This guide says what the reader gets.
+The PDF and the site give the same four resources, from the same sources. On the site each one has its page, in the group "Reference" of the menu, the table of contents at its head, or "Resources" for the activities; an empty one has no page. How to write them is in [`writing.md`](writing.md): [the citations and the index](writing.md#a-chapter), [the notations](writing.md#notations-and-macros). This guide says what the reader gets.
 
 | Resource | Source | In the PDF | Page of the site |
 |---|---|---|---|
