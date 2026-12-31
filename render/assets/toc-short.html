@@ -1,0 +1,23 @@
+<script>
+// The outline on the right ("Sur cette page"): a heading with a short title (data-short, from
+// `{short="..."}` in the source) shows it there. The page keeps the full title, which the
+// link gives as its tooltip; the number of the section stays in front.
+(function (root) {
+  function apply(doc) {
+    var nav = doc.querySelector('nav[role="doc-toc"]');
+    if (!nav) return;
+    nav.querySelectorAll("a[href*='#']").forEach(function (a) {
+      var href = a.getAttribute("href");
+      var heading = doc.getElementById(decodeURIComponent(href.slice(href.indexOf("#") + 1)));
+      var short = heading && heading.getAttribute("data-short");
+      if (!short) return;
+      a.title = a.textContent.trim();
+      var number = a.querySelector(".ocots-secnum");
+      while (a.lastChild && a.lastChild !== number) a.removeChild(a.lastChild);
+      a.appendChild(doc.createTextNode((number ? " " : "") + short));
+    });
+  }
+  root.ocotsTocShort = { apply: apply };
+  if (root.document) apply(root.document);
+})(typeof window !== "undefined" ? window : this);
+</script>
