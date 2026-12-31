@@ -436,8 +436,8 @@ class _RenderWriter:
 
     # ------------------------------------------------------------ the pages and the menu
     #
-    # The menu, in groups (as on control-toolbox.org): the course (its parts, or a group
-    # "Course" of its chapters), the tutorials, the practical works, the exams, then the
+    # The menu, in groups (as on control-toolbox.org): a group "Course" (its chapters,
+    # and its parts with theirs), the tutorials, the practical works, the exams, then the
     # other pages by what a reader does with them: the resources, to work with (the PDF, the
     # slides, the activities); the reference pages, to look something up (the notations, the
     # bibliography, the index, the formal statements); about the course itself (the
@@ -452,10 +452,9 @@ class _RenderWriter:
     def file_pages(self) -> None:
         """One page per part, per section and per document, and their groups in the menu; the
         supplement is a PDF only."""
-        self.in_group = not any(f["kind"] == "part" for f in self.tree.files)
-        if self.in_group:
-            self.sidebar += [f"      - section: {_yaml_str(self.strings['course'])}",
-                             "        contents:"]
+        self.sidebar += [f"      - section: {_yaml_str(self.strings['course'])}",
+                         "        contents:"]
+        self.in_part = False
         menus: dict[str, list[str]] = {kind: [] for kind in DOCUMENTS}
         for f in self.tree.files:
             if f["kind"] == SUPPLEMENT:
@@ -476,17 +475,17 @@ class _RenderWriter:
         menu = f.get("short") or f.get("title", "")
         if f["kind"] == "part":
             number = self.tree.entries[f["label"]].number
-            self.sidebar += [f"      - section: {_yaml_str(f'{number}. {menu}')}",
-                             f"        href: {stem}.qmd",
-                             "        contents:"]
-            self.in_group = True
+            self.sidebar += [f"          - section: {_yaml_str(f'{number}. {menu}')}",
+                             f"            href: {stem}.qmd",
+                             "            contents:"]
+            self.in_part = True
             return f"{self.names['part']} {number}. {f.get('title', '')}", ""
         text = f"{f.get('number', '')} {f.get('title', '')}".strip()
         if self.chapters:
             text = f"{self.names['chapter']} {text}"
         item = f"{f.get('number', '')} {menu}".strip()
-        # a chapter before the parts stands alone in the menu, at the level of their titles
-        self.sidebar += _menu_item(stem, item, indent=10 if self.in_group else 6)
+        # a chapter before the parts is at the level of their titles
+        self.sidebar += _menu_item(stem, item, indent=14 if self.in_part else 10)
         return text, _elsewhere(f, self.pdf, self.strings, self.chapters, self.pdf_pages)
 
     def _document_entry(self, f: dict, menu: list[str]) -> tuple[str, str]:
