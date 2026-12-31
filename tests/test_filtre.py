@@ -530,7 +530,7 @@ class TestMenu(unittest.TestCase):
       - section: "Travaux dirigés"
         contents:
           - href: td-1.qmd
-            text: "TD 1"
+            text: "TD 1 - Un TD"
       - text: "---"
       - section: "Ressources"
         contents:
@@ -561,6 +561,18 @@ class TestMenu(unittest.TestCase):
     def test_les_groupes(self):
         self.assertIn("    contents:\n" + self.MENU + "ocots-assembly:",
                       self.generated(Cours.root("public")))
+
+    def test_le_titre_court_d_un_td_ou_d_un_tp_au_menu(self):
+        def change(content):
+            TestAilleurs.avec_tp(content)
+            p = content / "structure.toml"
+            p.write_text(p.read_text().replace(
+                'id = "td:1"\n', 'id = "td:1"\nshort = "Court"\n', 1))
+        root = assemble("public", change)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        yml = self.generated(root)
+        self.assertIn('text: "TD 1 - Court"', yml)
+        self.assertIn('text: "TP 1 - Un TP"', yml)
 
     def test_un_groupe_vide_n_est_pas_au_menu(self):
         # ni notations, ni référence citée, ni mot d'index : pas de groupe « Repères »
