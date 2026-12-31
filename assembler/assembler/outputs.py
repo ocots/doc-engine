@@ -542,9 +542,9 @@ class _RenderWriter:
         # "Next" and "Previous" at the foot of a page stop at a separator: they lead neither from
         # the last chapter to the PDF, nor from the notations back to the slides
         self.sidebar += SEPARATOR
-        self._menu_group("resources", resources)
-        self.sidebar += SEPARATOR
         self._menu_group("menu-reference", reference)
+        self.sidebar += SEPARATOR
+        self._menu_group("resources", resources)
         self._menu_group("menu-about", about)
 
     def _resource_pages(self, resources: list[str], reference: list[str]) -> None:
@@ -569,10 +569,8 @@ class _RenderWriter:
                 front["search"] = False
             if key == "activities":  # the table of contents lists them, unfolded
                 front["toc-expand"] = True
-            menu = {"contents": [], "activities": resources}.get(key, reference)
-            self._shared_page(name, key, menu, text + "\n", front)
-            if key == "contents":  # the first of its group, before the PDFs
-                resources[:0] = menu
+            self._shared_page(name, key, resources if key == "activities" else reference,
+                              text + "\n", front)
 
     def _shared_page(self, name: str, key: str, menu: list[str], text: str,
                      front: dict | None = None, head: str = "") -> None:

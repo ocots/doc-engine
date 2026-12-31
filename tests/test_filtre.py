@@ -520,8 +520,8 @@ class TestTitres(unittest.TestCase):
         self.assertIn("\\section{Un chapitre}\\label{chap:un}", tex)
 
 class TestMenu(unittest.TestCase):
-    # le menu en groupes : le cours, les TD, puis ses ressources par usage (de quoi travailler,
-    # de quoi retrouver, ce qu'on sait du cours lui-même) ; la marque mène à l'accueil
+    # le menu en groupes : le cours, les TD, puis ses ressources par usage (de quoi retrouver,
+    # de quoi travailler, ce qu'on sait du cours lui-même) ; la marque mène à l'accueil
     MENU = """\
       - section: "Cours"
         contents:
@@ -532,21 +532,21 @@ class TestMenu(unittest.TestCase):
           - href: td-1.qmd
             text: "TD 1 - Un TD"
       - text: "---"
-      - section: "Ressources"
+      - section: "Repères"
         contents:
           - href: sommaire.qmd
             text: "Table des matières"
-          - href: poly.pdf
-            text: "Polycopié (PDF)"
-          - href: slides.qmd
-            text: "Transparents"
-      - text: "---"
-      - section: "Repères"
-        contents:
           - href: notations.qmd
             text: "Notations"
           - href: index-notions.qmd
             text: "Index des notions"
+      - text: "---"
+      - section: "Ressources"
+        contents:
+          - href: poly.pdf
+            text: "Polycopié (PDF)"
+          - href: slides.qmd
+            text: "Transparents"
       - section: "À propos"
         contents:
           - href: journal.qmd
@@ -575,7 +575,7 @@ class TestMenu(unittest.TestCase):
         self.assertIn('text: "TP 1 - Un TP"', yml)
 
     def test_un_groupe_vide_n_est_pas_au_menu(self):
-        # ni notations, ni référence citée, ni mot d'index : pas de groupe « Repères »
+        # ni notations, ni référence citée, ni mot d'index : « Repères » ne garde que la table des matières
         def change(content):
             (content / "notations.toml").unlink()
             path = content / "1-chap/chap.qmd"
@@ -583,8 +583,9 @@ class TestMenu(unittest.TestCase):
         root = assemble("public", change)
         self.addCleanup(shutil.rmtree, root, ignore_errors=True)
         yml = self.generated(root)
-        self.assertNotIn("Repères", yml)
+        self.assertNotIn("notations", yml)
         self.assertNotIn("index-notions", yml)
+        self.assertLess(yml.index('"Repères"'), yml.index('"Ressources"'))
         self.assertLess(yml.index('"Ressources"'), yml.index('"À propos"'))
 
     def test_l_assemblage_de_l_edition_et_de_la_langue(self):
@@ -928,7 +929,7 @@ class TestRessources(unittest.TestCase):
     def test_le_menu(self):
         yml = (self.root / "render/_quarto-generated.yml").read_text()
         order = [yml.index(f"href: {p}.qmd") for p in
-                 ("slides", "notations", "bibliographie", "index-notions", "journal")]
+                 ("notations", "bibliographie", "index-notions", "slides", "journal")]
         self.assertEqual(order, sorted(order))
 
     def test_une_ressource_vide_n_a_pas_de_page(self):
