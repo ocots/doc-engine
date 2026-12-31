@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- **Visible change**: `venue` in `metadata.toml` says where the course is given. The PDF prints it above the title on the cover (`\department` of the template), the home page of the site shows it as a paragraph `.ocots-venue` above the status. Tests: `tests/test_filtre.py`.
+
+---
+
 ## v0.38.0 — 2026-12-31
 
 ### Added

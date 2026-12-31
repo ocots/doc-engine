@@ -1288,6 +1288,30 @@ class TestPageDesTransparents(unittest.TestCase):
         self.assertIn("\nsearch: false\n", front)
 
 
+class TestVenue(unittest.TestCase):
+    # venue : où le cours est donné, sur la page de titre du PDF et sur l'accueil du site
+
+    @staticmethod
+    def avec_venue(content):
+        meta = content / "metadata.toml"
+        meta.write_text('venue = "ENSEEIHT, Département Sciences du Numérique"\n' + meta.read_text())
+
+    def test_le_pdf_et_le_site_la_portent(self):
+        root = assemble("public", self.avec_venue)
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        self.assertIn('venue: "ENSEEIHT, Département Sciences du Numérique"',
+                      (root / "render/poly.qmd").read_text())
+        self.assertIn("::: {.ocots-venue}\nENSEEIHT, Département Sciences du Numérique\n:::",
+                      (root / "render/index.qmd").read_text())
+        self.assertIn("\\department{$venue$}",
+                      (Path(__file__).parents[2] / "tools/render/templates/poly.latex").read_text())
+
+    def test_sans_venue(self):
+        root = Cours.root("public")
+        self.assertNotIn("venue", (root / "render/poly.qmd").read_text())
+        self.assertNotIn("ocots-venue", (root / "render/index.qmd").read_text())
+
+
 class TestLogosPageDeTitre(unittest.TestCase):
     # les logos des établissements de la page de titre des transparents HTML (issue #69) :
     # template/institutions.json est la source, l'assembleur copie les images et écrit le

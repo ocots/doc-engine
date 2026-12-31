@@ -289,6 +289,7 @@ class _RenderWriter:
         self.title = meta["title"]
         self.subtitle = meta.get("subtitle", "")
         self.site_subtitle = self.subtitle[:1].upper() + self.subtitle[1:]
+        self.venue = meta.get("venue", "")
         self.authors = [a["name"] for a in meta.get("author", [])]
         self.abstract = meta.get("abstract", "").strip()
         self.untranslated = ("::: {.callout-note .ocots-untranslated}\n"
@@ -398,6 +399,7 @@ class _RenderWriter:
                    if self.abstract else []),
                  f"lang: {self.language}",
                  *([f"subtitle: {_yaml_str(subtitle)}"] if subtitle else []),
+                 *([f"venue: {_yaml_str(self.venue)}"] if self.venue else []),
                  *([f"institution: {meta['institution']}"] if meta.get("institution") else []),
                  *([f"year: {_yaml_str(meta['year'])}"] if meta.get("year") else []),
                  "top-level-division: chapter" if self.chapters else "sections-alone: true",
@@ -619,12 +621,13 @@ class _RenderWriter:
         illustration = _illustration(self.root, self.render, self.meta)
         status = f"::: {{.ocots-status}}\n{self.site_status}\n:::\n\n" if self.site_status else ""
         invitation = contribute.message(self.meta.get("repository", ""), self.language)
+        venue = f"::: {{.ocots-venue}}\n{self.venue}\n:::\n\n" if self.venue else ""
         (self.render / "index.qmd").write_text(
             "---\n"
             f"title: {_yaml_str(self.title)}\nsubtitle: {_yaml_str(self.site_subtitle)}\n"
             f"author: {_yaml_str(', '.join(self.authors))}\n"
             "ocots-view: site\nocots-page: index.html\n---\n\n"
-            f"{HTML_NOTE}\n\n{illustration}{status}"
+            f"{HTML_NOTE}\n\n{illustration}{venue}{status}"
             + (f"::: {{.ocots-abstract}}\n{self.abstract}\n:::\n\n" if self.abstract else "") +
             "::: {.ocots-actions}\n" + "\n".join(buttons) + "\n:::\n\n" + slides_pdf
             + self._card_blocks(self._shown)

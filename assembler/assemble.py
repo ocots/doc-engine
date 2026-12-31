@@ -52,7 +52,7 @@ def read_toml(root: Path, name: str) -> dict:
 # The keys of metadata.toml that the engine reads: a key close to one of them is misspelt. An
 # unknown one is left alone: a repository may have keys of its own.
 METADATA = {
-    "title", "subtitle", "short-title", "abstract", "about", "language", "translations",
+    "title", "subtitle", "venue", "short-title", "abstract", "about", "language", "translations",
     "division", "pdf", "year", "institution", "repository", "site", "julia", "logo",
     "illustration", "model", "author", "license", "reproduce", "conventions", "kind",
 }

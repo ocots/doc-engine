@@ -46,6 +46,7 @@ The other keys are optional:
 
 | Key | What it is |
 |---|---|
+| `venue` | where the course is given (`"ENSEEIHT, Département Sciences du Numérique"`): above the title on the cover of the PDF and on the home page of the site |
 | `abstract` | the summary, under the title of the home page |
 | `about` | a short text of your own on the page "How this course is made" |
 | `logo` | a file of `content/`, at the top of the menu; without it, the initials of `short-title` |
@@ -59,7 +60,7 @@ The other keys are optional:
 | `[license]` | `name` and `url` of the license of the text; `LICENSE.md` links to the same address |
 | `[reproduce.lean]`, `[reproduce.code]` | what the last full reproduction took, as measured: `date`, `machine`, `time`, `download`, `disk` |
 
-The table of a translation (`[fr]` above) may give any of the texts again: `title`, `subtitle`, `short-title`, `abstract`, `about`.
+The table of a translation (`[fr]` above) may give any of the texts again: `title`, `subtitle`, `venue`, `short-title`, `abstract`, `about`.
 
 `content/structure.toml` lists the files, in the order of the document. A file that is not in it is not in the document.
 

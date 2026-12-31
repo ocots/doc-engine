@@ -70,6 +70,9 @@ $for(header-includes)$
 $header-includes$
 $endfor$
 
+$if(venue)$
+\department{$venue$}
+$endif$
 \title{$title$}
 $if(subtitle)$
 \subtitle{$subtitle$}
