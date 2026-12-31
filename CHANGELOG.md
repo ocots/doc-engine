@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Changed
+
+- **Visible change**: in the menu of the site, a tutorial or a practical work shows `TD 1 - <short title>` (the `short` key of its `[[td]]` or `[[tp]]` in `structure.toml`), or `TD 1 - <title>` without it. Tests: `tests/test_filtre.py`.
+
+---
+
 ## v0.39.0 — 2026-12-31
 
 ### Added
