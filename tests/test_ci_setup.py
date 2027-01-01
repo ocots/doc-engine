@@ -1,4 +1,5 @@
-"""Tests of actions/setup/needs.py: the tools that the CI installs for a repository."""
+"""Tests of actions/setup: the tools that the CI installs for a repository (needs.py), and those
+of the runner that it removes (free_disk.sh)."""
 
 import os
 import subprocess
@@ -8,6 +9,7 @@ import unittest
 from pathlib import Path
 
 NEEDS = Path(__file__).resolve().parents[1] / "actions/setup/needs.py"
+FREE_DISK = NEEDS.with_name("free_disk.sh")
 BUILD = """schema = 1
 [steps]
 lean = {lean}
@@ -103,6 +105,72 @@ class TestNeeds(unittest.TestCase):
         r = self.run_it("yes")
         self.assertEqual(r.returncode, 2)
         self.assertIn("--practical-works", r.stderr)
+
+
+class TestFreeDisk(unittest.TestCase):
+    """The script on a temporary folder that stands for the disk of a runner."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        for name in ("usr/share/dotnet", "usr/share/doc", "opt/hostedtoolcache/CodeQL",
+                     "opt/hostedtoolcache/Python"):
+            (self.root / name).mkdir(parents=True)
+            (self.root / name / "file").write_text("x")
+        # most of these tools belong to root: a fake sudo, which notes what it is asked
+        fake = self.root / "bin/sudo"
+        fake.parent.mkdir()
+        fake.write_text(f'#!/bin/sh\necho "$*" >> "{self.root}/asked"\nexec "$@"\n')
+        fake.chmod(0o755)
+
+    def run_it(self, *args, runner="github-hosted", actions="true"):
+        return subprocess.run(["bash", str(FREE_DISK), *args], text=True, capture_output=True,
+                              env={**os.environ, "RUNNER_ENVIRONMENT": runner,
+                                   "GITHUB_ACTIONS": actions,
+                                   "PATH": f"{self.root / 'bin'}:{os.environ['PATH']}"}, check=False)
+
+    def left(self):
+        return {f.parent.relative_to(self.root).as_posix() for f in self.root.rglob("file")}
+
+    def test_only_the_listed_tools_are_removed(self):
+        r = self.run_it(str(self.root))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.left(), {"usr/share/doc", "opt/hostedtoolcache/Python"})
+        self.assertIn("removing /usr/share/dotnet", r.stdout)
+        self.assertNotIn("android", r.stdout)  # not there: nothing to say
+        self.assertEqual((self.root / "asked").read_text().splitlines(),
+                         [f"rm -rf {self.root}/usr/share/dotnet",
+                          f"rm -rf {self.root}/opt/hostedtoolcache/CodeQL"])
+
+    def test_refused_on_another_machine(self):
+        for runner in ("", "self-hosted"):
+            r = self.run_it(str(self.root), runner=runner)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("only on a runner hosted by GitHub", r.stderr)
+        self.assertEqual(self.run_it(str(self.root), actions="").returncode, 1)
+        self.assertEqual(len(self.left()), 4)
+
+    def test_the_real_disk_of_another_machine(self):
+        """With the variables of GitHub set by mistake, / is still refused on a Mac, and on a
+        Linux machine whose user is not the one of the runners. Here sudo removes nothing."""
+        def fake(name, line):
+            (self.root / "bin" / name).write_text(f"#!/bin/sh\n{line}\n")
+            (self.root / "bin" / name).chmod(0o755)
+        fake("sudo", f'echo "$*" >> "{self.root}/asked"')
+        for system, user in (("Darwin", "runner"), ("Linux", "somebody")):
+            fake("uname", f"echo {system}")
+            fake("id", f"echo {user}")
+            for root in ("/", "//", "/usr/.."):
+                with self.subTest(system=system, user=user, root=root):
+                    r = self.run_it(root)
+                    self.assertEqual(r.returncode, 1)
+                    self.assertIn("only on a runner hosted by GitHub", r.stderr)
+        self.assertFalse((self.root / "asked").exists())
+
+    def test_the_folder_is_required(self):
+        self.assertNotEqual(self.run_it().returncode, 0)
+        self.assertEqual(len(self.left()), 4)
 
 
 if __name__ == "__main__":

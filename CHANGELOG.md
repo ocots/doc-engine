@@ -2,6 +2,12 @@
 
 One section per version, the most recent first. The section "Unreleased" collects the changes of the pull requests; it becomes `## vX.Y.Z — YYYY-MM-DD` in the pull request that releases the version, and merging that pull request tags it.
 
+## Unreleased
+
+### Fixed
+
+- **CI**: `actions/setup` frees the disk of the runner (.NET, Android, Haskell, Swift, CodeQL) when a job has both Lean and the practical works, and prints the free space before and after. The job ran out of disk. Nothing changes for the other jobs, nor on a runner that GitHub does not host. For #166. Tests: `tests/test_ci_setup.py`, and a case of the job `setup`.
+
 ---
 
 ## v0.45.0 — 2027-01-01
