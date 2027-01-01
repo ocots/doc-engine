@@ -2,7 +2,8 @@
 
 An activity is a page of its own, written by hand: render/activites/<name>.html, with its
 thumbnail <name>.svg. The file declares them, and is the single source of the page
-"Activities" of the site: a card each, by chapter, in the order of the course.
+"Activities" of the site: a card each, by chapter, tutorial or practical work, in the order of
+the course.
 
 Its page in a translation is <name>.<code>.html, beside it (atelier-epsilon-n.en.html): the
 site of that language serves it at the same address, <name>.html (place_activities, build.py).
@@ -36,7 +37,7 @@ import tomllib
 from pathlib import Path
 
 from .contribute import site_address
-from .tree import Warning_
+from .tree import DOCUMENTS, Warning_
 from .vocabulary import hint
 
 TYPES = ("manipulate", "play", "quiz")
@@ -175,18 +176,20 @@ def unknown(activities: list[dict], tree) -> list[str]:
 
 def markdown(activities: list[dict], tree, names: dict, strings: dict,
              division: str = "section") -> str:
-    """The body of the page: a section per chapter, a card per activity. A card is a
-    section, not a div: Pandoc leaves the headings of a div out of the table of contents."""
+    """The body of the page: a section per chapter, tutorial or practical work, a card per
+    activity. A card is a section, not a div: Pandoc leaves the headings of a div out of the
+    table of contents."""
     out = []
     for f in tree.files:
         here = [a for a in activities
-                if a["about"] in tree.entries and tree.entries[a["about"]].page == f["page"]]
+                if a["about"] in tree.entries and tree.entries[a["about"]].file == f["file"]]
         if not here:
             continue
         # in the order of the statements of the chapter, then of the file
         order = {label: i for i, label in enumerate(tree.entries)}
         here.sort(key=lambda a: order[a["about"]])
-        number = f"{names[division]} {f['number']}. " if f.get("number") else ""
+        name = names[f["kind"] if f["kind"] in DOCUMENTS else division]
+        number = f"{name} {f['number']}. " if f.get("number") else ""
         out += [f"## {number}{f.get('title', '')} {{.unnumbered .activites-grille}}", ""]
         for a in here:
             href = f"{FOLDER}/{a['name']}"
