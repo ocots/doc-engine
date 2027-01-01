@@ -539,6 +539,7 @@ class _RenderWriter:
         self._resource_pages(resources, reference)
         self._journal_page(about)
         self._about_page(about)
+        self._free_pages(resources)
         # "Next" and "Previous" at the foot of a page stop at a separator: they lead neither from
         # the last chapter to the PDF, nor from the notations back to the slides
         self.sidebar += SEPARATOR
@@ -579,6 +580,18 @@ class _RenderWriter:
         _page(self.render / f"{name}.qmd",
               {"title": self.strings[key], "ocots-view": "site", "ocots-page": f"{name}.html",
                **(front or {})}, [], tail=text, head=head)
+
+    def _free_pages(self, menu: list[str]) -> None:
+        """The pages that the author adds to the site ([[page]] in structure.toml)."""
+        for page in self.resources.free_pages:
+            if f"{page.name}.qmd" in [*self.pages, "style.qmd"]:
+                raise AssemblyError(f"content/structure.toml: [[page]] {page.file}: the site "
+                                    f"already has a page {page.name}.html; rename the file")
+            self.pages.append(f"{page.name}.qmd")
+            menu += _menu_item(page.name, page.menu)
+            _page(self.render / f"{page.name}.qmd",
+                  {"title": page.title, "ocots-view": "site", "ocots-page": f"{page.name}.html"},
+                  [], tail=page.text, head=self.untranslated if page.untranslated else "")
 
     def _journal_page(self, menu: list[str]) -> None:
         """The changelog, for the students (content/journal.md), when there is one."""

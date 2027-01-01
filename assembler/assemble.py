@@ -33,6 +33,7 @@ from assembler.lang import KINDS, NAMES, NATIVE, words  # noqa: E402
 from assembler.license import load as load_license  # noqa: E402
 from assembler.notations import load as load_notations  # noqa: E402
 from assembler.outputs import write_assembly, write_render  # noqa: E402
+from assembler import free_pages  # noqa: E402
 from assembler import resources as course_resources  # noqa: E402
 from assembler.tree import AssemblyError, build_tree  # noqa: E402
 from assembler.vocabulary import closest  # noqa: E402
@@ -120,7 +121,7 @@ def alternates(meta: dict, root: Path | None = None) -> list[dict]:
             if code != meta["language"]]
 
 
-def untranslated(tree, meta: dict, root: Path = ROOT) -> list[str]:
+def untranslated(tree, meta: dict, root: Path = ROOT, pages=()) -> list[str]:
     """The files without their translation: a warning, not an error (they are given in their
     original language, with a note), on the page of the file in the review build."""
     from assembler.tree import Warning_, translated
@@ -142,6 +143,12 @@ def untranslated(tree, meta: dict, root: Path = ROOT) -> list[str]:
             out.append(Warning_(f"{code}: content/journal.md is not translated "
                                 f"(content/{translated('journal.md', code)})", "journal.html",
                                 code, "content/journal.md"))
+        for page in pages:
+            name = translated(page.file, code)
+            if not (root / "content" / name).exists():
+                out.append(Warning_(f"{code}: content/{page.file} is not translated "
+                                    f"(content/{name}): given in {meta['language']}",
+                                    f"{page.name}.html", code, f"content/{page.file}"))
     return out
 
 
@@ -195,6 +202,8 @@ def main(argv=None) -> int:
                           meta.get("division", "section"),
                           None if meta["language"] == meta["original-language"]
                           else meta["language"])
+        pages = free_pages.load(root, structure, args.edition, meta["language"],
+                                meta["original-language"])
         views = {p.stem: load_view(p) for p in engine.view_files(
             root, meta.get("pdf", "poly"), {f["kind"] for f in tree.files})}
     except (AssemblyError, ValueError) as e:
@@ -254,7 +263,7 @@ def main(argv=None) -> int:
         found("home-cards", home.cut(root, tree))
     if meta["language"] == meta["original-language"]:
         if meta["translations"]:
-            found("translations", untranslated(tree, meta, root))
+            found("translations", untranslated(tree, meta, root, pages))
         else:
             results.skipped("translations", "no translation in content/metadata.toml")
     if args.edition == "dev":  # the public edition may leave out the figures of drafts
@@ -280,7 +289,7 @@ def main(argv=None) -> int:
     found("slides", errs=errs)
     if "slides" in decisions:
         chapter_slides.decide(decisions["slides"], tree, included)
-    shared = course_resources.Resources()
+    shared = course_resources.Resources(free_pages=pages)
     if not errors:  # the bibliography and the index read a tree without errors
         try:
             shared.references = course_resources.references(root, tree, meta["language"])

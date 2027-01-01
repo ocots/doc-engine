@@ -134,6 +134,19 @@ file = "complements/tools.qmd"
 status = "published"
 ```
 
+A course may have pages of its own on the site, outside the chapters: how to install what the practical works need, for instance. Each one is a `[[page]]`, and an item of the group "Resources" of the menu.
+
+```
+[[page]]
+file = "help/getting-started.qmd"            # the page is getting-started.html
+status = "published"
+short = "Getting started"                    # optional, for the menu
+```
+
+- The file starts with its title, `# Title`. The rest is text, with the macros and the references `@chap:...` of the course. Its statements would have no number: it has no exercise and no theorem.
+- It is on the site only, in no PDF. A notebook leads to it by its full address.
+- Two pages may not have the same name: the build refuses the name of a page that the site already has.
+
 `content/journal.md` tells the students what changed; it is a page of the site. What is new goes under `## Unreleased`, which becomes `## X.Y.Z` when that version is published.
 
 <!-- file: journal.md -->

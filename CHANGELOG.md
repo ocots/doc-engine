@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- **Visible change**: `[[page]]` in `structure.toml` adds to the site a page that is in no chapter, such as a guide to install the tools of the practical works, in the group "Resources" of the menu ([`docs/writing.md`](docs/writing.md#the-files)). Tests: `tests/test_free_pages.py`.
+
+---
+
 ## v0.41.0 — 2026-12-31
 
 ### Changed
