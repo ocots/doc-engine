@@ -222,9 +222,11 @@ def python_docs(edition: str, language: str | None) -> list[dict]:
 
 def quarto_env(doc: dict | None) -> dict:
     """The environment of Quarto for one document: QUARTO_PYTHON is the environment of its
-    practical work when it is in Python (#123)."""
+    practical work when it is in Python (#123). Jupyter takes the kernel python3 of that
+    environment before one installed for the user, which may be another Python."""
     if doc and doc.get("folder") and doc.get("proglang") == "python":
-        return {"QUARTO_PYTHON": python_env(host.ROOT / "content" / doc["folder"])}
+        return {"QUARTO_PYTHON": python_env(host.ROOT / "content" / doc["folder"]),
+                "JUPYTER_PREFER_ENV_PATH": "1"}
     return {}
 
 
