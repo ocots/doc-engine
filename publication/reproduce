@@ -5,7 +5,8 @@
 #
 #   ./reproduce            everything
 #   ./reproduce lean       the proofs in Lean
-#   ./reproduce code       the computations (the notebooks of the practical works)
+#   ./reproduce code       the computations (the notebooks of the practical works; those whose
+#                          solutions are not published are read, not run)
 #
 #   --yes      accept the downloads without being asked
 #   --strict   a part that is skipped is a failure (for a continuous integration)
@@ -22,7 +23,7 @@ export GKSwstype="${GKSwstype:-100}"  # the plots of Julia, without a screen
 case "${LC_ALL:-${LANG:-}}" in fr*) FR=1 ;; *) FR=0 ;; esac
 say() { if [ "$FR" = 1 ]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi; }
 
-usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; }
 
 yes=0 strict=0 want=""
 for arg in "$@"; do
@@ -95,16 +96,23 @@ find_julia() {
   return 1
 }
 
-# notebook <language> <name> <version>
+# What a practical work whose solutions are not published gets instead of being run: its code is
+# read, and nothing more. The same commands are in REPRODUCE.md (reproduce.py, LOAD).
+JULIA_LOAD='ex = Meta.parseall(read(ARGS[1], String)); bad = filter(a -> a isa Expr && a.head in (:error, :incomplete), ex.args); isempty(bad) || (foreach(println, bad); exit(1))'
+PYTHON_LOAD='import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])'
+
+# notebook <language> <name> <version> <run: run, or load when its solutions are not published>
 notebook() {
-  local start=$SECONDS
+  local start=$SECONDS mode="${4:-run}" note=""
+  [ "$mode" = load ] && note="$(say "not run, its solutions are not published: the packages install and the code loads" "non exécuté, ses corrigés ne sont pas publiés : les paquets s'installent et le code se charge")"
   if [ "$1" = julia ]; then
     if ! find_julia "$3"; then
       record "$2" skipped 0 "$(say "Julia $3 is not installed: https://julialang.org/install" "Julia $3 n'est pas installé : https://julialang.org/install")"
       return
     fi
     run "${JULIA[@]}" "--project=tp/$2" -e 'using Pkg; Pkg.instantiate()' \
-      && run "${JULIA[@]}" "--project=tp/$2" "reproduction/$2.jl"
+      && if [ "$mode" = load ]; then run "${JULIA[@]}" "--project=tp/$2" -e "$JULIA_LOAD" "reproduction/$2.jl"
+         else run "${JULIA[@]}" "--project=tp/$2" "reproduction/$2.jl"; fi
   else
     if ! python3 -c "import sys; sys.exit(sys.version_info < tuple(map(int, '$3'.split('.'))))" 2>/dev/null; then
       record "$2" skipped 0 "$(say "Python $3 or later is not installed" "Python $3 ou plus récent n'est pas installé")"
@@ -113,17 +121,18 @@ notebook() {
     local env="reproduction/.venv/$2"
     run python3 -m venv "$env" \
       && if [ -f "tp/$2/requirements.txt" ]; then run "$env/bin/python" -m pip install --quiet --disable-pip-version-check -r "tp/$2/requirements.txt"; fi \
-      && run "$env/bin/python" "reproduction/$2.py"
+      && if [ "$mode" = load ]; then run "$env/bin/python" -c "$PYTHON_LOAD" "reproduction/$2.py"
+         else run "$env/bin/python" "reproduction/$2.py"; fi
   fi
   # shellcheck disable=SC2181  # the status of one of the two chains above
-  if [ $? = 0 ]; then record "$2" ok $((SECONDS - start)) ""
+  if [ $? = 0 ]; then record "$2" ok $((SECONDS - start)) "$note"
   else record "$2" differs $((SECONDS - start)) "$(say "see the messages above" "voir les messages ci-dessus")"; fi
 }
 
 wanted() { [ -z "$want" ] || case "$want " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 
 accepted=""
-while IFS="$TAB" read -r part a b c <&3; do
+while IFS="$TAB" read -r part a b c d <&3; do
   case "$part" in ""|"#"*) continue ;; esac
   wanted "$part" || continue
   found=1
@@ -134,7 +143,7 @@ while IFS="$TAB" read -r part a b c <&3; do
       if [ -z "$accepted" ]; then
         if accept "$(say "the packages of the practical works" "les paquets des travaux pratiques")"; then accepted=yes; else accepted=no; fi
       fi
-      if [ "$accepted" = yes ]; then notebook "$a" "$b" "$c"; else record "$b" skipped 0 "$(refused)"; fi ;;
+      if [ "$accepted" = yes ]; then notebook "$a" "$b" "$c" "$d"; else record "$b" skipped 0 "$(refused)"; fi ;;
   esac
 done 3<"$PARTS"
 

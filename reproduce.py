@@ -46,6 +46,14 @@ LEAN_FILES = {"lakefile.toml", "lakefile.lean", "lake-manifest.json", "lean-tool
 MEASURES = ("date", "machine", "time", "download", "disk")
 PARTS = ("lean", "code")
 SUFFIX = {"julia": ".jl", "python": ".py"}
+# What the script does with the code of a practical work whose solutions are not published: it is
+# read, and nothing more (publication/reproduce runs the same commands).
+LOAD = {
+    "julia": "ex = Meta.parseall(read(ARGS[1], String)); "
+             "bad = filter(a -> a isa Expr && a.head in (:error, :incomplete), ex.args); "
+             "isempty(bad) || (foreach(println, bad); exit(1))",
+    "python": "import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])",
+}
 
 WORDS = {
     "en": {
@@ -78,9 +86,11 @@ WORDS = {
         "notebook": "Notebook", "script": "Code", "versions": "Versions",
         "julia-install": "[Julia](https://julialang.org/install) {version} (`juliaup add {version}`)",
         "python-install": "Python {version} or later",
-        "code-expect": "Each script runs to its end without an error. No value is compared: the "
+        "code-expect": "Each script runs to its end without an error. No value is compared. The "
                        "notebooks are published with what the student has to write left out, unless "
-                       "their solutions are published.",
+                       "their solutions are published: the script of such a practical work is not "
+                       "run, but its packages are installed and its code loads, that is, it is read "
+                       "without a syntax error.",
         "version": "Version {}", "development": "Development version", "after": " (after {})",
         "measured": "Measured on {date} ({machine}): {values}.",
         "machine-unknown": "machine not stated", "date-unknown": "an unknown date",
@@ -128,9 +138,11 @@ WORDS = {
         "notebook": "Notebook", "script": "Code", "versions": "Versions",
         "julia-install": "[Julia](https://julialang.org/install) {version} (`juliaup add {version}`)",
         "python-install": "Python {version} ou plus récent",
-        "code-expect": "Chaque script va jusqu'au bout sans erreur. Aucune valeur n'est comparée : "
-                       "les notebooks sont publiés sans ce que l'étudiant doit écrire, sauf si leurs "
-                       "corrigés sont publiés.",
+        "code-expect": "Chaque script va jusqu'au bout sans erreur. Aucune valeur n'est comparée. "
+                       "Les notebooks sont publiés sans ce que l'étudiant doit écrire, sauf si leurs "
+                       "corrigés sont publiés : le script d'un tel TP n'est pas exécuté, mais ses "
+                       "paquets s'installent et son code se charge, c'est-à-dire qu'il se lit sans "
+                       "erreur de syntaxe.",
         "version": "Version {}", "development": "Version de développement", "after": " (après {})",
         "measured": "Mesuré le {date} ({machine}) : {values}.",
         "machine-unknown": "machine non précisée", "date-unknown": "date inconnue",
@@ -280,9 +292,18 @@ def code_cells(notebook: Path) -> str:
     return "\n\n".join(s for s in sources if s) + "\n"
 
 
-def computations(tree: Path, julia: str) -> list[dict]:
+def with_solutions(numbering: dict) -> dict[str, bool]:
+    """For each practical work of the edition, by the name of its pages (tp-1, tp-1-julia), whether
+    the edition has its solutions. The code of the others has what the student has to write."""
+    return {Path(page).stem: f["with_solutions"] for f in numbering.get("files", [])
+            if f["kind"] == "tp" for page in [f["page"], *f.get("programming-pages", {}).values()]}
+
+
+def computations(tree: Path, julia: str, solved: dict[str, bool] | None = None) -> list[dict]:
     """The notebooks of the tree (tp/<name>/<name>.ipynb), in the language of the work: the
-    translations have the same code."""
+    translations have the same code. A notebook is run, unless `solved` says that its solutions are
+    not published: the script only reads it."""
+    solved = solved or {}
     out = []
     for nb in sorted((tree / "tp").glob("*/*.ipynb")):
         name = nb.stem
@@ -296,7 +317,8 @@ def computations(tree: Path, julia: str) -> list[dict]:
             found = re.search(r'requires-python\s*=\s*">=\s*([\d.]+)"',
                               project.read_text() if project.exists() else "")
             version = found.group(1) if found else "3.9"
-        out.append({"name": name, "language": "python" if python else "julia", "version": version})
+        out.append({"name": name, "language": "python" if python else "julia", "version": version,
+                    "run": solved.get(name, True)})
     return out
 
 
@@ -373,12 +395,15 @@ def code_part(tree: Path, notebooks: list[dict], measured: dict | None, w: dict)
         tools += [tool] if tool not in tools else []
         if n["language"] == "julia":
             julia = f"julia +{n['version']} --project={folder}"
-            lines += [f"{julia} -e 'using Pkg; Pkg.instantiate()'", f"{julia} {script}"]
+            lines += [f"{julia} -e 'using Pkg; Pkg.instantiate()'",
+                      f"{julia} {script}" if n["run"] else f"{julia} -e '{LOAD['julia']}' {script}"]
         else:
             env = f"reproduction/.venv/{name}"
             lines += [f"python3 -m venv {env}",
                       *([f"{env}/bin/python -m pip install -r {folder}/requirements.txt"]
-                        if "requirements.txt" in pins else []), f"{env}/bin/python {script}"]
+                        if "requirements.txt" in pins else []),
+                      f"{env}/bin/python {script}" if n["run"]
+                      else f"{env}/bin/python -c '{LOAD['python']}' {script}"]
     return [f"## {w['code']}", "", f"**{w['where']}.** {w['code-where']}", "",
             *table([w["notebook"], w["script"], w["versions"]], rows),
             f"**{w['install']}.** {', '.join(tools)}.", "", f"**{w['commands']}.**", "",
@@ -407,12 +432,13 @@ def write(tree: Path, lean: Path | None, meta: dict, numberings: dict[str, dict]
         parts.append(["lean", "mathlib" if mathlib else "-",
                       f"Mathlib {mathlib}" + (f" ({size})" if size else "") if mathlib else "-"])
         setup.append(SETUP["lean"])
-    notebooks = computations(tree, meta.get("julia", "1"))
+    notebooks = computations(tree, meta.get("julia", "1"), with_solutions(numberings[original]))
     for n in notebooks:
         folder.mkdir(exist_ok=True)
         (folder / f"{n['name']}{SUFFIX[n['language']]}").write_text(
             code_cells(tree / "tp" / n["name"] / f"{n['name']}.ipynb"))
-        parts.append(["code", n["language"], n["name"], n["version"]])
+        parts.append(["code", n["language"], n["name"], n["version"],
+                      "run" if n["run"] else "load"])
     for language in sorted({n["language"] for n in notebooks}):
         setup.append(SETUP[language].format(version=meta.get("julia", "1")))
     if repository:
