@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- **Visible change**: `./reproduce code` no longer fails on a practical work whose solutions are not published. Its code has what the student has to write left out, and a test of it raised an error. The script now installs the packages and checks that the code loads (Julia: `Meta.parseall`; Python: `ast.parse`); it runs the code only when the solutions are published. The summary says which was done, and `REPRODUCE.md` gives the same commands. `reproduction/parts.txt` has a fifth column, `run` or `load`, for each notebook. Fixes #162. Tests: `tests/test_reproduce.py`.
+
+---
+
 ## v0.42.1 — 2027-01-01
 
 ### Fixed

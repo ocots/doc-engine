@@ -27,6 +27,12 @@ NUMBERING = {
                "thm:c": {"title": "Not linked"}}}
 
 
+def with_practical_work(solutions: bool) -> dict:
+    """NUMBERING with the practical work of the tree, its solutions published or not."""
+    return {**NUMBERING, "files": [{"file": "tp/tp1.qmd", "label": "tp:1", "kind": "tp",
+                                    "with_solutions": solutions, "page": "tp-1.html"}]}
+
+
 def notebook(language: str, *cells: str) -> str:
     return json.dumps({"metadata": {"kernelspec": {"language": language}}, "cells": [
         {"cell_type": "markdown", "source": ["text"]},
@@ -40,6 +46,7 @@ class Tree(unittest.TestCase):
                                    "download": "500 MB"}}}
     CODE = "print('rank', 3)"
     LEAN = True
+    NUMBERING = NUMBERING
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(prefix="ocots-reproduce-")
@@ -60,7 +67,8 @@ class Tree(unittest.TestCase):
         tp.mkdir(parents=True)
         (tp / "tp-1.ipynb").write_text(notebook("python", "x = 1", self.CODE))
         self.readme = reproduce.write(self.tree, lean if self.LEAN else None, self.META,
-                                      {"en": NUMBERING, "fr": NUMBERING}, {"version": "1.0.0"})
+                                      {"en": self.NUMBERING, "fr": self.NUMBERING},
+                                      {"version": "1.0.0"})
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
 
@@ -197,6 +205,50 @@ class TestFailingCode(Tree):
         self.assertIn("DIFFERS", out)
 
 
+class TestPublishedSolutions(TestFailingCode):
+    """The notebook has its solutions: its script runs to the end, and what fails is a failure."""
+    NUMBERING = with_practical_work(True)
+
+    def test_the_script_is_run(self):
+        self.assertIn("\trun\n", (self.tree / "reproduction/parts.txt").read_text())
+
+
+class TestUnfinishedCode(Tree):
+    """The solutions are not published: the code has what the student has to write, and a test of
+    it raises an error. The script checks that it loads, and does not run it."""
+    NUMBERING = with_practical_work(False)
+    CODE = "raise ValueError('to complete')"
+
+    def test_the_code_is_loaded_and_not_run(self):
+        self.assertIn("\tload\n", (self.tree / "reproduction/parts.txt").read_text())
+        code, out = self.run_script("code", "--yes", "--strict")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("to complete", out)
+        self.assertEqual(out.split("Summary")[1].count("reproduced"), 1)
+
+    def test_a_code_that_does_not_load_is_refused(self):
+        (self.tree / "reproduction/tp-1.py").write_text("def rank(:\n")
+        code, out = self.run_script("code", "--yes")
+        self.assertEqual(code, 1, out)
+        self.assertIn("DIFFERS", out)
+
+    def test_the_page_has_the_command_of_the_script(self):
+        _, out = self.run_script("code", "--yes")
+        ran = [line[2:] for line in out.splitlines() if line.startswith("$ ")]
+        page = (self.tree / "REPRODUCE.md").read_text().replace("'", "")
+        self.assertIn(reproduce.LOAD["python"], "".join(ran))
+        for command in ran:
+            self.assertIn(command.replace(" --quiet --disable-pip-version-check", ""), page)
+
+    def test_the_summary_says_that_it_was_not_run(self):
+        _, out = self.run_script("code", "--yes")
+        self.assertIn("not run, its solutions are not published", out)
+
+    def test_the_page_says_what_is_checked(self):
+        self.assertIn("loads", (self.tree / "REPRODUCE.md").read_text())
+        self.assertIn("se charge", (self.tree / "REPRODUCE.fr.md").read_text())
+
+
 class TestWithoutLean(Tree):
     LEAN = False
 
@@ -234,6 +286,21 @@ class TestJulia(Tree):
                            f'echo "$*" >> "{self.tmp}/calls"')
         self.assertEqual(self.run_script("--yes")[0], 0)
         self.assertTrue(self.calls()[-1].startswith("--project=tp/tp-1 "))
+
+
+class TestJuliaUnfinished(TestJulia):
+    def setUp(self):
+        super().setUp()
+        (self.tree / "reproduction/parts.txt").write_text("code\tjulia\ttp-1\t1.10.11\tload\n")
+
+    def test_the_code_is_parsed_and_not_run(self):
+        self.fake("julia", f'[ "$1" = --version ] && echo "julia version 1.10.4" || '
+                           f'echo "$*" >> "{self.tmp}/calls"')
+        self.assertEqual(self.run_script("--yes")[0], 0)
+        instantiate, load = self.calls()
+        self.assertIn("Pkg.instantiate()", instantiate)
+        self.assertIn(reproduce.LOAD["julia"], load)
+        self.assertTrue(load.endswith("reproduction/tp-1.jl"))
 
 
 class TestWords(unittest.TestCase):
