@@ -158,6 +158,17 @@ class TestEnvironnement(Verrou):
         (self.folder / "requirements.txt").write_text("numpy\n")
         self.assertFalse(environments.python_locked(self.folder))
 
+    def test_the_kernel_is_the_one_of_the_practical_work(self):
+        """A kernel python3 installed for the user must not take the place of the one of the
+        environment: Jupyter looks in the folder of the user first, unless told otherwise."""
+        env = environments.quarto_env({"folder": "tp/tp1", "proglang": "python"})
+        self.assertTrue(env["QUARTO_PYTHON"].startswith(str(self.store)))
+        self.assertEqual(env.get("JUPYTER_PREFER_ENV_PATH"), "1")
+
+    def test_other_documents_keep_the_environment_of_the_user(self):
+        self.assertEqual(environments.quarto_env(None), {})
+        self.assertEqual(environments.quarto_env({"folder": "tp/tp1", "proglang": "julia"}), {})
+
 
 class TestArchive(Verrou):
     """./build tp, Quarto remplacé par une copie : le contenu du dossier de chaque langage."""

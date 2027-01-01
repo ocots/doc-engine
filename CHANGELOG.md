@@ -4,6 +4,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- A page of a practical work in Python runs in the environment of its practical work, even when a kernel `python3` is installed for the user (`~/Library/Jupyter/kernels/python3`): Jupyter took that one first, and a package of the lock could be missing. Tests: `tests/test_verrou_python.py`.
+
+---
+
 ## v0.42.0 — 2027-01-01
 
 ### Added

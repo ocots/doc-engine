@@ -41,6 +41,7 @@ The logos have their own licenses, in [`render/assets/langs/LICENSE.md`](../rend
 - **The tool.** A locked practical work needs [`uv`](https://docs.astral.sh/uv/), because `pip` would not install the versions of the lock. A practical work with only a `requirements.txt` still works, with `uv` if it is there, otherwise with `venv` and `pip`; the engine adds `jupyter` and `ipykernel`. Having both `pyproject.toml` and `requirements.txt` is an error.
 - **The students** receive the `requirements.txt` generated from the lock, without Jupyter, for those who do not have `uv`, and for Binder. Binder has a single environment: two practical works that lock two versions of the same package stop the publication.
 - **The Python it starts from** is `OCOTS_PYTHON` if it is set, then `QUARTO_PYTHON`, then the one that runs `./build`.
+- **The kernel** is the one of this environment, even when a kernel `python3` is installed for the user: the build sets `JUPYTER_PREFER_ENV_PATH`.
 - **The store** is `~/.cache/ocots/python/<key>`; `OCOTS_PYTHON_STORE` changes the root. The key is computed from the version of Python and the lock, so the clones and worktrees with the same versions share an environment. An installation that was interrupted is made again by the next build.
 
 `./build prune` deletes the environments that no build has used for 60 days, as it does for [Lean](lean.md#the-download).
