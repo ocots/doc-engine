@@ -2,6 +2,12 @@
 
 One section per version, the most recent first. The section "Unreleased" collects the changes of the pull requests; it becomes `## vX.Y.Z — YYYY-MM-DD` in the pull request that releases the version, and merging that pull request tags it.
 
+## Unreleased
+
+### Fixed
+
+- The cells of a practical work in Python always run in a new kernel, of its own environment. Quarto keeps the kernel of a file for some minutes: a page rendered by hand just before the build, or by an engine older than v0.42.1, could leave one that runs another Python, and the build took it. The notebooks and the pages of the site are rendered with `--no-execute-daemon`; Julia does not change. Fixes #172. Tests: `tests/jupyter/test_kernel.py` (the real Quarto and Jupyter, in its own job), `tests/test_verrou_python.py`, `tests/test_site_resources.py`.
+
 ---
 
 ## v0.45.0 — 2027-01-01

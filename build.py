@@ -382,7 +382,8 @@ def build_tp(drafts: bool = False, language: str | None = None, assembled: bool 
         notebook = doc["notebook"]
         env = environments.quarto_env(doc)  # may create the environment of its language, and say so
         with console.progress(notebook):
-            host.run(["quarto", "render", f"{doc['name']}.qmd", "--to", "ipynb"],
+            host.run(["quarto", "render", f"{doc['name']}.qmd", "--to", "ipynb",
+                      *environments.quarto_options(doc)],
                      cwd=host.RENDER, env=env)
         rendered = host.RENDER / SCRATCH / f"{notebook}.ipynb"
         folder = out / notebook
@@ -565,8 +566,10 @@ def build_site(site: Site, full: bool = False, only: list[str] | None = None) ->
                 name = page.removesuffix(".qmd")
                 update(name, i)
                 started = time.time()
-                host.run(["quarto", "render", page, "--profile", site.profile], cwd=host.RENDER,
-                    env=environments.quarto_env(environments.page_doc(page, docs)))
+                doc = environments.page_doc(page, docs)
+                host.run(["quarto", "render", page, "--profile", site.profile,
+                          *environments.quarto_options(doc)],
+                         cwd=host.RENDER, env=environments.quarto_env(doc))
                 host.REPORT.detail(f"{name} ({time.time() - started:.0f} s)")
     state |= prints | {RESOURCES: resources}
     site.state.parent.mkdir(parents=True, exist_ok=True)

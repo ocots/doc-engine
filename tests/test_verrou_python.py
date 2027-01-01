@@ -165,6 +165,13 @@ class TestEnvironnement(Verrou):
         self.assertTrue(env["QUARTO_PYTHON"].startswith(str(self.store)))
         self.assertEqual(env.get("JUPYTER_PREFER_ENV_PATH"), "1")
 
+    def test_only_python_gets_a_new_kernel(self):
+        """What it changes with the real Quarto: tests/jupyter/test_kernel.py."""
+        self.assertEqual(environments.quarto_options({"folder": "tp/tp1", "proglang": "python"}),
+                         ["--no-execute-daemon"])
+        self.assertEqual(environments.quarto_options({"folder": "tp/tp1", "proglang": "julia"}), [])
+        self.assertEqual(environments.quarto_options(None), [])
+
     def test_other_documents_keep_the_environment_of_the_user(self):
         self.assertEqual(environments.quarto_env(None), {})
         self.assertEqual(environments.quarto_env({"folder": "tp/tp1", "proglang": "julia"}), {})
