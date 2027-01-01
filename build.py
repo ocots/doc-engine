@@ -31,6 +31,7 @@ import reproducible
 import search_index
 import server
 import site_resources
+import verify
 from assembler import about, checks
 from host import BuildError, say, say_ok, step, tr
 
@@ -889,6 +890,17 @@ assembly of every language; and, when build.toml turns them on, the computations
 and the Lean library (no sorry, standard axioms only). The tests of the engine and of the style
 are run by the CI of their own repositories.
 What each check found is also in out/internal/checks.json, for a program (docs/checks.md)."""),
+    ("Check", "checks", "run the scripts of code/checks, which check the statements",
+     """./build checks         every script of code/checks
+./build checks tir     only those whose name contains "tir"
+
+Each script checks a statement of the course, is named after its label (def:tir is
+def-tir.jl) and fails when its claim is false. Each runs in its own process, a few at a
+time; those that fail are shown with their output, and the command stops with an error.
+It also stops when no script matches. A name that is not the label of a statement or of a
+section is reported. common.jl is shared by the others, not run. A folder that does not
+exist is not an error. A course that still has code/verifications is told to rename it.
+Julia only: [steps] julia in build.toml does not matter here."""),
     ("Check", "lean", "check the Lean proofs -> out/internal/lean/status.json",
      """lake build, then the status of every declaration of the Lean library (module,
 lines, axioms) -> out/internal/lean/status.json. Every build does it when lean/ changed;
@@ -997,6 +1009,8 @@ def run_command(args: argparse.Namespace) -> None:
             say(tr("no ./build serve running in this checkout"))
     elif args.command == "open":
         open_document(args.name, args.drafts, args.lang)
+    elif args.command == "checks":
+        verify.run(args.word)
     elif args.command == "lean":
         lean_library.lean_status(force=True)
     elif args.command == "lock":
@@ -1046,6 +1060,8 @@ def main(argv=None) -> int:
     for name in ("serve", "open", "pdf", "tp", "site", "review", "slides", "all"):
         parsers[name].add_argument("--lang", help="only this language (default: the language "
                                    "of the course and its translations)")
+    parsers["checks"].add_argument("word", nargs="?",
+                                   help="only the scripts whose name contains it (default: all)")
     parsers["lock"].add_argument("--upgrade", action="store_true",
                                  help="move to the latest versions that pyproject.toml allows")
     parsers["prune"].add_argument("--days", type=int, default=60, help="default 60")

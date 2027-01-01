@@ -103,6 +103,17 @@ TRANSLATIONS = {"fr": {
     "Julia is off in build.toml ([steps] julia)": "Julia est désactivé dans build.toml ([steps] julia)",
     "no experiments (code/experiments)": "aucune expérience (code/experiments)",
     "experiment: {name}": "expérience : {name}",
+    # verify
+    "{older} is the older name of {new}: rename it with git mv {older} {new}":
+        "{older} est l'ancien nom de {new} : le renommer avec git mv {older} {new}",
+    "no checks (code/checks)": "aucune vérification (code/checks)",
+    "no script of code/checks contains '{word}'": "aucun script de code/checks ne contient '{word}'",
+    "{name} is not the label of a statement or a section of the course":
+        "{name} n'est pas l'étiquette d'un énoncé ou d'une section du cours",
+    "checks: {n} scripts": "vérifications : {n} scripts",
+    "{failed} of {n} scripts of code/checks failed": "{failed} scripts de code/checks sur {n} ont échoué",
+    "1 script passed": "1 script réussi",
+    "{n} scripts passed": "{n} scripts réussis",
     "out/, the built sites and the generated pages removed":
         "out/, les sites construits et les pages générées sont supprimés",
     "no shared Lean packages": "aucun paquet Lean partagé",

@@ -37,7 +37,7 @@ def messages() -> set[str]:
     """Every literal text given to tr(), and the titles given to part() and results()."""
     found = set()
     for name in ("build.py", "environments.py", "host.py", "lean_library.py", "lock.py",
-                 "report.py", "server.py"):
+                 "report.py", "server.py", "verify.py"):
         for node in ast.walk(ast.parse((TOOLS / name).read_text())):
             if isinstance(node, ast.Call):
                 called = getattr(node.func, "id", getattr(node.func, "attr", ""))

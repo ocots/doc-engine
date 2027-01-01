@@ -4,11 +4,21 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Added
+
+- **Visible change**: `./build checks` runs the scripts of `code/checks/`, each of which checks a statement of the course (agent-rules, `VRF`). Each script runs in its own process, a few at a time; those that fail are shown with their output and the command stops with an error, as it does when nothing matches. `./build checks tir` runs only those whose name contains `tir`. A script whose name is not the label of a statement or a section is reported. `common.jl` is shared, not run. A folder that does not exist is not an error. A course that still has `code/verifications` is refused with the command that renames it. It does not depend on `[steps] julia`. For #144. Tests: `tests/test_verify.py`.
+
+---
+
 ## v0.44.0 — 2027-01-01
 
 ### Fixed
 
 - **Visible change**: the notebooks of a practical work in Python, and their archives, no longer have `metadata.kernelspec.path`, the path of a kernel of the machine that built them (`/Users/<name>/...`). Jupyter finds the kernel by its name; two machines now build the same notebook, byte for byte. `tools/publish.py` refuses a tree with a notebook, or an archive with a notebook, whose metadata has the path of a home folder (macOS, Linux, Windows); the text of a cell is not looked at. `reproducible.number_cells` becomes `reproducible.normalise`. Fixes #168. Tests: `tests/test_reproducible.py`, `tests/test_publish.py`.
+
+---
 
 ## v0.43.0 — 2027-01-01
 
