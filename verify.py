@@ -1,4 +1,4 @@
-"""./build verify: run the scripts of code/checks/, each of which checks a statement of the course.
+"""./build checks: run the scripts of code/checks/, each of which checks a statement of the course.
 
 One script per statement, named after its label (`def:tir` is `def-tir.jl`), as the rules of the
 author ask (agent-rules, open-documents.md, VRF). Each script runs in its own process and fails

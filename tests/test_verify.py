@@ -1,9 +1,10 @@
-"""Tests of ./build verify (verify.py): the scripts of code/checks/, each in its own process.
+"""Tests of ./build checks (verify.py): the scripts of code/checks/, each in its own process.
 
 Julia is replaced by a small program at the head of the PATH: it prints the script it runs and
 fails when that script contains FAIL, as the real one fails on an error.
 """
 
+import argparse
 import contextlib
 import io
 import os
@@ -16,6 +17,7 @@ from unittest import mock
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
+import build  # noqa: E402
 import host  # noqa: E402
 import verify  # noqa: E402
 
@@ -181,6 +183,15 @@ class TestVerify(unittest.TestCase):
         self.script("def-tir.jl")
         self.assertIsNone(self.verify()[1])
         self.assertEqual(self.calls(), ["def-tir.jl"])
+
+    def test_the_command_is_checks_and_takes_a_word(self):
+        with mock.patch.object(verify, "run") as run:
+            build.run_command(argparse.Namespace(command="checks", word="tir"))
+        run.assert_called_once_with("tir")
+
+    def test_there_is_no_command_verify(self):
+        with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(build.main(["verify"]), 2)
 
 
 if __name__ == "__main__":

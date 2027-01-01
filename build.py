@@ -890,9 +890,9 @@ assembly of every language; and, when build.toml turns them on, the computations
 and the Lean library (no sorry, standard axioms only). The tests of the engine and of the style
 are run by the CI of their own repositories.
 What each check found is also in out/internal/checks.json, for a program (docs/checks.md)."""),
-    ("Check", "verify", "run the scripts of code/checks, which check the statements",
-     """./build verify         every script of code/checks
-./build verify tir     only those whose name contains "tir"
+    ("Check", "checks", "run the scripts of code/checks, which check the statements",
+     """./build checks         every script of code/checks
+./build checks tir     only those whose name contains "tir"
 
 Each script checks a statement of the course, is named after its label (def:tir is
 def-tir.jl) and fails when its claim is false. Each runs in its own process, a few at a
@@ -1009,7 +1009,7 @@ def run_command(args: argparse.Namespace) -> None:
             say(tr("no ./build serve running in this checkout"))
     elif args.command == "open":
         open_document(args.name, args.drafts, args.lang)
-    elif args.command == "verify":
+    elif args.command == "checks":
         verify.run(args.word)
     elif args.command == "lean":
         lean_library.lean_status(force=True)
@@ -1060,7 +1060,7 @@ def main(argv=None) -> int:
     for name in ("serve", "open", "pdf", "tp", "site", "review", "slides", "all"):
         parsers[name].add_argument("--lang", help="only this language (default: the language "
                                    "of the course and its translations)")
-    parsers["verify"].add_argument("word", nargs="?",
+    parsers["checks"].add_argument("word", nargs="?",
                                    help="only the scripts whose name contains it (default: all)")
     parsers["lock"].add_argument("--upgrade", action="store_true",
                                  help="move to the latest versions that pyproject.toml allows")

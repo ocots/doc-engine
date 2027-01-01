@@ -8,7 +8,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ### Added
 
-- **Visible change**: `./build verify` runs the scripts of `code/checks/`, each of which checks a statement of the course (agent-rules, `VRF`). Each script runs in its own process, a few at a time; those that fail are shown with their output and the command stops with an error, as it does when nothing matches. `./build verify tir` runs only those whose name contains `tir`. A script whose name is not the label of a statement or a section is reported. `common.jl` is shared, not run. A folder that does not exist is not an error. A course that still has `code/verifications` is refused with the command that renames it. It does not depend on `[steps] julia`. For #144. Tests: `tests/test_verify.py`.
+- **Visible change**: `./build checks` runs the scripts of `code/checks/`, each of which checks a statement of the course (agent-rules, `VRF`). Each script runs in its own process, a few at a time; those that fail are shown with their output and the command stops with an error, as it does when nothing matches. `./build checks tir` runs only those whose name contains `tir`. A script whose name is not the label of a statement or a section is reported. `common.jl` is shared, not run. A folder that does not exist is not an error. A course that still has `code/verifications` is refused with the command that renames it. It does not depend on `[steps] julia`. For #144. Tests: `tests/test_verify.py`.
 
 ---
 
