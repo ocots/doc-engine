@@ -6,8 +6,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from assembler import free_pages
 from tests.test_filtre import assemble, assemble_run, render
+
+from assembler import free_pages  # noqa: E402 (test_filtre makes it importable)
 
 PAGE = """# Bien démarrer {#demarrer}
 
