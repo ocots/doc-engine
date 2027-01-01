@@ -30,16 +30,35 @@ class Case(unittest.TestCase):
 
 
 class TestNotebook(Case):
-    def test_only_the_ids_change(self):
+    KERNEL = {"name": "python3", "display_name": "Python 3 (ipykernel)", "language": "python"}
+
+    def normalised(self, data: dict) -> tuple[dict, str]:
         path = self.dir / "tp.ipynb"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        reproducible.normalise(path)
+        text = path.read_text(encoding="utf-8")
+        return json.loads(text), text
+
+    def test_only_the_ids_change(self):
         cells = [{"cell_type": "markdown", "source": ["é"], "id": "3f2b"},
                  {"cell_type": "code", "source": ["1"], "id": "a07a"}]
-        path.write_text(json.dumps({"cells": cells, "nbformat": 4}), encoding="utf-8")
-        reproducible.number_cells(path)
-        text = path.read_text(encoding="utf-8")
-        self.assertEqual(json.loads(text), {"nbformat": 4, "cells": [
+        data, text = self.normalised({"cells": cells, "nbformat": 4})
+        self.assertEqual(data, {"nbformat": 4, "cells": [
             {**cells[0], "id": "cell-1"}, {**cells[1], "id": "cell-2"}]})
         self.assertIn("é", text)
+
+    def test_the_path_of_the_kernel_of_this_machine_is_left_out(self):
+        here = {**self.KERNEL, "path": "/Users/someone/Library/Jupyter/kernels/python3"}
+        data, _ = self.normalised({"cells": [], "metadata": {"kernelspec": here, "other": 1}})
+        self.assertEqual(data["metadata"], {"kernelspec": self.KERNEL, "other": 1})
+
+    def test_a_notebook_without_a_kernel_path_is_as_it_was(self):
+        for metadata in ({"kernelspec": self.KERNEL, "language_info": {"name": "python"}},
+                         {"language_info": {"name": "julia"}}, {}):
+            with self.subTest(metadata):
+                data, _ = self.normalised({"cells": [], "metadata": metadata})
+                self.assertEqual(data["metadata"], metadata)
+        self.assertNotIn("metadata", self.normalised({"cells": []})[0])
 
 
 class TestArchive(Case):
@@ -67,7 +86,8 @@ class TestArchive(Case):
 
 class TestPracticalWork(Case):
     def test_two_builds(self):
-        """./build tp twice, with a fake Quarto that gives random ids as the real one does."""
+        """./build tp twice, with a fake Quarto that gives random ids as the real one does, and
+        the kernel of the home folder of the machine, which is not the same on two machines."""
         render, out, content = self.dir / "render", self.dir / "out", self.dir / "content"
         (render / build.SCRATCH).mkdir(parents=True)
         (content / "tp").mkdir(parents=True)
@@ -77,7 +97,9 @@ class TestPracticalWork(Case):
 
         def quarto(*_, **__):
             cell = {"cell_type": "code", "source": ["1"], "id": uuid.uuid4().hex}
-            (render / build.SCRATCH / "tp.ipynb").write_text(json.dumps({"cells": [cell]}))
+            kernel = {"name": "python3", "path": f"/Users/{uuid.uuid4().hex[:8]}/kernels/python3"}
+            (render / build.SCRATCH / "tp.ipynb").write_text(
+                json.dumps({"cells": [cell], "metadata": {"kernelspec": kernel}}))
 
         def built(date: int) -> dict[str, bytes]:
             os.utime(data, (date, date))

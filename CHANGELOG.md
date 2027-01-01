@@ -4,6 +4,12 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- **Visible change**: the notebooks of a practical work in Python, and their archives, no longer have `metadata.kernelspec.path`, the path of a kernel of the machine that built them (`/Users/<name>/...`). Jupyter finds the kernel by its name; two machines now build the same notebook, byte for byte. `tools/publish.py` refuses a tree with a notebook, or an archive with a notebook, whose metadata has the path of a home folder (macOS, Linux, Windows); the text of a cell is not looked at. `reproducible.number_cells` becomes `reproducible.normalise`. Fixes #168. Tests: `tests/test_reproducible.py`, `tests/test_publish.py`.
+
 ## v0.43.0 — 2027-01-01
 
 ### Fixed

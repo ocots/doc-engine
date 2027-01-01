@@ -10,11 +10,14 @@ import zipfile
 from pathlib import Path
 
 
-def number_cells(notebook: Path) -> None:
-    """Number the cells of a notebook, in place of the random ids that Quarto gives them."""
+def normalise(notebook: Path) -> None:
+    """Make a notebook the same on every machine: its cells are numbered in place of the random
+    ids that Quarto gives them, and its kernel has no path, which is the one of the machine that
+    built it (Jupyter finds the kernel by its name)."""
     data = json.loads(notebook.read_text(encoding="utf-8"))
     for i, cell in enumerate(data["cells"], 1):
         cell["id"] = f"cell-{i}"
+    data.get("metadata", {}).get("kernelspec", {}).pop("path", None)
     notebook.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
