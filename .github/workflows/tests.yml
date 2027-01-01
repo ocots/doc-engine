@@ -72,8 +72,16 @@ jobs:
         with:
           folder: host
           practical-works: ${{ contains(matrix.case, 'practical-works') }}
-      - name: What is left of the disk
-        run: df -h /
+      # only that they are removed: the runners of a public repository have a larger disk than
+      # those of a private one, where the lack of space was seen
+      - name: The large tools of the runner are removed only for Lean with the practical works
+        run: |
+          df -h /
+          if [ "${{ matrix.case }}" = lean-practical-works ]; then
+            ! ls -d /usr/share/dotnet /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          else
+            ls -d /usr/share/dotnet /usr/local/lib/android
+          fi
       - run: ./build test
         working-directory: host
       - name: Lean is installed only when the repository uses it
