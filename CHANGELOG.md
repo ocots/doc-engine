@@ -8,6 +8,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ### Added
 
+- **Visible change**: `./build phone` finds what makes a page of the built site wider than the screen of a phone. It opens each page in a headless Chrome, in a frame 390 wide by 844 high, and reports the page, the nearest label, the tag and how far it reaches; what scrolls inside its own box is accepted. `./build phone poly` measures only the pages whose path contains `poly`. Exit code 1 when a page is too wide or could not be measured. Without Chrome it says that it was skipped, never that the pages passed. For #136. Tests: `tests/test_phone.py` (a small program takes the place of the browser) and `tests/browser/test_phone.py` (a real Chrome, in its own job).
 - **Visible change**: `./build verify` runs the scripts of `code/checks/`, each of which checks a statement of the course (agent-rules, `VRF`). Each script runs in its own process, a few at a time; those that fail are shown with their output and the command stops with an error, as it does when nothing matches. `./build verify tir` runs only those whose name contains `tir`. A script whose name is not the label of a statement or a section is reported. `common.jl` is shared, not run. A folder that does not exist is not an error. A course that still has `code/verifications` is refused with the command that renames it. It does not depend on `[steps] julia`. For #144. Tests: `tests/test_verify.py`.
 
 ---

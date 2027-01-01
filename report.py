@@ -113,6 +113,22 @@ TRANSLATIONS = {"fr": {
     "checks: {n} scripts": "vérifications : {n} scripts",
     "{failed} of {n} scripts of code/checks failed": "{failed} scripts de code/checks sur {n} ont échoué",
     "1 script passed": "1 script réussi",
+    # phone
+    "the browser did not finish: {n} of {total} pages measured":
+        "le navigateur n'a pas fini : {n} pages mesurées sur {total}",
+    "could not be measured ({error})": "n'a pas pu être mesurée ({error})",
+    "{width} px wide, the screen is {screen}": "{width} px de large, l'écran fait {screen}",
+    "reaches {right} px": "va jusqu'à {right} px",
+    "no built site (render/_site): ./build site first":
+        "aucun site construit (render/_site) : d'abord ./build site",
+    "skipped: no browser found (CHROME: the path of Chrome)":
+        "ignoré : aucun navigateur trouvé (CHROME : le chemin de Chrome)",
+    "no page of render/_site contains '{word}'": "aucune page de render/_site ne contient '{word}'",
+    "no page in render/_site": "aucune page dans render/_site",
+    "phone: {n} pages, {width} px wide": "téléphone : {n} pages, {width} px de large",
+    "{bad} of {n} pages are wider than a phone or could not be measured":
+        "{bad} pages sur {n} sont plus larges qu'un téléphone ou n'ont pas pu être mesurées",
+    "no page is wider than a phone ({n} pages)": "aucune page n'est plus large qu'un téléphone ({n} pages)",
     "{n} scripts passed": "{n} scripts réussis",
     "out/, the built sites and the generated pages removed":
         "out/, les sites construits et les pages générées sont supprimés",

@@ -26,6 +26,7 @@ import environments
 import host
 import lean_library
 import lock
+import phone
 import report
 import reproducible
 import search_index
@@ -901,6 +902,17 @@ It also stops when no script matches. A name that is not the label of a statemen
 section is reported. common.jl is shared by the others, not run. A folder that does not
 exist is not an error. A course that still has code/verifications is told to rename it.
 Julia only: [steps] julia in build.toml does not matter here."""),
+    ("Check", "phone", "find what is wider than the screen of a phone in the built site",
+     """./build phone         every page of render/_site
+./build phone poly     only those whose path contains "poly"
+
+Opens each page of the built site (./build site first) in a headless Chrome, in a frame
+390 wide and 844 high, and reports what makes it scroll sideways: the page, the nearest
+label (or else the last heading before it), the tag and how far it reaches. What scrolls
+inside its own box, or is clipped by one, is accepted. Exit code 1 when a page is too wide or
+could not be measured. It needs Chrome (CHROME, or the usual places): without one it says
+that it was skipped, never that the pages passed. Not a part of ./build test: it takes a
+minute or two."""),
     ("Check", "lean", "check the Lean proofs -> out/internal/lean/status.json",
      """lake build, then the status of every declaration of the Lean library (module,
 lines, axioms) -> out/internal/lean/status.json. Every build does it when lean/ changed;
@@ -1011,6 +1023,8 @@ def run_command(args: argparse.Namespace) -> None:
         open_document(args.name, args.drafts, args.lang)
     elif args.command == "verify":
         verify.run(args.word)
+    elif args.command == "phone":
+        phone.run(args.word)
     elif args.command == "lean":
         lean_library.lean_status(force=True)
     elif args.command == "lock":
@@ -1062,6 +1076,8 @@ def main(argv=None) -> int:
                                    "of the course and its translations)")
     parsers["verify"].add_argument("word", nargs="?",
                                    help="only the scripts whose name contains it (default: all)")
+    parsers["phone"].add_argument("word", nargs="?",
+                                  help="only the pages whose path contains it (default: all)")
     parsers["lock"].add_argument("--upgrade", action="store_true",
                                  help="move to the latest versions that pyproject.toml allows")
     parsers["prune"].add_argument("--days", type=int, default=60, help="default 60")
