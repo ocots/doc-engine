@@ -37,6 +37,7 @@ import shutil
 import subprocess
 import sys
 import tomllib
+import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -346,6 +347,42 @@ def check_tree(tree: Path, root: Path = ROOT) -> list[str]:
                            capture_output=True, text=True, check=False)
         if r.returncode != 0:
             errors.append("données personnelles :\n" + r.stderr.strip())
+    # 5. aucun notebook qui porte le chemin d'un dossier personnel de la machine qui l'a construit
+    errors += machine_paths(tree)
+    return errors
+
+
+# the folder of a user, on macOS, Linux and Windows: the name of the builder is in it
+HOME_FOLDER = re.compile(r"/(?:Users|home)/[^/\s\"']+|[A-Za-z]:\\+Users\\+[^\\\s\"']+")
+
+
+def machine_paths(tree: Path) -> list[str]:
+    """The notebooks of the tree, and those of its archives, that have in their metadata (and in
+    that of their cells) the path of a home folder. It is the machine that built them, as the
+    path of their kernel: it is no use to a reader, and two machines would publish two notebooks.
+    The text of a cell is not looked at: a course may write such a path."""
+    def strings(value):
+        if isinstance(value, str):
+            yield value
+        elif isinstance(value, (dict, list)):
+            for inner in value.values() if isinstance(value, dict) else value:
+                yield from strings(inner)
+
+    def found(where: str, text: str) -> list[str]:
+        notebook = json.loads(text)
+        metadata = [notebook.get("metadata", {}), *(c.get("metadata", {}) for c in notebook.get("cells", []))]
+        paths = {p for s in strings(metadata) for p in HOME_FOLDER.findall(s)}
+        return [f"{where} : the metadata of the notebook has a path of a home folder ({p}): it is "
+                "the machine that built it" for p in sorted(paths)]
+
+    errors = []
+    for f in sorted(tree.rglob("*.ipynb")):
+        errors += found(f.relative_to(tree).as_posix(), f.read_text(encoding="utf-8"))
+    for f in sorted(tree.rglob("*.zip")):
+        with zipfile.ZipFile(f) as z:
+            for name in (n for n in z.namelist() if n.endswith(".ipynb")):
+                errors += found(f"{f.relative_to(tree).as_posix()}:{name}",
+                                z.read(name).decode("utf-8"))
     return errors
 
 
