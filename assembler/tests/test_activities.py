@@ -37,10 +37,19 @@ summary = { fr = "On règle.", en = "Try it." }
 
 
 def tree():
-    page = {"def:a": "chap-1.html", "def:b": "chap-1.html", "def:c": "chap-2.html"}
-    return Obj(entries={k: Obj(page=v) for k, v in page.items()},
-               files=[{"page": "chap-1.html", "number": "1", "title": "Suites"},
-                      {"page": "chap-2.html", "number": "2", "title": "Séries"}])
+    files = [("1.qmd", "chap-1.html", "section", "1", "Suites"),
+             ("2.qmd", "chap-2.html", "section", "2", "Séries"),
+             # the chapters of the supplement are in one PDF: they have the same page
+             ("a.qmd", "complements.pdf", "supplement", "A", "Rappels"),
+             ("b.qmd", "complements.pdf", "supplement", "B", "Preuves"),
+             ("td1.qmd", "td-1.html", "td", "1", "Calculs"),
+             ("tp1.qmd", "tp-1-julia.html", "tp", "1", "Mesures")]
+    page = {file: page for file, page, *_ in files}
+    where = {"def:a": "1.qmd", "def:b": "1.qmd", "def:c": "2.qmd", "lem:b": "b.qmd",
+             "sec:td": "td1.qmd", "exo:tp": "tp1.qmd"}
+    return Obj(entries={k: Obj(page=page[file], file=file) for k, file in where.items()},
+               files=[{"file": file, "page": page, "kind": kind, "number": number, "title": title}
+                      for file, page, kind, number, title in files])
 
 
 class TestActivities(unittest.TestCase):
@@ -74,6 +83,30 @@ class TestActivities(unittest.TestCase):
         self.assertIn("### [Le jeu](activites/game.html)", text)
         self.assertNotIn(":::", text)  # a heading in a div is not in the table of contents
         self.assertIn("**Jouer** · 10 min · @def:b", text)
+
+    def headings(self, about, language="fr", division="chapter"):
+        text = (ONE + 'title.en = "The game"\nsummary.en = "Play."\n').replace("def:b", about)
+        w = words(language)
+        page = markdown(load(self.course(text), language), tree(), w["names"], w["strings"],
+                        division)
+        return [line.removeprefix("## ").split(" {")[0] for line in page.splitlines()
+                if line.startswith("## ")]
+
+    def test_a_file_is_named_by_what_it_is(self):
+        for about, language, division, heading in [
+            ("def:b", "fr", "chapter", "Chapitre 1. Suites"),
+            ("def:b", "fr", "section", "Section 1. Suites"),
+            ("exo:tp", "fr", "chapter", "TP 1. Mesures"),
+            ("exo:tp", "fr", "section", "TP 1. Mesures"),
+            ("exo:tp", "en", "chapter", "Practical 1. Mesures"),
+            ("sec:td", "fr", "chapter", "TD 1. Calculs"),
+            ("sec:td", "en", "chapter", "Tutorial 1. Calculs"),
+        ]:
+            with self.subTest(about, language=language, division=division):
+                self.assertEqual(self.headings(about, language, division), [heading])
+
+    def test_only_under_its_own_chapter_of_the_supplement(self):
+        self.assertEqual(self.headings("lem:b"), ["Chapitre B. Preuves"])
 
     def test_only_what_is_written_in_the_language(self):
         self.assertEqual([a["title"] for a in load(self.course(TWO), "en")], ["The lab"])

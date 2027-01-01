@@ -11,6 +11,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 ### Fixed
 
 - The cells of a practical work in Python always run in a new kernel, of its own environment. Quarto keeps the kernel of a file for some minutes: a page rendered by hand just before the build, or by an engine older than v0.42.1, could leave one that runs another Python, and the build took it. The notebooks and the pages of the site are rendered with `--no-execute-daemon`; Julia does not change. Fixes #172. Tests: `tests/jupyter/test_kernel.py` (the real Quarto and Jupyter, in its own job), `tests/test_verrou_python.py`, `tests/test_site_resources.py`.
+- **Visible change**: on the page "Activities", an activity about a statement of a practical work, a tutorial or an exam is under the name of that document ("TP 5. ..."), no longer "Chapitre 5. ..." (or "Section 5. ..."). The titles of the chapters do not change. An activity about a statement of the supplement is listed once, under its own chapter, no longer under each chapter of the supplement. Tests: `assembler/tests/test_activities.py`.
 
 ---
 
