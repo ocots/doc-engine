@@ -34,6 +34,7 @@ KEYS_OF = {
     "td": KEYS,
     "tp": KEYS | {"programming-languages"},
     "exam": KEYS - {"picture"} | {"year", "session"},  # it has no card
+    "page": {"file", "status", "short"},  # a page of the site in no chapter (free_pages.py)
 }
 WHERE = "content/structure.toml"
 IMAGES = (".svg", ".png", ".jpg", ".jpeg", ".webp")  # what a browser shows
@@ -46,6 +47,7 @@ def check_structure(structure: dict) -> None:
     parts = structure.get("part", [])
     entries = [*structure.get("section", []), *parts, *structure.get(SUPPLEMENT, []),
                *(s for part in parts for s in part.get("section", [])),
+               *structure.get("page", []),
                *(t for kind in DOCUMENTS if kind != "exam" for t in structure.get(kind, []))]
     for e in entries:
         if "status" not in e:
@@ -77,10 +79,14 @@ def _check_table(entries: list, kind: str, name: str, seen: dict[str, str]) -> N
             if key not in KEYS_OF[kind]:
                 raise AssemblyError(f"{where}: unknown key '{key}': {hint(key, KEYS_OF[kind])}")
         for key in ("id", "file"):
+            if key not in KEYS_OF[kind]:
+                continue  # nothing refers to a free page by a label
             if not isinstance(e.get(key), str) or not e[key].strip():
                 raise AssemblyError(f"{where}: {key} is missing"
                                     + (" (the label of the title of the file)" if key == "id"
                                        else ""))
+        if "id" not in e:
+            continue
         if e["id"] in seen:
             raise AssemblyError(f"{where}: the id {e['id']} is already the one of "
                                 f"{seen[e['id']]}")

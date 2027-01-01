@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import quarto
+from .free_pages import FreePage
 from .tree import (
     COURSE,
     SUPPLEMENT,
@@ -273,3 +274,4 @@ class Resources:
     activities: str = ""
     activity_list: list[dict] = field(default_factory=list)  # activities.py, for the filter
     formalisation: str = ""  # lean.py
+    free_pages: list[FreePage] = field(default_factory=list)  # free_pages.py
