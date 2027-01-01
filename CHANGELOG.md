@@ -2,6 +2,14 @@
 
 One section per version, the most recent first. The section "Unreleased" collects the changes of the pull requests; it becomes `## vX.Y.Z — YYYY-MM-DD` in the pull request that releases the version, and merging that pull request tags it.
 
+## Unreleased
+
+### Fixed
+
+- **Visible change**: on the page "Activities", an activity about a statement of a practical work, a tutorial or an exam is under the name of that document ("TP 5. ..."), no longer "Chapitre 5. ..." (or "Section 5. ..."). The titles of the chapters do not change. An activity about a statement of the supplement is listed once, under its own chapter, no longer under each chapter of the supplement. Tests: `assembler/tests/test_activities.py`.
+
+---
+
 ## v0.45.1 — 2027-01-01
 
 ### Fixed
