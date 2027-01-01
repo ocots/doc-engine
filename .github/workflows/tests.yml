@@ -174,7 +174,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: ocots/agent-rules/actions/check@v0.7.0
+      - uses: ocots/agent-rules/actions/check@v0.11.1
 
   # ./build phone with a real Chrome (tests/browser): the other jobs do not run it
   browser:
