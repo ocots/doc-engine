@@ -93,6 +93,7 @@ class TestBuiltSite(Repository):
 
     def quarto(self, cmd, **kwargs):
         self.rendered.append(cmd[2])
+        self.command = cmd
         out = self.site.output
         out.mkdir(exist_ok=True)
         (out / cmd[2].replace(".qmd", ".html")).write_text("x")
@@ -112,6 +113,12 @@ class TestBuiltSite(Repository):
 
     def copy(self, rel: str) -> Path:
         return self.site.output / rel
+
+    def test_the_page_of_a_practical_work_in_python_gets_a_new_kernel(self):
+        self.assertNotIn("--no-execute-daemon", self.command)
+        self.patch(environments, "page_doc", lambda *a: {"folder": "tp/tp1", "proglang": "python"})
+        self.build(full=True)
+        self.assertIn("--no-execute-daemon", self.command)
 
     def test_without_a_change_nothing_is_rendered(self):
         self.assertIn("all up to date", self.build())

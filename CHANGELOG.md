@@ -8,6 +8,18 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 - `./build data --check` says whether `data/` still matches the scripts of `code/experiments/`. It runs them away from `data/`, which it never changes, and compares each table: text exactly, numbers within `rtol = 1e-8` and `atol = 1e-12`, or the table `[check]` of `data/<name>.toml`. It names the file, the column and the largest difference, a table that no script writes, a new one, and a script that fails; exit code 1 in these cases. It runs whatever `[steps] julia` says. `./build data` does not change. Fixes #134. Tests: `tests/test_data_check.py`.
 
+### Fixed
+
+- The cells of a practical work in Python always run in a new kernel, of its own environment. Quarto keeps the kernel of a file for some minutes: a page rendered by hand just before the build, or by an engine older than v0.42.1, could leave one that runs another Python, and the build took it. The notebooks and the pages of the site are rendered with `--no-execute-daemon`; Julia does not change. Fixes #172. Tests: `tests/jupyter/test_kernel.py` (the real Quarto and Jupyter, in its own job), `tests/test_verrou_python.py`, `tests/test_site_resources.py`.
+
+---
+
+## v0.45.1 — 2027-01-01
+
+### Fixed
+
+- **CI**: `actions/setup` frees the disk of the runner (.NET, Android, Haskell, Swift, CodeQL) when a job has both Lean and the practical works, and prints the free space before and after. The job ran out of disk. Nothing changes for the other jobs, nor on a runner that GitHub does not host. For #166. Tests: `tests/test_ci_setup.py`, and a case of the job `setup`.
+
 ---
 
 ## v0.45.0 — 2027-01-01
