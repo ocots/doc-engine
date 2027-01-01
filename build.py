@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import console
+import data_check
 import environments
 import host
 import lean_library
@@ -382,7 +383,8 @@ def build_tp(drafts: bool = False, language: str | None = None, assembled: bool 
         notebook = doc["notebook"]
         env = environments.quarto_env(doc)  # may create the environment of its language, and say so
         with console.progress(notebook):
-            host.run(["quarto", "render", f"{doc['name']}.qmd", "--to", "ipynb"],
+            host.run(["quarto", "render", f"{doc['name']}.qmd", "--to", "ipynb",
+                      *environments.quarto_options(doc)],
                      cwd=host.RENDER, env=env)
         rendered = host.RENDER / SCRATCH / f"{notebook}.ipynb"
         folder = out / notebook
@@ -565,8 +567,10 @@ def build_site(site: Site, full: bool = False, only: list[str] | None = None) ->
                 name = page.removesuffix(".qmd")
                 update(name, i)
                 started = time.time()
-                host.run(["quarto", "render", page, "--profile", site.profile], cwd=host.RENDER,
-                    env=environments.quarto_env(environments.page_doc(page, docs)))
+                doc = environments.page_doc(page, docs)
+                host.run(["quarto", "render", page, "--profile", site.profile,
+                          *environments.quarto_options(doc)],
+                         cwd=host.RENDER, env=environments.quarto_env(doc))
                 host.REPORT.detail(f"{name} ({time.time() - started:.0f} s)")
     state |= prints | {RESOURCES: resources}
     site.state.parent.mkdir(parents=True, exist_ok=True)
@@ -928,6 +932,9 @@ pages. The compiled Lean packages are not touched: see prune."""),
     ("Maintain", "data", "rerun the experiments of code/experiments (minutes)",
      """Rerun every script of code/experiments, which write data/ (CSV and their sidecar
 TOML). A build never runs them: the data are versioned. Takes a few minutes.
+--check runs them away from data/, which it never changes, and compares: text exactly, numbers
+within a tolerance (rtol = 1e-8, atol = 1e-12, or the table [check] of data/<name>.toml). It
+stops with an error when a table differs, and runs whatever [steps] julia says.
 Scripts that use a package need code/experiments/Project.toml; the others need nothing."""),
     ("Maintain", "prune", "free the disk: remove the shared Lean packages and Python environments not used for a while",
      """The compiled Lean packages (Mathlib, 7 GB) are shared by every checkout and worktree
@@ -1032,7 +1039,7 @@ def run_command(args: argparse.Namespace) -> None:
     elif args.command == "test":
         test()
     elif args.command == "data":
-        data()
+        data_check.run() if args.check else data()
     elif args.command == "clean":
         clean()
     elif args.command == "prune":
@@ -1078,6 +1085,8 @@ def main(argv=None) -> int:
                                    help="only the scripts whose name contains it (default: all)")
     parsers["phone"].add_argument("word", nargs="?",
                                   help="only the pages whose path contains it (default: all)")
+    parsers["data"].add_argument("--check", action="store_true",
+                                 help="compare data/ with what the scripts write, change nothing")
     parsers["lock"].add_argument("--upgrade", action="store_true",
                                  help="move to the latest versions that pyproject.toml allows")
     parsers["prune"].add_argument("--days", type=int, default=60, help="default 60")
