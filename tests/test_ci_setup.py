@@ -113,7 +113,7 @@ class TestFreeDisk(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
+        self.root = Path(tmp.name).resolve()
         for name in ("usr/share/dotnet", "usr/share/doc", "opt/hostedtoolcache/CodeQL",
                      "opt/hostedtoolcache/Python"):
             (self.root / name).mkdir(parents=True)
@@ -124,9 +124,10 @@ class TestFreeDisk(unittest.TestCase):
         fake.write_text(f'#!/bin/sh\necho "$*" >> "{self.root}/asked"\nexec "$@"\n')
         fake.chmod(0o755)
 
-    def run_it(self, *args, runner="github-hosted"):
+    def run_it(self, *args, runner="github-hosted", actions="true"):
         return subprocess.run(["bash", str(FREE_DISK), *args], text=True, capture_output=True,
                               env={**os.environ, "RUNNER_ENVIRONMENT": runner,
+                                   "GITHUB_ACTIONS": actions,
                                    "PATH": f"{self.root / 'bin'}:{os.environ['PATH']}"}, check=False)
 
     def left(self):
@@ -147,7 +148,25 @@ class TestFreeDisk(unittest.TestCase):
             r = self.run_it(str(self.root), runner=runner)
             self.assertEqual(r.returncode, 1)
             self.assertIn("only on a runner hosted by GitHub", r.stderr)
+        self.assertEqual(self.run_it(str(self.root), actions="").returncode, 1)
         self.assertEqual(len(self.left()), 4)
+
+    def test_the_real_disk_of_another_machine(self):
+        """With the variables of GitHub set by mistake, / is still refused on a Mac, and on a
+        Linux machine whose user is not the one of the runners. Here sudo removes nothing."""
+        def fake(name, line):
+            (self.root / "bin" / name).write_text(f"#!/bin/sh\n{line}\n")
+            (self.root / "bin" / name).chmod(0o755)
+        fake("sudo", f'echo "$*" >> "{self.root}/asked"')
+        for system, user in (("Darwin", "runner"), ("Linux", "somebody")):
+            fake("uname", f"echo {system}")
+            fake("id", f"echo {user}")
+            for root in ("/", "//", "/usr/.."):
+                with self.subTest(system=system, user=user, root=root):
+                    r = self.run_it(root)
+                    self.assertEqual(r.returncode, 1)
+                    self.assertIn("only on a runner hosted by GitHub", r.stderr)
+        self.assertFalse((self.root / "asked").exists())
 
     def test_the_folder_is_required(self):
         self.assertNotEqual(self.run_it().returncode, 0)

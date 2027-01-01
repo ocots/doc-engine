@@ -6,14 +6,24 @@
 #
 # Prints the free space before and after. It refuses to run anywhere but on a runner hosted by
 # GitHub, which is thrown away after the job: on another machine, these tools are somebody's.
+# The variables of GitHub are not enough, as a terminal may have them: to touch the real disk,
+# the machine must also be a Linux one, and its user the one of the runners.
 set -euo pipefail
 
-if [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
-  echo "free_disk.sh: only on a runner hosted by GitHub" >&2
+refuse() {
+  echo "free_disk.sh: only on a runner hosted by GitHub ($1): nothing was removed" >&2
   exit 1
-fi
-root=${1:?usage: free_disk.sh ROOT}
+}
+
+[ "${GITHUB_ACTIONS:-}" = true ] || refuse "GITHUB_ACTIONS is not true"
+[ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] || refuse "RUNNER_ENVIRONMENT is not github-hosted"
+root=$(cd "${1:?usage: free_disk.sh ROOT}" && pwd -P)
 root=${root%/}
+root=${root%/}  # bash keeps // as it is
+if [ -z "$root" ]; then
+  [ "$(uname)" = Linux ] || refuse "not Linux"
+  [ "$(id -un)" = runner ] || refuse "the user is not runner"
+fi
 
 df -h "$root/"
 # .NET, Android, Haskell, Swift, CodeQL
