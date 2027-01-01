@@ -131,3 +131,14 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ocots/agent-rules/actions/check@v0.7.0
+
+  # ./build phone with a real Chrome (tests/browser): the other jobs do not run it
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python3 -m unittest tests.browser.test_phone

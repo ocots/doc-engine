@@ -89,6 +89,10 @@ The sequence $u_n = n$ is increasing, but it is not bounded: it diverges.
 
 A counterexample or a numerical check of a statement is a script of `code/checks/`, named after its label (`def:tir` is `def-tir.jl`), which fails when its claim is false ([open documents](https://github.com/ocots/agent-rules/blob/main/open-documents.md), rule `VRF`). `./build checks` runs them all, each in its own process, a few at a time; `./build checks tir` only those whose name contains `tir`. A failing script is shown with its output and the command stops with an error, as it does when nothing matches. A script whose name is not the label of a statement or a section is reported. `common.jl` is shared by the others and not run. A course without the folder has nothing to run: that is no error. One that still has the older name `code/verifications` is told to rename it. The command needs only Julia, whatever `[steps] julia` says, unless the folder has a `Project.toml`, which it instantiates first.
 
+### Pages too wide for a phone
+
+A formula, a table or a figure that is too wide makes the whole page scroll sideways. `./build phone` opens every page of the built site (`./build site` first) in a headless Chrome, in a frame 390 wide by 844 high, the screen that `site.md` (WEB20) gives. It reports, for each page that is too wide, the nearest label (or else the last heading before it), the tag and how far it reaches. What scrolls inside its own box, or is clipped by one, is accepted. `./build phone poly` measures only the pages whose path contains `poly`. The exit code is 1 when a page is too wide or could not be measured. It needs Chrome (`CHROME`, or the usual places); without one it says that it was **skipped**, never that the pages passed. It is not a part of `./build test`: it takes a minute or two.
+
 ### What a reader can redo
 
 `publish.py` puts in the tree to publish the Lean library, a page `REPRODUCE.md`, a script `./reproduce` that runs its commands, and issue forms ([open documents](https://github.com/ocots/agent-rules/blob/main/open-documents.md), rules `RPR` and `CTB`). All of it is computed, except what the last full run took:
@@ -112,7 +116,7 @@ The message that invites the readers to contribute is generated as soon as `cont
 | `host.py` | what `build.py` and the three modules below share: the folders and the languages of the host repository, the commands it runs, the messages |
 | `environments.py`, `lean_library.py`, `server.py` | the Python and Julia environments of the practical works; the Lean library and its status; `./build serve` |
 | `reproducible.py` | what makes two builds give the same notebooks and archives (for the PDFs, `render/templates/reproducible.tex`) |
-| `settings.py`, `assembler/`, `report.py`, `console.py`, `check_numbering.py`, `search_index.py`, `publish.py`, `reproduce.py`, `verify.py`, `tikz2svg.sh` | the other commands and the assembler |
+| `settings.py`, `assembler/`, `report.py`, `console.py`, `check_numbering.py`, `search_index.py`, `publish.py`, `reproduce.py`, `verify.py`, `phone.py`, `tikz2svg.sh` | the other commands and the assembler |
 | `actions/setup/` | what the CI of a host repository installs |
 | `render/` | the pandoc filter, the LaTeX templates, the scripts of the pages |
 | `lean/query.lean` | the status of the declarations of a Lean library, for `./build lean` |
