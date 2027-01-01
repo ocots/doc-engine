@@ -2,6 +2,7 @@
 of the runner that it removes (free_disk.sh)."""
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -11,6 +12,7 @@ from pathlib import Path
 
 NEEDS = Path(__file__).resolve().parents[1] / "actions/setup/needs.py"
 FREE_DISK = NEEDS.with_name("free_disk.sh")
+ACTION = NEEDS.with_name("action.yml")
 BUILD = """schema = 1
 [steps]
 lean = {lean}
@@ -142,6 +144,28 @@ class TestNeeds(unittest.TestCase):
         r = self.run_it("yes")
         self.assertEqual(r.returncode, 2)
         self.assertIn("--practical-works", r.stderr)
+
+
+class TestCaches(unittest.TestCase):
+    """What the action writes in the cache of GitHub, whose quota the whole repository shares."""
+
+    def steps(self, uses):
+        """The steps of action.yml that use this action, comments apart."""
+        text = re.sub(r"^ *#.*\n", "", ACTION.read_text(), flags=re.MULTILINE)
+        return [s for s in re.split(r"^    - ", text, flags=re.MULTILINE)[1:]
+                if re.search(rf"uses: {re.escape(uses)}@", s)]
+
+    def test_only_the_status_of_lean_is_kept(self):
+        self.assertEqual(self.steps("julia-actions/cache"), [])
+        caches = self.steps("actions/cache")
+        self.assertEqual(len(caches), 1)
+        self.assertIn("out/internal/lean/status.json", caches[0])
+
+    def test_uv_keeps_nothing(self):
+        """setup-uv writes a cache by default on a runner of GitHub."""
+        uv = self.steps("astral-sh/setup-uv")
+        self.assertEqual(len(uv), 1)
+        self.assertRegex(uv[0], r'enable-cache: "false"')
 
 
 class TestFreeDisk(unittest.TestCase):

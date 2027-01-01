@@ -8,6 +8,10 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 - **CI**: `actions/setup` keeps the status of the Lean library between runs. A job whose Lean sources were already checked installs neither Lean nor Mathlib, and does not need to free its disk; any change of a Lean source, of the pinned versions or of `lean_library.py` has the whole library checked again. In such a job `lake` is not there: a workflow that calls it, or `./build lean`, must install Lean itself. Fixes #177. Tests: `tests/test_ci_setup.py`, and the job `setup (lean, already checked)`.
 
+### Removed
+
+- **CI**: `actions/setup` no longer keeps the packages of Julia and uv between runs. Each run of Julia wrote a new entry of 22 MB, and each pull request one of 48 MB for uv, for no gain of time; they took most of the cache of a course. The entries already there stay until GitHub needs the room, or `gh cache delete`. Fixes #178. Tests: `tests/test_ci_setup.py`.
+
 ---
 
 ## v0.46.0 — 2027-01-01

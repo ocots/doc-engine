@@ -69,12 +69,12 @@ runs:
         use-mathlib-cache: false
         use-github-cache: false
 
+    # Julia and uv keep nothing between two runs: what they download is small, a run that found it
+    # was not faster, and the entries filled the quota of the repository (#178)
     - if: steps.needs.outputs.julia != ''
       uses: julia-actions/setup-julia@v2
       with:
         version: ${{ steps.needs.outputs.julia }}
-    - if: steps.needs.outputs.julia != ''
-      uses: julia-actions/cache@v2
     # ./build asks juliaup for this version, unless it is given: there is no juliaup here
     - if: steps.needs.outputs.julia != ''
       shell: bash
@@ -83,6 +83,8 @@ runs:
     # the environments of the practical works in Python, from their uv.lock
     - if: inputs.practical-works == 'true'
       uses: astral-sh/setup-uv@v7
+      with:
+        enable-cache: "false"
     # the figures of the site (tikz2svg.sh)
     - if: inputs.practical-works == 'true'
       shell: bash
