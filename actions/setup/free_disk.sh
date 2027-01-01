@@ -15,16 +15,13 @@ fi
 root=${1:?usage: free_disk.sh ROOT}
 root=${root%/}
 
-delete=(rm -rf)
-[ -w "$root/usr/share" ] || delete=(sudo rm -rf)
-
 df -h "$root/"
 # .NET, Android, Haskell, Swift, CodeQL
 for folder in usr/share/dotnet usr/local/lib/android opt/ghc usr/local/.ghcup usr/share/swift \
   opt/hostedtoolcache/CodeQL; do
   if [ -e "$root/$folder" ]; then
     echo "removing /$folder"
-    "${delete[@]}" "$root/$folder"
+    sudo rm -rf "$root/$folder"  # most of them belong to root
   fi
 done
 df -h "$root/"

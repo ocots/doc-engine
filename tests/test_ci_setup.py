@@ -118,10 +118,16 @@ class TestFreeDisk(unittest.TestCase):
                      "opt/hostedtoolcache/Python"):
             (self.root / name).mkdir(parents=True)
             (self.root / name / "file").write_text("x")
+        # most of these tools belong to root: a fake sudo, which notes what it is asked
+        fake = self.root / "bin/sudo"
+        fake.parent.mkdir()
+        fake.write_text(f'#!/bin/sh\necho "$*" >> "{self.root}/asked"\nexec "$@"\n')
+        fake.chmod(0o755)
 
     def run_it(self, *args, runner="github-hosted"):
         return subprocess.run(["bash", str(FREE_DISK), *args], text=True, capture_output=True,
-                              env={**os.environ, "RUNNER_ENVIRONMENT": runner}, check=False)
+                              env={**os.environ, "RUNNER_ENVIRONMENT": runner,
+                                   "PATH": f"{self.root / 'bin'}:{os.environ['PATH']}"}, check=False)
 
     def left(self):
         return {f.parent.relative_to(self.root).as_posix() for f in self.root.rglob("file")}
@@ -132,6 +138,9 @@ class TestFreeDisk(unittest.TestCase):
         self.assertEqual(self.left(), {"usr/share/doc", "opt/hostedtoolcache/Python"})
         self.assertIn("removing /usr/share/dotnet", r.stdout)
         self.assertNotIn("android", r.stdout)  # not there: nothing to say
+        self.assertEqual((self.root / "asked").read_text().splitlines(),
+                         [f"rm -rf {self.root}/usr/share/dotnet",
+                          f"rm -rf {self.root}/opt/hostedtoolcache/CodeQL"])
 
     def test_refused_on_another_machine(self):
         for runner in ("", "self-hosted"):
