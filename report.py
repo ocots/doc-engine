@@ -103,6 +103,31 @@ TRANSLATIONS = {"fr": {
     "Julia is off in build.toml ([steps] julia)": "Julia est désactivé dans build.toml ([steps] julia)",
     "no experiments (code/experiments)": "aucune expérience (code/experiments)",
     "experiment: {name}": "expérience : {name}",
+    # data_check
+    "{file}: [check] has only rtol and atol": "{file} : [check] n'a que rtol et atol",
+    "{file}: [check] {key} must be a number, zero or more (rtol: less than 1)":
+        "{file} : [check] {key} doit être un nombre positif ou nul (rtol : inférieur à 1)",
+    "one of the two tables is empty": "l'une des deux tables est vide",
+    "the columns are {old}, the script writes {new}":
+        "les colonnes sont {old}, le script écrit {new}",
+    "{old} rows, the script writes {new}": "{old} lignes, le script en écrit {new}",
+    "row {row}: {old} cells, the script writes {new}":
+        "ligne {row} : {old} cases, le script en écrit {new}",
+    "column {name}: {n} different, the most on row {row}: {old}, the script writes {new}":
+        "colonne {name} : valeurs différentes : {n}, surtout à la ligne {row} : {old}, le script écrit {new}",
+    "julia is not installed: the scripts of {folder} need it":
+        "julia n'est pas installé : les scripts de {folder} en ont besoin",
+    "{script} failed": "{script} a échoué",
+    "no script writes it": "aucun script ne l'écrit",
+    "a script writes it, and it is not in data/": "un script l'écrit, et il n'est pas dans data/",
+    "{file}: its script writes another [check]: ./build data would change the tolerance":
+        "{file} : son script écrit un autre [check] : ./build data changerait la tolérance",
+    "a script changed it in the repository: it must find data/ from its own place":
+        "un script l'a modifié dans le dépôt : il doit trouver data/ depuis son propre dossier",
+    "the data do not match their scripts (differences: {n})":
+        "les données ne correspondent pas à leurs scripts (différences : {n})",
+    "1 table matches its script": "1 table correspond à son script",
+    "{n} tables match their scripts": "{n} tables correspondent à leurs scripts",
     # verify
     "{older} is the older name of {new}: rename it with git mv {older} {new}":
         "{older} est l'ancien nom de {new} : le renommer avec git mv {older} {new}",

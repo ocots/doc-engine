@@ -2,6 +2,12 @@
 
 One section per version, the most recent first. The section "Unreleased" collects the changes of the pull requests; it becomes `## vX.Y.Z — YYYY-MM-DD` in the pull request that releases the version, and merging that pull request tags it.
 
+## Unreleased
+
+### Added
+
+- `./build data --check` says whether `data/` still matches the scripts of `code/experiments/`. It runs them away from `data/`, which it never changes, and compares each table: text exactly, numbers within `rtol = 1e-8` and `atol = 1e-12`, or the table `[check]` of `data/<name>.toml`. It names the file, the column and the largest difference, a table that no script writes, a new one, and a script that fails; exit code 1 in these cases. It runs whatever `[steps] julia` says. `./build data` does not change. Fixes #134. Tests: `tests/test_data_check.py`.
+
 ---
 
 ## v0.45.0 — 2027-01-01
