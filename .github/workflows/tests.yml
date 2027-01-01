@@ -63,6 +63,8 @@ jobs:
         run: |
           cp -r tests/lean host/lean
           sed -i 's/^lean = false/lean = true/' host/build.toml
+          # sources that no other run has checked: their status is not in the cache
+          echo "-- ${{ github.run_id }} ${{ github.run_attempt }} ${{ matrix.case }}" >> host/lean/Hard.lean
       - if: contains(matrix.case, 'practical-works')
         run: |
           mkdir -p host/content/tp/tp1
@@ -99,6 +101,38 @@ jobs:
           uv --version
           tools/tikz2svg.sh content/figures/essai.tex figure.svg 12cm 1.25
           test -s figure.svg
+
+  # the sources of the case "lean" above, which that job has just checked: their status comes from
+  # the cache. After a failure, run all the jobs again: the sources have the number of the attempt.
+  setup-lean-again:
+    name: setup (lean, already checked)
+    needs: setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - run: |
+          bin/test --host host
+          cp -r tests/lean host/lean
+          sed -i 's/^lean = false/lean = true/' host/build.toml
+          echo "-- ${{ github.run_id }} ${{ github.run_attempt }} lean" >> host/lean/Hard.lean
+      - uses: ./actions/setup
+        with:
+          folder: host
+      - name: Lean is not installed
+        run: |
+          test -f host/out/internal/lean/status.json
+          ! command -v lake
+      - run: ./build test
+        working-directory: host
+      - name: A changed Lean file is checked again
+        working-directory: host
+        run: |
+          echo "-- changed" >> lean/Hard.lean
+          if ./build test > log 2>&1; then cat log; exit 1; fi
+          grep -F "lake is not installed" log
 
   # bin/new, from GitHub: the new repository passes its checks and builds, before any change
   new:
