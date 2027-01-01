@@ -42,7 +42,7 @@ print(sys.executable, os.environ.get("KERNEL_OF", "the practical work"), sep="|"
 @unittest.skipUnless(shutil.which("quarto") or os.environ.get("OCOTS_NEED_JUPYTER"),
                      "Quarto is not installed")
 class TestKernel(unittest.TestCase):
-    """The user has a kernel python3 of their own, which Jupyter prefers by default."""
+    """The user has a kernel python3 of their own, which Jupyter prefers on some machines."""
 
     @classmethod
     def setUpClass(cls):
@@ -95,11 +95,14 @@ class TestKernel(unittest.TestCase):
         self.assertEqual(self.build_tp(), [self.python, "the practical work"])
 
     def test_a_kernel_kept_from_an_earlier_render(self):
-        """Quarto keeps the kernel of a file for a while: one started by hand, without the
-        variables of the build, must not run the cells of the build."""
+        """Quarto keeps the kernel of a file for a while: one started by hand, which took the
+        kernel of the user, must not run the cells of the build."""
         subprocess.run(["quarto", "render", f"{DOC['name']}.qmd", "--to", "ipynb",
                         "--execute-daemon", "60"], cwd=self.render, check=True,
-                       capture_output=True, env={**host.ENV, "QUARTO_PYTHON": self.python})
+                       capture_output=True,
+                       # without the variable, what Jupyter prefers depends on the machine
+                       env={**host.ENV, "QUARTO_PYTHON": self.python,
+                            "JUPYTER_PREFER_ENV_PATH": "0"})
         before = self.ran_by(self.render / build.SCRATCH / "tp-1-python.ipynb")
         self.assertEqual(before[1], "the user")  # else this test shows nothing
         self.assertEqual(self.build_tp(), [self.python, "the practical work"])
