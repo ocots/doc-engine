@@ -50,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [plain, lean, practical-works]
+        case: [plain, lean, practical-works, lean-practical-works]
     name: setup (${{ matrix.case }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -59,11 +59,11 @@ jobs:
         with:
           submodules: true
       - run: bin/test --host host
-      - if: matrix.case == 'lean'
+      - if: contains(matrix.case, 'lean')
         run: |
           cp -r tests/lean host/lean
           sed -i 's/^lean = false/lean = true/' host/build.toml
-      - if: matrix.case == 'practical-works'
+      - if: contains(matrix.case, 'practical-works')
         run: |
           mkdir -p host/content/tp/tp1
           touch host/content/tp/tp1/Project.toml
@@ -71,18 +71,28 @@ jobs:
       - uses: ./actions/setup
         with:
           folder: host
-          practical-works: ${{ matrix.case == 'practical-works' }}
+          practical-works: ${{ contains(matrix.case, 'practical-works') }}
+      # only that they are removed: the runners of a public repository have a larger disk than
+      # those of a private one, where the lack of space was seen
+      - name: The large tools of the runner are removed only for Lean with the practical works
+        run: |
+          df -h /
+          if [ "${{ matrix.case }}" = lean-practical-works ]; then
+            ! ls -d /usr/share/dotnet /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          else
+            ls -d /usr/share/dotnet /usr/local/lib/android
+          fi
       - run: ./build test
         working-directory: host
       - name: Lean is installed only when the repository uses it
         run: |
-          if [ "${{ matrix.case }}" = lean ]; then
+          if [ "${{ contains(matrix.case, 'lean') }}" = true ]; then
             test -f host/out/internal/lean/status.json
           else
             ! command -v lake
           fi
       - name: The tools of the practical works
-        if: matrix.case == 'practical-works'
+        if: contains(matrix.case, 'practical-works')
         working-directory: host
         run: |
           "$QUARTO_JULIA" --version | grep -Fx "julia version 1.10.11"

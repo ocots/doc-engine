@@ -10,6 +10,14 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ---
 
+## v0.45.1 — 2027-01-01
+
+### Fixed
+
+- **CI**: `actions/setup` frees the disk of the runner (.NET, Android, Haskell, Swift, CodeQL) when a job has both Lean and the practical works, and prints the free space before and after. The job ran out of disk. Nothing changes for the other jobs, nor on a runner that GitHub does not host. For #166. Tests: `tests/test_ci_setup.py`, and a case of the job `setup`.
+
+---
+
 ## v0.45.0 — 2027-01-01
 
 ### Added
