@@ -1,4 +1,5 @@
-"""Tests of actions/setup/needs.py: the tools that the CI installs for a repository."""
+"""Tests of actions/setup: the tools that the CI installs for a repository (needs.py), and those
+of the runner that it removes (free_disk.sh)."""
 
 import os
 import subprocess
@@ -8,6 +9,7 @@ import unittest
 from pathlib import Path
 
 NEEDS = Path(__file__).resolve().parents[1] / "actions/setup/needs.py"
+FREE_DISK = NEEDS.with_name("free_disk.sh")
 BUILD = """schema = 1
 [steps]
 lean = {lean}
@@ -103,6 +105,44 @@ class TestNeeds(unittest.TestCase):
         r = self.run_it("yes")
         self.assertEqual(r.returncode, 2)
         self.assertIn("--practical-works", r.stderr)
+
+
+class TestFreeDisk(unittest.TestCase):
+    """The script on a temporary folder that stands for the disk of a runner."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        for name in ("usr/share/dotnet", "usr/share/doc", "opt/hostedtoolcache/CodeQL",
+                     "opt/hostedtoolcache/Python"):
+            (self.root / name).mkdir(parents=True)
+            (self.root / name / "file").write_text("x")
+
+    def run_it(self, *args, runner="github-hosted"):
+        return subprocess.run(["bash", str(FREE_DISK), *args], text=True, capture_output=True,
+                              env={**os.environ, "RUNNER_ENVIRONMENT": runner}, check=False)
+
+    def left(self):
+        return {f.parent.relative_to(self.root).as_posix() for f in self.root.rglob("file")}
+
+    def test_only_the_listed_tools_are_removed(self):
+        r = self.run_it(str(self.root))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.left(), {"usr/share/doc", "opt/hostedtoolcache/Python"})
+        self.assertIn("removing /usr/share/dotnet", r.stdout)
+        self.assertNotIn("android", r.stdout)  # not there: nothing to say
+
+    def test_refused_on_another_machine(self):
+        for runner in ("", "self-hosted"):
+            r = self.run_it(str(self.root), runner=runner)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("only on a runner hosted by GitHub", r.stderr)
+        self.assertEqual(len(self.left()), 4)
+
+    def test_the_folder_is_required(self):
+        self.assertNotEqual(self.run_it().returncode, 0)
+        self.assertEqual(len(self.left()), 4)
 
 
 if __name__ == "__main__":

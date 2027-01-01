@@ -36,6 +36,13 @@ runs:
         PRACTICAL_WORKS: ${{ inputs.practical-works }}
       run: python3 "$NEEDS" "$FOLDER" --practical-works "$PRACTICAL_WORKS"
 
+    # both together do not fit on the disk of a runner (#166)
+    - if: steps.needs.outputs.lean == 'true' && inputs.practical-works == 'true'
+      shell: bash
+      env:
+        FREE_DISK: ${{ github.action_path }}/free_disk.sh
+      run: bash "$FREE_DISK" /
+
     # the assembler reads the home page with its pandoc, even in ./build test
     - uses: quarto-dev/quarto-actions/setup@v2
       with:
