@@ -389,7 +389,7 @@ def build_tp(drafts: bool = False, language: str | None = None, assembled: bool 
         folder.mkdir(parents=True)
         shutil.copyfile(rendered, folder / f"{notebook}.ipynb")
         check_notebook_math(folder / f"{notebook}.ipynb")
-        reproducible.number_cells(folder / f"{notebook}.ipynb")
+        reproducible.normalise(folder / f"{notebook}.ipynb")
         rendered.unlink()
         source = host.ROOT / "content" / doc["folder"]
         # the environment of the other languages is not in the archive (#47): the Julia
