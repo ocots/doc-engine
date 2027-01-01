@@ -220,11 +220,25 @@ def python_docs(edition: str, language: str | None) -> list[dict]:
             if d.get("folder") and d.get("proglang") == "python"]
 
 
+def in_python(doc: dict | None) -> bool:
+    """Whether a document is a practical work in Python."""
+    return bool(doc and doc.get("folder") and doc.get("proglang") == "python")
+
+
+def quarto_options(doc: dict | None) -> list[str]:
+    """The options of `quarto render` for one document. Quarto keeps the Jupyter kernel of a
+    file for some minutes, and the next render takes it as it was started, by hand or by an
+    older engine: a practical work in Python always gets a new one (#172)."""
+    return ["--no-execute-daemon"] if in_python(doc) else []
+
+
 def quarto_env(doc: dict | None) -> dict:
     """The environment of Quarto for one document: QUARTO_PYTHON is the environment of its
     practical work when it is in Python (#123). Jupyter takes the kernel python3 of that
-    environment before one installed for the user, which may be another Python."""
-    if doc and doc.get("folder") and doc.get("proglang") == "python":
+    environment before one installed for the user, which may be another Python. To be given
+    with quarto_options: a kernel that Quarto kept ignores these variables. The path of the
+    kernel that Quarto writes in a notebook does not say which one ran."""
+    if in_python(doc):
         return {"QUARTO_PYTHON": python_env(host.ROOT / "content" / doc["folder"]),
                 "JUPYTER_PREFER_ENV_PATH": "1"}
     return {}
