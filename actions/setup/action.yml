@@ -36,8 +36,20 @@ runs:
         PRACTICAL_WORKS: ${{ inputs.practical-works }}
       run: python3 "$NEEDS" "$FOLDER" --practical-works "$PRACTICAL_WORKS"
 
+    # The status of the Lean library, kept between two runs: with it, ./build does not check the
+    # proofs again, and neither Lean nor Mathlib is installed (#177). Only the exact key: a status
+    # of other sources is of no use. It is saved at the end of a job that succeeds.
+    - if: steps.needs.outputs.lean == 'true'
+      id: lean-status
+      uses: actions/cache@v6
+      with:
+        path: ${{ inputs.folder }}/out/internal/lean/status.json
+        key: ${{ steps.needs.outputs.lean-status }}
+
     # both together do not fit on the disk of a runner (#166)
-    - if: steps.needs.outputs.lean == 'true' && inputs.practical-works == 'true'
+    - if: >-
+        steps.needs.outputs.lean == 'true' && steps.lean-status.outputs.cache-hit != 'true'
+        && inputs.practical-works == 'true'
       shell: bash
       env:
         FREE_DISK: ${{ github.action_path }}/free_disk.sh
@@ -49,7 +61,7 @@ runs:
         version: "1.11.10"
 
     # elan only: ./build downloads what the proofs import, then checks them
-    - if: steps.needs.outputs.lean == 'true'
+    - if: steps.needs.outputs.lean == 'true' && steps.lean-status.outputs.cache-hit != 'true'
       uses: leanprover/lean-action@v1
       with:
         lake-package-directory: ${{ inputs.folder }}/lean

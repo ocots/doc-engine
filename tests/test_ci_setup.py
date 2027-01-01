@@ -2,6 +2,7 @@
 of the runner that it removes (free_disk.sh)."""
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -40,15 +41,15 @@ class TestNeeds(unittest.TestCase):
                 (self.root / folder).mkdir()
         self.write("build.toml", BUILD.format(lean=str(lean).lower(), julia=str(julia).lower()))
 
-    def run_it(self, practical_works="false"):
+    def run_it(self, practical_works="false", script=NEEDS):
         self.outputs.write_text("")
         return subprocess.run(
-            [sys.executable, str(NEEDS), str(self.root), "--practical-works", practical_works],
+            [sys.executable, str(script), str(self.root), "--practical-works", practical_works],
             env={**os.environ, "GITHUB_OUTPUT": str(self.outputs)}, text=True,
             capture_output=True, check=False)
 
-    def needs(self, practical_works="false"):
-        r = self.run_it(practical_works)
+    def needs(self, practical_works="false", script=NEEDS):
+        r = self.run_it(practical_works, script)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return dict(line.split("=", 1) for line in self.outputs.read_text().splitlines())
 
@@ -61,15 +62,51 @@ class TestNeeds(unittest.TestCase):
 
     def test_neither_lean_nor_julia(self):
         self.settings()
-        self.assertEqual(self.needs(), {"lean": "false", "julia": ""})
+        self.assertEqual(self.needs(), {"lean": "false", "lean-status": "", "julia": ""})
 
     def test_lean(self):
         self.settings(lean=True)
-        self.assertEqual(self.needs(), {"lean": "true", "julia": ""})
+        found = self.needs()
+        self.assertEqual((found["lean"], found["julia"]), ("true", ""))
+        self.assertRegex(found["lean-status"], r"^lean-status-[0-9a-f]{64}$")
 
     def test_julia_with_the_version_of_the_metadata(self):
         self.settings(julia=True)
-        self.assertEqual(self.needs(), {"lean": "false", "julia": "1.10.11"})
+        self.assertEqual(self.needs(), {"lean": "false", "lean-status": "", "julia": "1.10.11"})
+
+    def test_the_key_of_the_lean_status_changes_with_each_lean_source(self):
+        self.settings(lean=True)
+        for name in ("Course.lean", "lakefile.toml", "lean-toolchain", "lake-manifest.json"):
+            self.write(f"lean/{name}", "before")
+        self.write("tools/lean/query.lean", "before")
+        keys = [self.needs()["lean-status"]]
+        for path in ("lean/Course.lean", "lean/lakefile.toml", "lean/lean-toolchain",
+                     "lean/lake-manifest.json", "tools/lean/query.lean", "lean/New.lean"):
+            self.write(path, "after")
+            keys.append(self.needs()["lean-status"])
+        self.assertEqual(len(set(keys)), len(keys), keys)
+
+    def test_the_key_of_the_lean_status_ignores_the_rest(self):
+        self.settings(lean=True)
+        self.write("lean/Course.lean", "theorem t : 1 = 1 := rfl")
+        key = self.needs()["lean-status"]
+        self.write("content/chapter.md", "text")
+        self.write("lean/README.md", "text")
+        self.write("lean/.lake/build/Course.lean", "built")
+        # the same for the jobs with and without the practical works: they share the status
+        self.assertEqual(self.needs("true")["lean-status"], key)
+
+    def test_the_key_of_the_lean_status_changes_with_the_program_that_writes_it(self):
+        """A new version of the engine must not read a status in the format of an older one."""
+        self.settings(lean=True)
+        engine = self.root.parent / "engine"
+        ignore = shutil.ignore_patterns("__pycache__", ".git", "example", "kinds", "rules", "tests")
+        shutil.copytree(NEEDS.parents[2], engine, ignore=ignore)
+        script = engine / "actions/setup/needs.py"
+        before = self.needs(script=script)["lean-status"]
+        with (engine / "lean_library.py").open("a") as f:
+            f.write("# changed\n")
+        self.assertNotEqual(self.needs(script=script)["lean-status"], before)
 
     def test_a_practical_work_in_julia(self):
         self.settings()

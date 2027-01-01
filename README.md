@@ -62,6 +62,7 @@ The action [`actions/setup`](actions/setup/action.yml) installs what `./build` n
 
 - Python and Quarto are always installed; Lean and Julia only when `build.toml` turns them on. A missing or wrong `build.toml` stops the job.
 - `practical-works: "true"`, for a job that runs the practical works or builds the site, adds uv, LaTeX and `pdftocairo`, and Julia when a practical work has a `Project.toml`.
+- The status of the Lean library is kept between runs, in the cache of GitHub. While no Lean source, nor the program that checks them, has changed, `./build` reads it, and neither Lean nor Mathlib is installed: a job that calls `lake` or `./build lean` itself must install Lean. A change, even of one file, has the whole library checked again. A pull request finds the status of its own runs and of those of `main`.
 - The version of Julia is `julia` in `content/metadata.toml`, as for the build. It is required when Julia is installed.
 
 When the workflow runs (events, labels) stays in the repository: an action only starts once its job has.
