@@ -10,7 +10,7 @@ One section per version, the most recent first. The section "Unreleased" collect
 
 ### Removed
 
-- **CI**: `actions/setup` no longer keeps the packages of Julia and uv between runs. Each run of Julia wrote a new entry of 22 MB, and each pull request one of 48 MB for uv, for no gain of time; they took most of the cache of a course. The entries already there go away by themselves, or with `gh cache delete`. Fixes #178. Tests: `tests/test_ci_setup.py`.
+- **CI**: `actions/setup` no longer keeps the packages of Julia and uv between runs. Each run of Julia wrote a new entry of 22 MB, and each pull request one of 48 MB for uv, for no gain of time; they took most of the cache of a course. The entries already there stay until GitHub needs the room, or `gh cache delete`. Fixes #178. Tests: `tests/test_ci_setup.py`.
 
 ---
 
