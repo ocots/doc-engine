@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -99,6 +100,45 @@ class TestCheckTree(unittest.TestCase):
         (self.tree / "site/td-1.html").write_text(f"<!-- {SOLUTION.format('exo:premier')} -->")
         self.assertIn("site/td-1.html : corrigé non publié dans le site (exo:premier)",
                       self.check())
+
+    def notebook(self, **metadata) -> str:
+        return json.dumps({"cells": [{"cell_type": "code", "source": ["print('/Users/you/x')"],
+                                      "metadata": {}}], "metadata": metadata})
+
+    def test_a_notebook_without_a_path_of_the_machine(self):
+        # a path in the text of a cell is the course, not the machine that built it
+        (self.tree / "tp/tp-1").mkdir(parents=True)
+        kernel = {"name": "python3", "display_name": "Python 3 (ipykernel)", "language": "python"}
+        (self.tree / "tp/tp-1/tp-1.ipynb").write_text(self.notebook(kernelspec=kernel))
+        self.assertEqual(self.check(), "")
+
+    def test_a_notebook_with_a_path_of_a_home_folder(self):
+        (self.tree / "tp/tp-1").mkdir(parents=True)
+        for path in ("/Users/someone/Library/Jupyter/kernels/python3",
+                     "/home/someone/.local/share/jupyter/kernels/python3",
+                     "C:\\Users\\someone\\AppData\\Roaming\\jupyter\\kernels\\python3"):
+            with self.subTest(path):
+                (self.tree / "tp/tp-1/tp-1.ipynb").write_text(
+                    self.notebook(kernelspec={"name": "python3", "path": path}))
+                found = self.check()
+                self.assertIn("tp/tp-1/tp-1.ipynb", found)
+                self.assertIn("path of a home folder", found)
+
+    def test_a_path_of_a_home_folder_in_the_metadata_of_a_cell(self):
+        (self.tree / "tp").mkdir()
+        cell = {"cell_type": "code", "source": [], "metadata": {"path": "/Users/someone/x"}}
+        (self.tree / "tp/tp-1.ipynb").write_text(json.dumps({"cells": [cell], "metadata": {}}))
+        self.assertIn("tp/tp-1.ipynb", self.check())
+
+    def test_a_notebook_in_an_archive(self):
+        (self.tree / "site/tp-1.zip").parent.mkdir(exist_ok=True)
+        with zipfile.ZipFile(self.tree / "site/tp-1.zip", "w") as z:
+            z.writestr("tp-1/tp-1.ipynb", self.notebook(kernelspec={"path": "/home/someone/k"}))
+            z.writestr("tp-1/data.txt", "/home/someone/k")
+        found = self.check()
+        self.assertIn("site/tp-1.zip", found)
+        self.assertIn("tp-1/tp-1.ipynb", found)
+        self.assertNotIn("data.txt", found)
 
     def test_une_donnee_personnelle(self):
         (self.tree / "site/liste.csv").write_text("nom,prenom,note\nDupont,Jean,12\n")
