@@ -155,7 +155,7 @@ class TestTpPage(unittest.TestCase):
         yaml, head = self.page(meta={"repository": "o/c", "language": "fr"})
         self.assertNotIn("ocots-tp-links", head)  # no buttons under the title
         self.assertNotIn(".ocots-button", head)
-        self.assertIn('href: "tp-1-julia.ipynb"', yaml)
+        self.assertNotIn('href: "tp-1-julia.ipynb"', yaml)
         self.assertIn('href: "tp-1-julia.zip"', yaml)
         self.assertIn('labpath=tp/tp-1-julia/tp-1-julia.ipynb"', yaml)
         self.assertIn("colab.research.google.com/github/o/c/blob/main/tp/tp-1-julia/tp-1-julia.ipynb",
@@ -169,7 +169,7 @@ class TestTpPage(unittest.TestCase):
 
     def test_without_a_repository_no_binder(self):
         yaml, _ = self.page()
-        self.assertIn('href: "tp-1-julia.ipynb"', yaml)
+        self.assertNotIn('href: "tp-1-julia.ipynb"', yaml)
         self.assertNotIn("mybinder.org", yaml)
         self.assertNotIn("colab.research.google.com", yaml)
 

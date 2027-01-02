@@ -120,6 +120,53 @@ class TestPracticalWork(Case):
             self.assertEqual(built(1_800_000_000), first)
 
 
+class TestFilesOfAPracticalWork(Case):
+    def built(self, proglang: str) -> tuple[list[str], list[dict]]:
+        """./build tp on a folder with the files of both languages and the leftovers of a run,
+        with a fake Quarto: the names in the archive, and the cells of the notebook."""
+        render, out, content = self.dir / "render", self.dir / "out", self.dir / "content"
+        (render / build.SCRATCH).mkdir(parents=True)
+        (content / "tp/__pycache__").mkdir(parents=True)
+        (content / "macros.tex").write_text("")
+        (content / "metadata.toml").write_text('language = "fr"\nrepository = "o/c"\n')
+        for name in ("outils.jl", "outils.py", "data.csv", "__pycache__/outils.pyc"):
+            (content / "tp" / name).write_text("x")
+
+        def quarto(*_, **__):
+            (render / build.SCRATCH / "tp.ipynb").write_text(
+                json.dumps({"cells": [{"cell_type": "code", "source": ["1"]}], "metadata": {}}))
+
+        doc = {"name": "tp", "notebook": "tp", "format": "ipynb", "folder": "tp",
+               "proglang": proglang}
+        with (mock.patch.object(host, "ROOT", self.dir), mock.patch.object(host, "RENDER", render),
+              mock.patch.object(host, "tp_dir", return_value=out),
+              mock.patch.object(host, "documents", return_value=[doc]),
+              mock.patch.object(host, "run", quarto), mock.patch.object(host, "REPORT"),
+              mock.patch.object(build, "part"), mock.patch.object(build, "assemble"),
+              mock.patch.object(environments, "quarto_julia"),
+              mock.patch.object(environments, "quarto_options", return_value=[]),
+              mock.patch.object(environments, "quarto_env", return_value={})):
+            build.build_tp()
+        with zipfile.ZipFile(out / "tp.zip") as z:
+            return z.namelist(), json.loads(z.read("tp/tp.ipynb"))["cells"]
+
+    def test_julia(self):
+        names, cells = self.built("julia")
+        self.assertEqual(names, ["tp/data.csv", "tp/outils.jl", "tp/tp.ipynb"])
+        first = "".join(cells[0]["source"])
+        self.assertIn('for name in ["data.csv", "outils.jl"]', first)
+        self.assertIn("https://raw.githubusercontent.com/o/c/main/tp/tp/", first)
+        self.assertEqual([c["id"] for c in cells], ["cell-1", "cell-2"])
+
+    def test_python(self):
+        names, cells = self.built("python")
+        self.assertEqual(names, ["tp/data.csv", "tp/outils.py", "tp/tp.ipynb"])
+        first = "".join(cells[0]["source"])
+        self.assertIn('for name in ["data.csv", "outils.py"]', first)
+        compile(first, "cell", "exec")
+        exec(first, {})  # outside Colab the cell does nothing
+
+
 class TestPdf(Case):
     def test_every_template_reads_the_file(self):
         for template in TEMPLATES.glob("*.latex"):
