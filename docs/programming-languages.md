@@ -24,7 +24,7 @@ Quarto runs one engine per document. The assembler therefore writes one document
 | engine of the page | `julia`, with the project of the folder of the practical work | `jupyter` |
 | notebooks | `tp-1-julia.ipynb`, `tp-1-julia-corrige.ipynb` | `tp-1-python.ipynb`, `tp-1-python-corrige.ipynb` |
 | files of the archive, beside the notebook | `Project.toml`, `Manifest.toml` | `pyproject.toml`, `uv.lock`, a generated `requirements.txt` |
-| Binder | `binder/Project.toml`: the packages of all the practical works in Julia, and IJulia | `binder/requirements.txt`: those of all the practical works in Python |
+| Binder | `binder/Project.toml`: the packages of all the practical works in Julia, and IJulia | `binder/requirements.txt`: those of all the practical works in Python; `binder/runtime.txt`: the highest version of Python that their `requires-python` ask for |
 
 An archive has only the environment and the scripts of its own language. The page offers the archive, not the notebook alone, which misses the files beside it. Colab opens the notebook alone: its first cell, added by `colab.py`, downloads those files.
 
