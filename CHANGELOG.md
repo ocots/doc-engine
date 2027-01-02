@@ -2,6 +2,14 @@
 
 One section per version, the most recent first. The section "Unreleased" collects the changes of the pull requests; it becomes `## vX.Y.Z — YYYY-MM-DD` in the pull request that releases the version, and merging that pull request tags it.
 
+## Unreleased
+
+### Fixed
+
+- Binder gets the version of Python that the practical works ask for (`binder/runtime.txt`, from `requires-python`). It took its own default, 3.10, for which the locked packages of a practical work in Python 3.11 do not exist; the image, shared by both languages, could not be built. Tests: `tests/test_publish.py`.
+
+---
+
 ## v0.48.0 — 2027-01-02
 
 ### Added

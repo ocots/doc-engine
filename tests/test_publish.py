@@ -307,6 +307,35 @@ class TestBinder(unittest.TestCase):
         self.assertLess(text.index("matplotlib"), text.index("numpy"))  # dans l'ordre
         self.assertIn("scipy", text)
 
+    def binder(self, **pythons: str | None) -> dict[str, str]:
+        """The files of binder/, for practical works in Python with this requires-python
+        (None: a requirements.txt alone)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tree, tps = Path(tmp) / "tree", []
+            tree.mkdir()
+            for name, requires in pythons.items():
+                folder = Path(tmp) / name
+                folder.mkdir()
+                (folder / "requirements.txt").write_text("numpy==2.4.6\n")
+                if requires:
+                    (folder / "pyproject.toml").write_text(
+                        f'[project]\nname = "x"\nversion = "0"\nrequires-python = "{requires}"\n')
+                tps.append(folder)
+            publish.write_binder(tree, tps)
+            return {f.name: f.read_text() for f in (tree / "binder").iterdir()}
+
+    def test_binder_takes_the_python_of_the_practical_works(self):
+        # regression: without runtime.txt, Binder takes its default Python (3.10), for which the
+        # locked packages of a practical work that asks for 3.11 do not exist
+        self.assertEqual(self.binder(tp1=">=3.11")["runtime.txt"], "python-3.11\n")
+
+    def test_binder_takes_the_highest_python_asked_for(self):
+        files = self.binder(tp1=">=3.9", tp2=">= 3.12.1, <3.15", tp3=">=3.11")
+        self.assertEqual(files["runtime.txt"], "python-3.12\n")  # 3.12 > 3.9: not as text
+
+    def test_binder_keeps_its_python_when_none_is_asked_for(self):
+        self.assertNotIn("runtime.txt", self.binder(tp1=None))
+
 
 class TestLicence(unittest.TestCase):
     """LICENSE.md, à la racine, dit les licences des règles communes (rules/RULES.md, section

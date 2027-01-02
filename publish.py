@@ -11,6 +11,8 @@ never the sources (content/, views/, tools/). The tree:
     tp/<tp>/             the notebook of the students, its Project.toml, its Manifest.toml,
                          its files
     binder/Project.toml  the Julia environment of Binder: the packages of every TP, IJulia
+    binder/requirements.txt, binder/runtime.txt
+                         its Python packages and its version of Python
     site/                the site (GitHub Pages, by the workflow of the public repository)
     .github/workflows/pages.yml
     lean/, reproduce, REPRODUCE.md, reproduction/, .github/ISSUE_TEMPLATE/…
@@ -182,6 +184,30 @@ def binder_requirements(tps: list[Path]) -> str:
     return "\n".join(sorted(lines)) + "\n"
 
 
+def binder_runtime(tps: list[Path]) -> str:
+    """The version of Python for Binder: the highest of the minimums that the practical works ask
+    for (requires-python). Without it, Binder takes its own default, which may be too old for the
+    locked packages. Empty when no practical work asks for a version."""
+    minimums = []
+    for folder in tps:
+        project = folder / "pyproject.toml"
+        if project.exists():
+            requires = tomllib.loads(project.read_text()).get("project", {}).get("requires-python", "")
+            minimums += [(int(x), int(y)) for x, y in re.findall(r">=\s*(\d+)\.(\d+)", requires)]
+    return "python-{}.{}\n".format(*max(minimums)) if minimums else ""
+
+
+def write_binder(tree: Path, tps: list[Path]) -> None:
+    """binder/: the environment of Binder, one for every practical work and both languages."""
+    folder = tree / "binder"
+    folder.mkdir()
+    (folder / "Project.toml").write_text(binder_project(tps))
+    for name, text in (("requirements.txt", binder_requirements(tps)),
+                       ("runtime.txt", binder_runtime(tps))):
+        if text.strip():
+            (folder / name).write_text(text)
+
+
 def build_tree(tree: Path) -> Path:
     meta = metadata()
     original = meta.get("language", "en")
@@ -226,11 +252,7 @@ def build_tree(tree: Path) -> Path:
             raise PublishError(f"render/_site/{code}/ manque : ./build site d'abord")
     shutil.copytree(SITE, tree / "site")
     if tps:
-        (tree / "binder").mkdir()
-        (tree / "binder" / "Project.toml").write_text(binder_project(tps))
-        requirements = binder_requirements(tps)
-        if requirements.strip():
-            (tree / "binder" / "requirements.txt").write_text(requirements)
+        write_binder(tree, tps)
     (tree / ".github" / "workflows").mkdir(parents=True)
     (tree / ".github" / "workflows" / "pages.yml").write_text(PAGES)
     if not LICENSE.is_file():
