@@ -21,6 +21,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+import colab
 import console
 import data_check
 import environments
@@ -361,6 +362,23 @@ def check_notebook_math(notebook: Path) -> None:
                          f"({', '.join('\\' + f for f in found)}): KaTeX will not render them")
 
 
+# what a run of the author leaves in the folder of a practical work
+LEFTOVERS = {".venv", "__pycache__", ".ipynb_checkpoints", ".DS_Store"}
+
+
+def public_folder(notebook: str, language: str | None) -> tuple[str, str] | None:
+    """The address of the raw files of a notebook in the public repository, and the language
+    of the edition; None without a public repository."""
+    path = host.ROOT / "content/metadata.toml"
+    meta = tomllib.loads(path.read_text()) if path.exists() else {}
+    if not meta.get("repository"):
+        return None
+    code = language or meta.get("language", "en")
+    sub = f"{code}/" if code in meta.get("translations", []) else ""
+    return (f"https://raw.githubusercontent.com/{meta['repository']}/main/tp/{sub}{notebook}/",
+            code)
+
+
 def build_tp(drafts: bool = False, language: str | None = None, assembled: bool = False) -> None:
     """The notebooks of the practical works, and their archives -> out/<language>/tp/.
 
@@ -392,22 +410,30 @@ def build_tp(drafts: bool = False, language: str | None = None, assembled: bool 
         folder.mkdir(parents=True)
         shutil.copyfile(rendered, folder / f"{notebook}.ipynb")
         check_notebook_math(folder / f"{notebook}.ipynb")
-        reproducible.normalise(folder / f"{notebook}.ipynb")
         rendered.unlink()
         source = host.ROOT / "content" / doc["folder"]
         # the environment of the other languages is not in the archive (#47): the Julia
-        # project for a Python notebook, the Python files for a Julia one
+        # project and the .jl files for a Python notebook, the Python files for a Julia one
         python = doc.get("proglang") == "python"
         other = environments.JULIA_FILES if python \
             else environments.PYTHON_FILES if doc.get("proglang") == "julia" else set()
+        other_suffix = {"python": ".jl", "julia": ".py"}.get(doc.get("proglang"))
         for f in sorted(source.rglob("*")):
-            if (f.is_file() and f.suffix != ".qmd" and f.name not in other
-                    and ".venv" not in f.relative_to(source).parts):
+            if (f.is_file() and f.suffix not in (".qmd", other_suffix) and f.name not in other
+                    and not LEFTOVERS & set(f.relative_to(source).parts)):
                 target = folder / f.relative_to(source)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(f, target)
         if python and environments.python_locked(source):
             environments.export_requirements(source, folder / "requirements.txt")
+        public = public_folder(notebook, language)
+        if public:
+            base, code = public
+            files = sorted(f.relative_to(folder).as_posix() for f in folder.rglob("*")
+                           if f.is_file() and f.suffix != ".ipynb")
+            colab.add_cell(folder / f"{notebook}.ipynb", base=base, files=files, python=python,
+                           packages=colab.packages(source) if python else [], language=code)
+        reproducible.normalise(folder / f"{notebook}.ipynb")
         reproducible.archive(folder, out / f"{notebook}.zip")
         host.REPORT.result(notebook, time.time() - t)
 

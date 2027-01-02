@@ -839,9 +839,6 @@ language:
             page = (root / "render/tp-1-julia.qmd").read_text()
             self.assertIn("""\
 other-links:
-  - text: "Notebook"
-    href: "tp-1-julia.ipynb"
-    icon: journal-code
   - text: "Archive (notebook et fichiers)"
     href: "tp-1-julia.zip"
     icon: file-earmark-zip
@@ -855,6 +852,8 @@ language:
   other-links-title: "Ce TP ailleurs"
 ---
 """, page)
+            # the notebook alone misses the files beside it: only the archive is offered
+            self.assertNotIn('href: "tp-1-julia.ipynb"', page)
             # plus de boutons sous le titre : les liens sont à droite
             self.assertNotIn('ocots-tp-links', page)
         finally:

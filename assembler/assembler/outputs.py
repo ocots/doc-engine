@@ -1029,12 +1029,12 @@ def _tp_links(meta: dict, stem: str) -> dict:
 
 def _tp_page(f: dict, meta: dict, strings: dict, language: str) -> tuple[str, str]:
     """The front matter and the head of the page of a practical work, for one programming
-    language: executed but without the outputs of its cells, with its notebook, its archive,
-    Binder and Colab in the right column, and the selector of the languages (their logos,
+    language: executed but without the outputs of its cells, with its archive, Binder and
+    Colab in the right column, and the selector of the languages (their logos,
     that the filter puts beside the title)."""
     stem = f["programming-pages"][language].removesuffix(".html")
     links = _tp_links(meta, stem)
-    shown = [("notebook", "journal-code"), ("archive", "file-earmark-zip")]
+    shown = [("archive", "file-earmark-zip")]
     if links["binder"]:
         shown += [("binder", "box-arrow-up-right"), ("colab", "box-arrow-up-right")]
     elsewhere = [(strings[key], links[key], icon) for key, icon in shown]

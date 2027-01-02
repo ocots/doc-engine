@@ -26,7 +26,7 @@ Quarto runs one engine per document. The assembler therefore writes one document
 | files of the archive, beside the notebook | `Project.toml`, `Manifest.toml` | `pyproject.toml`, `uv.lock`, a generated `requirements.txt` |
 | Binder | `binder/Project.toml`: the packages of all the practical works in Julia, and IJulia | `binder/requirements.txt`: those of all the practical works in Python |
 
-An archive has only the environment of its own language.
+An archive has only the environment and the scripts of its own language. The page offers the archive, not the notebook alone, which misses the files beside it. Colab opens the notebook alone: its first cell, added by `colab.py`, downloads those files.
 
 On the site, the menu and the home page lead to the default language. Beside the title, the logos of the languages lead from one page to the other. The browser remembers the choice: the links of the menu and of the cards then lead to that language, when the practical work has it. A page is never redirected, so a link to a page opens that page.
 

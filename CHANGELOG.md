@@ -2,6 +2,22 @@
 
 One section per version, the most recent first. The section "Unreleased" collects the changes of the pull requests; it becomes `## vX.Y.Z — YYYY-MM-DD` in the pull request that releases the version, and merging that pull request tags it.
 
+## Unreleased
+
+### Added
+
+- The notebook of a practical work starts with a cell for Colab (`colab.py`), which opens the notebook alone: it downloads the other files of the folder from the public repository and installs the Python packages that Colab lacks. It does nothing elsewhere. Tests: `tests/test_reproducible.py`.
+
+### Changed
+
+- **Visible change**: the page of a practical work offers its archive, no longer the notebook alone, which misses the files beside it. The notebook stays on the site and in the public repository. Test: `tests/test_filtre.py`.
+
+### Fixed
+
+- The archive of a practical work holds no `__pycache__`, `.ipynb_checkpoints` nor `.DS_Store`, and no `.py` file for Julia nor `.jl` file for Python. Test: `tests/test_reproducible.py`.
+
+---
+
 ## v0.47.0 — 2027-01-01
 
 ### Changed
